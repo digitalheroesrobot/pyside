@@ -128,7 +128,26 @@ function animateFlight(dt){
   const [worldX,worldY,worldZ]=flight.position;
   const [roll,pitch,yaw]=flight.euler||[0,0,0]; // Body XYZ aligns with World XYZ at yaw = 0.
   current.position.set(worldX,Math.max(0,worldZ)*.42,-worldY);
-  current.rotation.set(pitch, yaw, -roll, 'YXZ');
+  // Convert the simulator's World XYZ attitude into Three.js Y-up coordinates.
+  // Three.js view coordinates are (world X, world Z, -world Y).
+  const cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const cy=Math.cos(yaw),sy=Math.sin(yaw);
+  const R=[
+    [cy*cp, cy*sp*sr-sy*cr, cy*sp*cr+sy*sr],
+    [sy*cp, sy*sp*sr+cy*cr, sy*sp*cr-cy*sr],
+    [-sp, cp*sr, cp*cr]
+  ];
+  const C=[[1,0,0],[0,0,1],[0,-1,0]];
+  const Ct=[[1,0,0],[0,0,-1],[0,1,0]];
+  const multiply3=(a,b)=>a.map((row,i)=>b[0].map((_,j)=>row.reduce((sum,v,k)=>sum+v*b[k][j],0)));
+  const viewRotation=multiply3(multiply3(C,R),Ct);
+  const attitudeMatrix=new THREE.Matrix4().set(
+    viewRotation[0][0],viewRotation[0][1],viewRotation[0][2],0,
+    viewRotation[1][0],viewRotation[1][1],viewRotation[1][2],0,
+    viewRotation[2][0],viewRotation[2][1],viewRotation[2][2],0,
+    0,0,0,1
+  );
+  current.quaternion.setFromRotationMatrix(attitudeMatrix);
   const velocity=flight.velocity||[0,0,0];
   const acceleration=[(velocity[0]-(animateFlight._vx||0))/Math.max(dt,.001),
                       (velocity[1]-(animateFlight._vy||0))/Math.max(dt,.001),
