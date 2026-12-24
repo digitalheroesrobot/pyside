@@ -42,6 +42,8 @@ class MissionExecutorTests(unittest.TestCase):
         status = mission.update((3, 4, 5), (0, 0, 0), gnss_ok=False)
         self.assertEqual(status.state, "HOLD")
         self.assertEqual(status.target, (3.0, 4.0, 5.0))
+        mission.resume()
+        self.assertEqual(mission.state, "ACTIVE")
 
     def test_geofence_breach_requests_rtl(self):
         mission = MissionExecutor([(1, 0, 2)], geofence_radius=5)
