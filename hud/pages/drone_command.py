@@ -692,11 +692,11 @@ class DroneCommandPage(QWidget):
                 or "back" in self._buttons_down
             )
             right = int(
-                Qt.Key.Key_D in self._keys_down
+                Qt.Key.Key_A in self._keys_down
                 or Qt.Key.Key_Right in self._keys_down
                 or "right" in self._buttons_down
             ) - int(
-                Qt.Key.Key_A in self._keys_down
+                Qt.Key.Key_D in self._keys_down
                 or Qt.Key.Key_Left in self._keys_down
                 or "left" in self._buttons_down
             )
