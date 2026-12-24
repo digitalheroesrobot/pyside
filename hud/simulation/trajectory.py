@@ -154,7 +154,7 @@ def generate_scurve_segment(start, end, max_speed, max_acceleration,
     tj=phases[0][1]
     ta=phases[1][1]
     all_phases=list(phases)+[(0.0,cruise_time)]+[
-        (-j,d) for j,d in phases[::-1]]
+        (j,d) for j,d in phases[::-1]]
     total_time=sum(duration for _,duration in all_phases)
     times=[i*sample_period for i in range(int(total_time/sample_period)+1)]
     if not times or times[-1]<total_time-1e-12: times.append(total_time)
