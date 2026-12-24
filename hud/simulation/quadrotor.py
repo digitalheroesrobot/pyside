@@ -1,7 +1,6 @@
 """Teaching-grade quadrotor rigid-body model.
 
-World frame: ENU (x=east, y=north, z=up). Body frame: x=forward,
-y=right, z=down. Euler angles are roll, pitch, yaw (radians).
+World frame: ENU (x=east, y=north, z=up). Body frame: x=forward, y=right, z=up. Euler angles are roll, pitch, yaw (radians).
 This is a simplified rigid-body model, not CFD or blade-element aerodynamics.
 """
 from dataclasses import dataclass, field
@@ -123,7 +122,7 @@ class QuadrotorSimulator:
             s.body_rates[i] += angular_acc[i] * dt
             s.euler[i] += s.body_rates[i] * dt
 
-        # Body +Z points down; thrust acts along body -Z. Convert to ENU.
+        # Rotor thrust acts along body +Z. Convert body thrust into ENU.
         rot = self._rotation(*s.euler)
         accel = [
             rot[0][2] * thrust / p.mass - p.linear_drag*s.velocity[0]/p.mass,
