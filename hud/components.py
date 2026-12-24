@@ -62,46 +62,38 @@ class _ModelLoader(QThread):
             if not model_path.is_file():
                 raise FileNotFoundError(f"Drone model not found: {model_path}")
 
-            # Load the GLB as a scene so every node's transform is preserved.
             scene = trimesh.load(str(model_path), file_type="glb", force="scene")
-            meshes = []
+            if not isinstance(scene, trimesh.Scene):
+                raise TypeError(f"Expected a GLB scene, got {type(scene).__name__}")
 
-            # Iterate scene graph nodes explicitly. This is more reliable across
-            # trimesh versions than relying on Scene.dump() return behavior.
-            for node_name in scene.graph.nodes_geometry:
-                transform, geometry_name = scene.graph[node_name]
-                geometry = scene.geometry[geometry_name].copy()
-                geometry.apply_transform(transform)
+            # Convert the complete scene into one mesh. trimesh applies all
+            # glTF node transforms here, avoiding fragile per-node indexing.
+            geometry = scene.to_geometry()
+            if not isinstance(geometry, trimesh.Trimesh) or geometry.faces.size == 0:
+                raise ValueError("The GLB contains no renderable triangle mesh.")
 
-                if not isinstance(geometry, trimesh.Trimesh) or len(geometry.faces) == 0:
-                    continue
+            vertices = np.asarray(geometry.vertices, dtype=np.float32)
+            faces = np.asarray(geometry.faces, dtype=np.uint32)
 
-                vertices = np.asarray(geometry.vertices, dtype=np.float32)
-                faces = np.asarray(geometry.faces, dtype=np.uint32)
+            if vertices.ndim != 2 or vertices.shape[1] != 3 or vertices.shape[0] == 0:
+                raise ValueError(f"Invalid vertex array shape: {vertices.shape}")
+            if faces.ndim != 2 or faces.shape[1] != 3 or faces.shape[0] == 0:
+                raise ValueError(f"Invalid triangle array shape: {faces.shape}")
+            if int(faces.max()) >= len(vertices):
+                raise ValueError("The GLB contains triangle indices outside the vertex array.")
+
+            colors = None
+            try:
+                vertex_colors = np.asarray(
+                    geometry.visual.to_color().vertex_colors, dtype=np.float32
+                )
+                # pyqtgraph requires one RGBA color per vertex.
+                if vertex_colors.ndim == 2 and vertex_colors.shape == (len(vertices), 4):
+                    colors = vertex_colors / 255.0
+            except Exception:
                 colors = None
-                try:
-                    vertex_colors = geometry.visual.to_color().vertex_colors
-                    if len(vertex_colors) == len(vertices):
-                        colors = np.asarray(vertex_colors, dtype=np.float32) / 255.0
-                except Exception:
-                    pass
-                meshes.append((vertices, faces, colors))
 
-            if not meshes:
-                # Some simple GLBs contain geometry without named scene nodes.
-                for geometry in scene.geometry.values():
-                    if not isinstance(geometry, trimesh.Trimesh) or len(geometry.faces) == 0:
-                        continue
-                    meshes.append((
-                        np.asarray(geometry.vertices, dtype=np.float32),
-                        np.asarray(geometry.faces, dtype=np.uint32),
-                        None,
-                    ))
-
-            if not meshes:
-                raise ValueError("GLB loaded, but it contains no renderable triangle meshes.")
-
-            self.loaded.emit(meshes)
+            self.loaded.emit([(vertices, faces, colors)])
         except Exception as exc:
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
