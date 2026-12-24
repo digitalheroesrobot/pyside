@@ -34,10 +34,27 @@ class DroneCommandPage(QWidget):
         self._heading = 127.0
         self._vertical_speed = 0.0
         self._flight_mode = "LANDED"
+        self._keys_down = set()
         self._build_ui()
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        for child in self.findChildren(QWidget):
+            child.installEventFilter(self)
+            if isinstance(child, HudButton):
+                child.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._update_demo)
         self.timer.start(33)  # ~30 Hz simulation
+
+    def eventFilter(self, watched, event):
+        if event.type() in (event.Type.KeyPress, event.Type.KeyRelease):
+            key = event.key()
+            keys = {Qt.Key.Key_W, Qt.Key.Key_A, Qt.Key.Key_S, Qt.Key.Key_D, Qt.Key.Key_Up, Qt.Key.Key_Left, Qt.Key.Key_Down, Qt.Key.Key_Right}
+            if key in keys:
+                if event.type() == event.Type.KeyPress: self._keys_down.add(key)
+                else: self._keys_down.discard(key)
+                event.accept()
+                return True
+        return super().eventFilter(watched, event)
 
     def _panel(self, title, subtitle=None):
         frame = QFrame()
