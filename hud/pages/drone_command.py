@@ -220,7 +220,7 @@ class DroneCommandPage(QWidget):
         left.setSpacing(9)
         workspace.addLayout(left, 0)
 
-        flight_panel, flight_box = self._panel("Flight telemetry", "Live feed")
+        flight_panel, flight_box = self._panel("Primary flight data", "30 Hz / HUD")
         flight_grid = QGridLayout()
         flight_grid.setSpacing(7)
         self.alt_tile, self.alt_value = self._metric("Altitude", "024.8", "M")
