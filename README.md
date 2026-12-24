@@ -179,18 +179,20 @@ and radio link margin.
 `hud/simulation/navigation_3d.py` implements 26-connected A* over a finite voxel
 map with Euclidean heuristic, conservative diagonal transition checks, and
 collision-checked path smoothing. Tests are in
-`tests/test_navigation_3d.py`. This is a geometric planner, not yet a
-time-parameterized, dynamically feasible trajectory or a live mission executor.
-The 2-D planner remains available in `hud/simulation/navigation.py`.
+`tests/test_navigation_3d.py`. This is a geometric planner, not a dynamically feasible or continuously
+collision-checked flight trajectory. The Mission & Navigation page now uses
+an example voxel route with guarded mission execution and simulated position
+control. The 2-D planner remains available in `hud/simulation/navigation.py`.
 
 ### Sensor realism update
 
 `hud/simulation/sensors.py` now models deterministic gyro/accelerometer bias
 random walks and a body-frame magnetometer measurement in addition to IMU,
 barometer, and GNSS noise. Bias walk and measurement noise are configurable.
-The estimator currently present in the app is still a complementary attitude
-filter; a production-quality error-state EKF and validated sensor fusion are
-not claimed.
+The app now runs a teaching-grade 15-state error-state EKF for inertial,
+GNSS, barometer and magnetometer fusion. It is not a production-validated
+navigation stack; delayed measurements, lever arms, full sensor calibration,
+and fault-isolation logic remain outside the model.
 
 
 ### Attitude estimation update
@@ -245,8 +247,9 @@ telemetry. Tests are in `tests/test_environment_models.py`.
 `hud/simulation/trajectory.py` converts 3-D waypoint segments into sampled
 rest-to-rest triangular or trapezoidal speed profiles with scalar speed and
 acceleration bounds. It stops at each waypoint, intentionally avoiding hidden
-corner-cutting. Jerk limits, vehicle attitude/motor constraints, wind-aware
-replanning and continuous collision checks remain future work. Tests are in
+corner-cutting. A seven-phase S-curve generator is also available for bounded jerk. Vehicle
+attitude/motor constraints, wind-aware replanning and continuous collision
+checks remain future work. Tests are in
 `tests/test_trajectory.py`.
 
 
@@ -285,3 +288,14 @@ simulation before RTL and landing. The map and dynamics remain synthetic;
 the planner does not yet account for continuous vehicle footprint, wind,
 stopping distance, or moving obstacles. Tests are in
 `tests/test_mission_planner.py`.
+
+
+### Integrated mission simulation core
+
+`hud/simulation/mission_simulation.py` is the testable, GUI-independent
+integration of the voxel-planned route, mission state machine, position
+controller, quadrotor physics and battery model. It supports takeoff, waypoint
+tracking, pause/hold, resume, RTL, GNSS/link/battery guards, controlled landing,
+and controlled abort landing. The Mission & Navigation page delegates its
+controls and 20 Hz updates to this core. End-to-end lifecycle tests are in
+`tests/test_mission_simulation.py`.
