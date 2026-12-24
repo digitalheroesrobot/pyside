@@ -64,3 +64,42 @@ requirements.txt
 ## Hardware and data safety
 
 This repository is a visual UI prototype. Telemetry, radar contacts, environmental readings, and all flight commands are simulated. No autopilot, radio, network control protocol, or physical drone is connected. Integrate real systems only through separately tested adapters, with independent command authorization, geofencing, failsafes, and hardware-in-the-loop validation.
+
+## Reusable widget components
+
+Shared visual primitives live in `hud/widgets/` and can be embedded independently:
+
+- `HudPanel` — consistent titled panel with a public `content_layout`.
+- `MetricTile` — compact live metric; update through `value_label`.
+- `StatusRow` — semantic status row with `set_state()`.
+- `EyebrowLabel` and `ValueLabel` — consistent typography primitives.
+
+Existing controls and data cards remain in `hud/components.py`:
+
+- `HudButton`, `StatusPill`, `TelemetryCard`, and `Drone3DView`.
+
+Example:
+
+```python
+from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout
+from hud.widgets import HudPanel, MetricTile, StatusRow
+
+app = QApplication([])
+page = QWidget()
+layout = QVBoxLayout(page)
+
+panel = HudPanel("Vehicle telemetry", "Live")
+layout.addWidget(panel)
+
+metric = MetricTile("Ground speed", "12.4", "m/s")
+panel.content_layout.addWidget(metric)
+
+status = StatusRow("GNSS receiver", "3D FIX", "good")
+panel.content_layout.addWidget(status)
+
+page.show()
+app.exec()
+```
+
+The three page modules now consume the same `HudPanel` implementation, so panel styling and layout behavior can be maintained in one place. Drone Command also uses the shared metric, label, and status-row primitives.
+
