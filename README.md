@@ -212,3 +212,18 @@ abort, GNSS-degraded hold, low-battery/link-loss/geofence return-home requests,
 and landing confirmation. It selects targets and reports state; it does not yet
 generate dynamically feasible trajectories or connect to a vehicle. Tests are
 in `tests/test_mission_executor.py`.
+
+
+## Regression tests
+
+Run the complete pure-Python physics, sensor, estimator, control, navigation,
+mission and education regression suite from the repository root:
+
+```bash
+python -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+The same command is run automatically by
+`.github/workflows/python-tests.yml` on pushes to `main` and pull requests.
+The GUI itself still requires a local PySide6/WebEngine runtime and a manual
+smoke test; a passing unit suite does not validate rendering or real aircraft.
