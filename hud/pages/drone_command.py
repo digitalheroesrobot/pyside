@@ -571,8 +571,8 @@ class DroneCommandPage(QWidget):
                     throttle = max(0.0, min(1.0, throttle + vertical * 0.12))
                 self.simulator.set_command(
                     throttle,
-                    roll=-right * 0.65,
-                    pitch=forward * 0.65,
+                    roll=forward * 0.65,
+                    pitch=right * 0.65,
                     yaw_rate=yaw_input * 0.8,
                 )
             else:
