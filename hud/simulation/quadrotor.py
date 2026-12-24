@@ -1,7 +1,8 @@
 """Teaching-grade quadrotor rigid-body model.
 
-World frame: ENU (x=east, y=north, z=up). Body frame: x=forward, y=right,
-z=up. Euler angles are roll, pitch, yaw (radians), using ZYX rotation order.
+World frame: X-forward, Y-right, Z-up. Body frame: x=forward, y=right,
+z=up. At the initial heading (yaw=0), World and Body axes coincide. Euler
+angles are roll, pitch, yaw (radians), using ZYX rotation order.
 This is a simplified educational model, not CFD or blade-element aerodynamics.
 """
 
