@@ -49,7 +49,7 @@ class DroneCommandPage(QWidget):
         self._forward = 0.0
         self._lateral = 0.0
         self._yaw_rate = 0.0
-        self._heading = 127.0
+        self._heading = 0.0
         self._vertical_speed = 0.0
         self._flight_mode = "LANDED"
         self._keys_down = set()
@@ -255,7 +255,7 @@ class DroneCommandPage(QWidget):
         left.addWidget(flight_panel)
 
         position_panel, position_box = self._panel(
-            "Vehicle position", "LOCAL ENU / METERS"
+            "Vehicle position", "WORLD XYZ / FORWARD · RIGHT · UP"
         )
         self.position_labels = {}
         for axis, title in (
