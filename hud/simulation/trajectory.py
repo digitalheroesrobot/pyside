@@ -151,8 +151,6 @@ def generate_scurve_segment(start, end, max_speed, max_acceleration,
         peak=0.5*(low+high)
         accel_distance,phases=accel_profile(peak)
     cruise_time=max(0.0,(distance-2.0*accel_distance)/peak)
-    tj=phases[0][1]
-    ta=phases[1][1]
     all_phases=list(phases)+[(0.0,cruise_time)]+[
         (j,d) for j,d in phases[::-1]]
     total_time=sum(duration for _,duration in all_phases)
