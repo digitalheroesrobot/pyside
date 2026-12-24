@@ -83,7 +83,8 @@ class PositionHoldController:
         body_x = math.cos(yaw) * ax + math.sin(yaw) * ay
         body_y = -math.sin(yaw) * ax + math.cos(yaw) * ay
         pitch_ref = math.atan2(body_x, self.simulator.p.gravity)
-        # With this simulator's +Y-right, +Z-up convention, positive roll tilts thrust toward -Y.\n        roll_ref = -math.atan2(body_y, self.simulator.p.gravity)
+        # Positive roll tilts thrust toward -Y in this +Y-right, +Z-up frame.
+        roll_ref = -math.atan2(body_y, self.simulator.p.gravity)
         roll_ref = self._clamp(roll_ref, -self.max_tilt, self.max_tilt)
         pitch_ref = self._clamp(pitch_ref, -self.max_tilt, self.max_tilt)
 
