@@ -332,7 +332,7 @@ class DroneCommandPage(QWidget):
         control_box.addLayout(movement_grid)
         right.addWidget(control_panel)
 
-        manual_panel, manual_box = self._panel("Manual input", "Throttle")
+        manual_panel, manual_box = self._panel("Pilot input", "THROTTLE")
         throttle_row = QHBoxLayout()
         self.throttle = QSlider(Qt.Orientation.Vertical)
         self.throttle.setRange(0, 100)
