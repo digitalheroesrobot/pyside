@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071018;color:#e7f2f7;font-family:Inter,"Segoe UI",sans-serif}
+#app{height:100%;display:grid;grid-template-rows:54px 1fr 100px;background:radial-gradient(ellipse at 50% 42%,#142a36 0%,#0a1721 48%,#071018 100%)}
+header{display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #203746;background:rgba(7,16,24,.78);gap:12px}
+.brand{font-size:10px;letter-spacing:2.4px;font-weight:800;color:#72e3d8}.heading{font-size:11px;letter-spacing:1.6px;font-weight:700;color:#dceaf0}.spacer{flex:1}
+#modelName{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#f0f7fa}
+.pill{border:1px solid #28544f;color:#75e4d7;background:#102b2a;border-radius:20px;padding:6px 10px;font-size:9px;font-weight:800;letter-spacing:1px}
+#stage{position:relative;min-height:0}canvas{display:block;width:100%;height:100%;outline:none}
+#overlay{position:absolute;inset:0;pointer-events:none}
+#modelInfo{position:absolute;left:20px;top:18px;text-shadow:0 2px 12px #0008}
+#modelType{font-size:9px;color:#70dcd1;letter-spacing:2px;font-weight:800;margin-bottom:7px}
+#modelTitle{font-size:19px;font-weight:800;letter-spacing:1.2px}
+#modelSub{font-size:10px;color:#7f9aaa;margin-top:6px}
+#hint{position:absolute;right:18px;bottom:15px;color:#7893a3;font-size:9px;letter-spacing:1px}
+#toolbar{position:absolute;right:16px;top:16px;display:flex;gap:6px;pointer-events:auto}
+button{border:1px solid #294353;background:rgba(12,28,39,.88);color:#c9dbe3;border-radius:5px;padding:8px 10px;font-size:9px;font-weight:800;letter-spacing:.7px;cursor:pointer}
+button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f}
+#gallery{display:flex;align-items:stretch;gap:8px;padding:10px 14px 12px;overflow-x:auto;border-top:1px solid #203746;background:rgba(5,13,20,.92)}
+.model-card{min-width:135px;max-width:170px;flex:1;border:1px solid #263e4b;background:linear-gradient(145deg,#142632,#0c1822);border-radius:6px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.model-card .num{font-size:9px;color:#5d9d9a;letter-spacing:1.5px}.model-card .name{font-size:10px;line-height:1.35;color:#c9d9e1;font-weight:800;letter-spacing:.4px}
+.model-card.selected{border-color:#57d8ce;background:linear-gradient(145deg,#173a3b,#10232d);box-shadow:inset 0 0 0 1px #57d8ce33}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#071018cc;color:#75e4d7;font-size:10px;letter-spacing:2px;font-weight:800;pointer-events:none}
+@media(max-width:700px){#modelTitle{font-size:15px}.model-card{min-width:115px}#toolbar{top:auto;bottom:42px;right:10px;flex-wrap:wrap;justify-content:flex-end}header{padding:0 10px}}
+</style>
+</head>
+<body><div id="app">
+<header><span class="brand">AEROS / 3D LAB</span><span class="heading">DRONE MODEL GALLERY</span><span class="spacer"></span><span id="modelName">MODEL LIBRARY</span><span class="pill">GLB / PBR</span></header>
+<section id="stage"><div id="modelInfo"><div id="modelType">VEHICLE PLATFORM</div><div id="modelTitle">SELECT A DRONE</div><div id="modelSub">Original GLB geometry · materials · scene hierarchy</div></div>
+<div id="toolbar"><button id="autoBtn" class="active">AUTO ROTATE</button><button id="wireBtn">WIREFRAME</button><button data-view="front">FRONT</button><button data-view="side">SIDE</button><button data-view="top">TOP</button><button id="resetBtn">RESET</button></div>
+<div id="hint">DRAG TO ORBIT &nbsp;·&nbsp; SCROLL TO ZOOM &nbsp;·&nbsp; RIGHT DRAG TO PAN</div><div id="loading">LOADING DRONE LIBRARY…</div></section>
+<nav id="gallery"></nav></div>
+<script type="module">
+import * as THREE from './three.module.min.js';
+import {GLTFLoader} from './GLTFLoader.js';
+const stage=document.getElementById('stage'), loading=document.getElementById('loading');
+const scene=new THREE.Scene(); scene.background=null;
+const camera=new THREE.PerspectiveCamera(34,1,.01,1000); camera.position.set(4.4,3.0,5.2);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.insertBefore(renderer.domElement,document.getElementById('overlay'));
+const hemi=new THREE.HemisphereLight(0xb9e7ff,0x17232d,2.0);scene.add(hemi);
+const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(4,7,5);key.castShadow=true;scene.add(key);
+const rim=new THREE.DirectionalLight(0x54d9d0,2.0);rim.position.set(-5,2,-4);scene.add(rim);
+const fill=new THREE.DirectionalLight(0x7299ff,1.1);fill.position.set(-4,1,5);scene.add(fill);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(5,96),new THREE.MeshStandardMaterial({color:0x0c1a23,roughness:.88,metalness:.12}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-1.42;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(12,36,0x31505b,0x1a303b);grid.position.y=-1.405;grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);
+let models=[],current=null,mixer=null,clock=new THREE.Clock(),autoRotate=true,wire=false,drag=null,target=new THREE.Vector3(0,0,0),spherical=new THREE.Spherical(6,.98,.78),radius=6;
+const loader=new GLTFLoader();
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
+function setCamera(view){if(!current)return;const d=radius*1.12;if(view==='front')spherical.set(d,Math.PI/2,0.001);else if(view==='side')spherical.set(d,Math.PI/2,Math.PI/2);else if(view==='top')spherical.set(d,.001,0);else spherical.set(d,.98,.78);updateCamera()}
+function updateCamera(){camera.position.setFromSpherical(spherical).add(target);camera.lookAt(target)}
+function clearModel(){if(current){scene.remove(current);current.traverse(o=>{if(o.geometry)o.geometry.dispose()})}current=null;mixer=null}
+function showModel(i){if(!models[i])return;const entry=models[i];loading.style.display='flex';loading.textContent='LOADING / '+entry.title.toUpperCase();clearModel();
+loader.load(entry.url,gltf=>{current=gltf.scene;current.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.side=THREE.DoubleSide})}}});
+const box=new THREE.Box3().setFromObject(current),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());current.position.sub(center);
+const max=Math.max(size.x,size.y,size.z)||1;current.scale.setScalar(3.0/max);scene.add(current);
+const scaled=box.getSize(new THREE.Vector3()).multiplyScalar(3.0/max);radius=Math.max(4.3,Math.max(scaled.x,scaled.y,scaled.z)*2.15);target.set(0,0,0);setCamera('reset');
+if(gltf.animations&&gltf.animations.length){mixer=new THREE.AnimationMixer(current);gltf.animations.forEach(a=>mixer.clipAction(a).play())}
+document.getElementById('modelTitle').textContent=entry.title.toUpperCase();document.getElementById('modelType').textContent=entry.category.toUpperCase();
+document.getElementById('modelSub').textContent=(gltf.animations?.length||0)+' ANIMATIONS  ·  '+countMeshes(current)+' MESHES  ·  ORIGINAL GLB MATERIALS';
+document.getElementById('modelName').textContent=entry.title.toUpperCase();
+[...document.querySelectorAll('.model-card')].forEach((el,n)=>el.classList.toggle('selected',n===i));
+loading.style.display='none';},undefined,error=>{loading.textContent='MODEL LOAD ERROR / '+entry.title.toUpperCase();console.error(error)})}
+function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}renderer.render(scene,camera)}frame();
+function setModels(items){models=items;const gallery=document.getElementById('gallery');gallery.innerHTML='';items.forEach((m,i)=>{const b=document.createElement('button');b.className='model-card';b.innerHTML='<span class="num">PLATFORM '+String(i+1).padStart(2,'0')+'</span><span class="name"></span>';b.querySelector('.name').textContent=m.title;b.addEventListener('click',()=>showModel(i));gallery.appendChild(b)});loading.style.display='none';if(items.length)showModel(0);else loading.textContent='NO GLB FILES FOUND IN models/drone/glb/'}
+window.setDroneModels=setModels;
+renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,button:e.button};renderer.domElement.setPointerCapture(e.pointerId);autoRotate=false;document.getElementById('autoBtn').classList.remove('active')});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(drag.button===2){const pan=new THREE.Vector3(-dx*.006,dy*.006,0);pan.applyQuaternion(camera.quaternion);target.add(pan)}else{spherical.theta-=dx*.006;spherical.phi=Math.max(.08,Math.min(Math.PI-.08,spherical.phi+dy*.006))}updateCamera()});
+renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+renderer.domElement.addEventListener('wheel',e=>{radius=Math.max(2.1,Math.min(18,radius*Math.exp(e.deltaY*.001)));spherical.radius=radius;updateCamera();e.preventDefault()},{passive:false});
+document.getElementById('autoBtn').onclick=()=>{autoRotate=!autoRotate;document.getElementById('autoBtn').classList.toggle('active',autoRotate)};
+document.getElementById('wireBtn').onclick=()=>{wire=!wire;document.getElementById('wireBtn').classList.toggle('active',wire);if(current)current.traverse(o=>{if(o.isMesh){const a=Array.isArray(o.material)?o.material:[o.material];a.forEach(m=>m.wireframe=wire)}})};
+document.getElementById('resetBtn').onclick=()=>{radius=6;spherical.set(radius,.98,.78);target.set(0,0,0);updateCamera()};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setCamera(b.dataset.view));
+</script></body></html>
