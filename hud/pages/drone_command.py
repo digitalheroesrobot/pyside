@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from hud.components import Drone3DView, HudButton, StatusPill, TelemetryCard
 from hud.widgets.panels import EyebrowLabel, MetricTile, StatusRow, ValueLabel, HudPanel
 from hud.simulation.quadrotor import QuadrotorSimulator
+from hud.simulation.flight_controller import PositionHoldController
 
 
 class DroneCommandPage(QWidget):
@@ -27,6 +28,8 @@ class DroneCommandPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.simulator = QuadrotorSimulator()
+        self.flight_controller = PositionHoldController(self.simulator)
+        self.flight_controller.capture_home(self.simulator.state)
         self._tick = 0
         self._elapsed = 0.0
         self._armed = False
