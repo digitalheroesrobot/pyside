@@ -409,28 +409,40 @@ class DroneCommandPage(QWidget):
         frame_dt = 1.0 / 30.0
         self._tick += 1
         self._elapsed += frame_dt
-        throttle = self.throttle.value() / 100.0
         if self._armed:
             forward = int(Qt.Key.Key_W in self._keys_down or Qt.Key.Key_Up in self._keys_down or "forward" in self._buttons_down) - int(Qt.Key.Key_S in self._keys_down or Qt.Key.Key_Down in self._keys_down or "back" in self._buttons_down)
             right = int(Qt.Key.Key_D in self._keys_down or Qt.Key.Key_Right in self._keys_down or "right" in self._buttons_down) - int(Qt.Key.Key_A in self._keys_down or Qt.Key.Key_Left in self._keys_down or "left" in self._buttons_down)
             yaw_input = int("yaw_right" in self._buttons_down) - int("yaw_left" in self._buttons_down)
             vertical = int("up" in self._buttons_down) - int("down" in self._buttons_down)
-            if self._flight_mode == "TAKEOFF":
-                throttle = 0.70
-                if self.simulator.state.position[2] >= 2.0:
+            if self._flight_mode in ("TAKEOFF", "HOVER", "LANDING", "RETURN HOME"):
+                output = self.flight_controller.update(self.simulator.state, frame_dt)
+                if self._flight_mode == "TAKEOFF" and self.simulator.state.position[2] >= 1.95:
+                    self.flight_controller.hold_current(self.simulator.state)
                     self._flight_mode = "HOVER"
-                    self.throttle.setValue(62)
-            elif self._flight_mode == "LANDING":
-                throttle = 0.52
-                if self.simulator.state.position[2] <= 0.03:
+                if self._flight_mode == "RETURN HOME" and output.reached_home:
+                    self._flight_mode = "LANDING"
+                if self._flight_mode == "LANDING" and self.simulator.state.position[2] <= 0.035 and self.simulator.state.velocity[2] <= 0.08:
                     self._flight_mode = "LANDED"
                     self._armed = False
                     self.simulator.arm(False)
+                    self.flight_controller.mode = "IDLE"
                     self.arm.setText("ARM MOTORS")
-            elif vertical:
-                throttle = max(0.0, min(1.0, throttle + vertical * 0.12))
-            self.simulator.set_command(throttle, roll=-right * 0.65,
-                                       pitch=forward * 0.65, yaw_rate=yaw_input * 0.8)
+                self.simulator.set_command(output.throttle, roll=output.roll,
+                                           pitch=output.pitch, yaw_rate=output.yaw_rate)
+            elif forward or right or yaw_input or vertical:
+                self.flight_controller.mode = "MANUAL"
+                throttle = self.throttle.value() / 100.0
+                if vertical:
+                    throttle = max(0.0, min(1.0, throttle + vertical * 0.12))
+                self.simulator.set_command(throttle, roll=-right * 0.65,
+                                           pitch=forward * 0.65, yaw_rate=yaw_input * 0.8)
+            else:
+                if self._flight_mode == "MANUAL":
+                    self.flight_controller.hold_current(self.simulator.state)
+                    self._flight_mode = "HOVER"
+                output = self.flight_controller.update(self.simulator.state, frame_dt)
+                self.simulator.set_command(output.throttle, roll=output.roll,
+                                           pitch=output.pitch, yaw_rate=output.yaw_rate)
         else:
             self.simulator.set_command(0.0)
 
