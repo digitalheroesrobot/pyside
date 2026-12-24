@@ -49,6 +49,58 @@ class ErrorStateEKFTests(unittest.TestCase):
             for j in range(15):
                 self.assertAlmostEqual(ekf.P[i][j], ekf.P[j][i], places=10)
 
+    def test_rank_one_covariance_update_matches_joseph_form(self):
+        ekf = ErrorStateEKF()
+        covariance = [row[:] for row in ekf.P]
+        observation = [0.0] * ekf.DIM
+        observation[2] = 0.6
+        observation[7] = -0.2
+        residual = 1.25
+        variance = 0.04
+
+        covariance_times_h = [
+            sum(covariance[row][column] * observation[column]
+                for column in range(ekf.DIM))
+            for row in range(ekf.DIM)
+        ]
+        innovation = variance + sum(
+            observation[index] * covariance_times_h[index]
+            for index in range(ekf.DIM)
+        )
+        gain = [value / innovation for value in covariance_times_h]
+        transition = [
+            [
+                float(row == column) - gain[row] * observation[column]
+                for column in range(ekf.DIM)
+            ]
+            for row in range(ekf.DIM)
+        ]
+        left_product = [
+            [
+                sum(transition[row][k] * covariance[k][column]
+                    for k in range(ekf.DIM))
+                for column in range(ekf.DIM)
+            ]
+            for row in range(ekf.DIM)
+        ]
+        expected = [
+            [
+                sum(left_product[row][k] * transition[column][k]
+                    for k in range(ekf.DIM))
+                + gain[row] * variance * gain[column]
+                for column in range(ekf.DIM)
+            ]
+            for row in range(ekf.DIM)
+        ]
+
+        ekf._scalar_update(observation, residual, variance)
+
+        for row in range(ekf.DIM):
+            for column in range(ekf.DIM):
+                self.assertAlmostEqual(
+                    ekf.P[row][column], expected[row][column], places=11
+                )
+
     def test_measurement_updates_keep_covariance_symmetric(self):
         ekf = ErrorStateEKF()
         for _ in range(20):
