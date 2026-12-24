@@ -52,6 +52,10 @@ const floor=new THREE.Mesh(new THREE.CircleGeometry(5,96),new THREE.MeshStandard
 floor.rotation.x=-Math.PI/2;floor.position.y=-1.42;floor.receiveShadow=true;scene.add(floor);
 const grid=new THREE.GridHelper(12,36,0x31505b,0x1a303b);grid.position.y=-1.405;grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);
 let models=[],current=null,mixer=null,clock=new THREE.Clock(),autoRotate=true,wire=false,drag=null,target=new THREE.Vector3(0,0,0),spherical=new THREE.Spherical(6,.98,.78),radius=6;
+let flight={armed:false,throttle:0,altitude:0,forward:0,lateral:0,yaw:0},rotors=[];
+window.setFlightState=s=>{flight={...flight,...s};};
+function findRotors(root){rotors=[];root.traverse(o=>{if(o.isMesh&&/(prop|rotor|blade)/i.test(o.name))rotors.push({mesh:o,dir:rotors.length%2? -1:1})})}
+function animateFlight(dt){if(!current)return;const tx=THREE.MathUtils.clamp(flight.lateral*.25,-.35,.35),tz=THREE.MathUtils.clamp(-flight.forward*.25,-.35,.35);current.position.x=THREE.MathUtils.damp(current.position.x,tx,3,dt);current.position.z=THREE.MathUtils.damp(current.position.z,tz,3,dt);current.position.y=THREE.MathUtils.damp(current.position.y,flight.altitude*.2,3,dt);current.rotation.z=THREE.MathUtils.damp(current.rotation.z,-flight.forward*.18,3,dt);current.rotation.x=THREE.MathUtils.damp(current.rotation.x,flight.lateral*.18,3,dt);current.rotation.y=THREE.MathUtils.damp(current.rotation.y,flight.yaw*Math.PI/180,2,dt);const omega=flight.armed?(12+flight.throttle*75):0;rotors.forEach(r=>r.mesh.rotateY(omega*dt*r.dir));}
 const loader=new GLTFLoader();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
 function setCamera(view){if(!current)return;const d=radius*1.12;if(view==='front')spherical.set(d,Math.PI/2,0.001);else if(view==='side')spherical.set(d,Math.PI/2,Math.PI/2);else if(view==='top')spherical.set(d,.001,0);else spherical.set(d,.98,.78);updateCamera()}
@@ -60,7 +64,7 @@ function clearModel(){if(current){scene.remove(current);current.traverse(o=>{if(
 function showModel(i){if(!models[i])return;const entry=models[i];loading.style.display='flex';loading.textContent='LOADING / '+entry.title.toUpperCase();clearModel();
 loader.load(entry.url,gltf=>{current=gltf.scene;current.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.side=THREE.DoubleSide})}}});
 const box=new THREE.Box3().setFromObject(current),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());current.position.sub(center);
-const max=Math.max(size.x,size.y,size.z)||1;current.scale.setScalar(3.0/max);scene.add(current);
+const max=Math.max(size.x,size.y,size.z)||1;current.scale.setScalar(3.0/max);scene.add(current);findRotors(current);
 const scaled=box.getSize(new THREE.Vector3()).multiplyScalar(3.0/max);radius=Math.max(4.3,Math.max(scaled.x,scaled.y,scaled.z)*2.15);target.set(0,0,0);setCamera('reset');
 if(gltf.animations&&gltf.animations.length){mixer=new THREE.AnimationMixer(current);gltf.animations.forEach(a=>mixer.clipAction(a).play())}
 document.getElementById('modelTitle').textContent=entry.title.toUpperCase();document.getElementById('modelType').textContent=entry.category.toUpperCase();
@@ -69,7 +73,7 @@ document.getElementById('modelName').textContent=entry.title.toUpperCase();
 [...document.querySelectorAll('.model-card')].forEach((el,n)=>el.classList.toggle('selected',n===i));
 loading.style.display='none';},undefined,error=>{loading.textContent='MODEL LOAD ERROR / '+entry.title.toUpperCase();console.error(error)})}
 function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}renderer.render(scene,camera)}frame();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}renderer.render(scene,camera)}frame();
 function setModels(items){models=items;const gallery=document.getElementById('gallery');gallery.innerHTML='';items.forEach((m,i)=>{const b=document.createElement('button');b.className='model-card';b.innerHTML='<span class="num">PLATFORM '+String(i+1).padStart(2,'0')+'</span><span class="name"></span>';b.querySelector('.name').textContent=m.title;b.addEventListener('click',()=>showModel(i));gallery.appendChild(b)});loading.style.display='none';if(items.length)showModel(0);else loading.textContent='NO GLB FILES FOUND IN models/drone/glb/'}
 window.setDroneModels=setModels;
 renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,button:e.button};renderer.domElement.setPointerCapture(e.pointerId);autoRotate=false;document.getElementById('autoBtn').classList.remove('active')});
