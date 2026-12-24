@@ -118,20 +118,41 @@ class Drone3DView(QFrame):
         self._loader.start()
 
     def _install_model(self, meshes):
-        all_vertices = np.concatenate([item[0] for item in meshes], axis=0)
-        low, high = all_vertices.min(axis=0), all_vertices.max(axis=0)
-        center = (low + high) / 2
-        scale = 1.65 / max(float((high - low).max()), 1e-6)
-        for vertices, faces, colors in meshes:
-            # glTF is Y-up; the viewport uses Z-up.
-            v = (vertices - center) * scale
-            v = np.column_stack((v[:, 0], -v[:, 2], v[:, 1])).astype(np.float32)
-            item = gl.GLMeshItem(vertexes=v, faces=faces, vertexColors=colors,
-                                 smooth=False, drawFaces=True, drawEdges=False,
-                                 shader="shaded", glOptions="opaque")
-            self.view.addItem(item); self._model_items.append(item)
-        self.model_status.setText("LOCAL 3D MODEL LOADED  /  models/lod0.glb")
-        self.model_status.setStyleSheet("color:#64e0d2;background:#102923;padding:6px;border-radius:4px;font-size:9px;font-weight:700;")
+        try:
+            if not meshes:
+                raise ValueError("The loader returned an empty mesh list.")
+
+            all_vertices = np.concatenate([item[0] for item in meshes], axis=0)
+            if all_vertices.ndim != 2 or all_vertices.shape[1] != 3 or len(all_vertices) == 0:
+                raise ValueError(f"Invalid combined vertex array: {all_vertices.shape}")
+
+            low, high = all_vertices.min(axis=0), all_vertices.max(axis=0)
+            center = (low + high) / 2
+            scale = 1.65 / max(float((high - low).max()), 1e-6)
+
+            for vertices, faces, colors in meshes:
+                if vertices.ndim != 2 or vertices.shape[1] != 3:
+                    raise ValueError(f"Invalid vertex array: {vertices.shape}")
+                if faces.ndim != 2 or faces.shape[1] != 3:
+                    raise ValueError(f"Invalid face array: {faces.shape}")
+                if faces.size and int(faces.max()) >= len(vertices):
+                    raise ValueError("Mesh face index exceeds vertex count.")
+                if colors is not None and (colors.ndim != 2 or colors.shape != (len(vertices), 4)):
+                    colors = None
+
+                # glTF is Y-up; the viewport uses Z-up.
+                v = (vertices - center) * scale
+                v = np.column_stack((v[:, 0], -v[:, 2], v[:, 1])).astype(np.float32)
+                item = gl.GLMeshItem(vertexes=v, faces=faces, vertexColors=colors,
+                                     smooth=False, drawFaces=True, drawEdges=False,
+                                     shader="shaded", glOptions="opaque")
+                self.view.addItem(item)
+                self._model_items.append(item)
+
+            self.model_status.setText("LOCAL 3D MODEL LOADED  /  models/lod0.glb")
+            self.model_status.setStyleSheet("color:#64e0d2;background:#102923;padding:6px;border-radius:4px;font-size:9px;font-weight:700;")
+        except Exception:
+            self._model_failed(traceback.format_exc())
 
     def _model_failed(self, reason):
         self.model_status.setText("3D MODEL LOAD FAILED — FULL TRACEBACK IN TOOLTIP")
