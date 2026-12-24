@@ -291,7 +291,7 @@ class DroneCommandPage(QWidget):
         right.setSpacing(9)
         workspace.addLayout(right, 0)
 
-        control_panel, control_box = self._panel("Vehicle commands", "Simulation")
+        control_panel, control_box = self._panel("Flight commands", "SIMULATED")
         self.arm = HudButton("ARM MOTORS", "primary")
         self.arm.setMinimumHeight(38)
         self.arm.clicked.connect(self._toggle_arm)
