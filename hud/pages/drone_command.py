@@ -262,7 +262,7 @@ class DroneCommandPage(QWidget):
         workspace.addLayout(center, 1)
 
         center_header = QHBoxLayout()
-        center_header.addWidget(self._eyebrow("VEHICLE VISUALIZATION  /  3D MODEL"))
+        center_header.addWidget(self._eyebrow("LIVE VEHICLE  /  ATTITUDE & AIRFRAME"))
         center_header.addStretch()
         self.attitude = QLabel("ROLL  +0.8°    PITCH  -1.2°    YAW  127.0°")
         self.attitude.setStyleSheet(
