@@ -48,6 +48,20 @@ class ErrorStateEKFTests(unittest.TestCase):
             for j in range(15):
                 self.assertAlmostEqual(ekf.P[i][j],ekf.P[j][i],places=10)
 
+    def test_measurement_updates_keep_covariance_symmetric(self):
+        ekf = ErrorStateEKF()
+        for _ in range(20):
+            ekf.update_gnss((1.0, -0.5, 2.0), (0.1, 0.0, -0.1))
+            ekf.update_barometer(2.0)
+            ekf.update_magnetometer((1.0, 0.0, 0.0))
+        for row in range(ekf.DIM):
+            self.assertGreaterEqual(ekf.P[row][row], 0.0)
+            for column in range(ekf.DIM):
+                self.assertTrue(math.isfinite(ekf.P[row][column]))
+                self.assertAlmostEqual(
+                    ekf.P[row][column], ekf.P[column][row], places=10
+                )
+
     def test_rejects_invalid_initial_quaternion(self):
         with self.assertRaises(ValueError):
             ErrorStateEKF(initial_quaternion=(1, 0, 0))
