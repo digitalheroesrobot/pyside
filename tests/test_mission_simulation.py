@@ -39,6 +39,18 @@ class MissionFlightSimulationTests(unittest.TestCase):
         status=sim.step(link_ok=False)
         self.assertEqual(status["phase"],"RETURN_HOME")
 
+    def test_complete_planned_mission_returns_and_lands(self):
+        sim=MissionFlightSimulation([(0.8,0.0,2.0)])
+        sim.start()
+        status=sim.snapshot()
+        for _ in range(6000):
+            status=sim.step()
+            if status["phase"]=="COMPLETE":
+                break
+        self.assertEqual(status["phase"],"COMPLETE")
+        self.assertFalse(status["armed"])
+        self.assertLessEqual(status["position_enu_m"][2],0.05)
+
     def test_invalid_timestep_is_rejected(self):
         sim=MissionFlightSimulation([(1,0,2)])
         with self.assertRaises(ValueError):
