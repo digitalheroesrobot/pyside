@@ -57,28 +57,53 @@ class _ModelLoader(QThread):
     def run(self):
         try:
             import trimesh
+
             model_path = DRONE_MODEL_PATH
             if not model_path.is_file():
                 raise FileNotFoundError(f"Drone model not found: {model_path}")
-            scene = trimesh.load(model_path, force="scene")
+
+            # Load the GLB as a scene so every node's transform is preserved.
+            scene = trimesh.load(str(model_path), file_type="glb", force="scene")
             meshes = []
-            # Scene.dump applies each node's transform before returning geometry.
-            for geometry in scene.dump(concatenate=False):
+
+            # Iterate scene graph nodes explicitly. This is more reliable across
+            # trimesh versions than relying on Scene.dump() return behavior.
+            for node_name in scene.graph.nodes_geometry:
+                transform, geometry_name = scene.graph[node_name]
+                geometry = scene.geometry[geometry_name].copy()
+                geometry.apply_transform(transform)
+
                 if not isinstance(geometry, trimesh.Trimesh) or len(geometry.faces) == 0:
                     continue
+
                 vertices = np.asarray(geometry.vertices, dtype=np.float32)
                 faces = np.asarray(geometry.faces, dtype=np.uint32)
                 colors = None
                 try:
-                    colors = np.asarray(geometry.visual.to_color().vertex_colors, dtype=np.float32) / 255.0
+                    vertex_colors = geometry.visual.to_color().vertex_colors
+                    if len(vertex_colors) == len(vertices):
+                        colors = np.asarray(vertex_colors, dtype=np.float32) / 255.0
                 except Exception:
                     pass
                 meshes.append((vertices, faces, colors))
+
             if not meshes:
-                raise ValueError("The local GLB contains no renderable triangle meshes.")
+                # Some simple GLBs contain geometry without named scene nodes.
+                for geometry in scene.geometry.values():
+                    if not isinstance(geometry, trimesh.Trimesh) or len(geometry.faces) == 0:
+                        continue
+                    meshes.append((
+                        np.asarray(geometry.vertices, dtype=np.float32),
+                        np.asarray(geometry.faces, dtype=np.uint32),
+                        None,
+                    ))
+
+            if not meshes:
+                raise ValueError("GLB loaded, but it contains no renderable triangle meshes.")
+
             self.loaded.emit(meshes)
         except Exception as exc:
-            self.failed.emit(str(exc))
+            self.failed.emit(f"{type(exc).__name__}: {exc}")
 
 class Drone3DView(QFrame):
     """Interactive viewport loading the repository-local models/lod0.glb asset."""
@@ -116,6 +141,7 @@ class Drone3DView(QFrame):
         self.model_status.setStyleSheet("color:#64e0d2;background:#102923;padding:6px;border-radius:4px;font-size:9px;font-weight:700;")
 
     def _model_failed(self, reason):
-        self.model_status.setText("LOCAL 3D MODEL LOAD FAILED — CHECK models/lod0.glb")
+        self.model_status.setText(f"3D MODEL LOAD FAILED: {reason}")
+        self.model_status.setWordWrap(True)
         self.model_status.setToolTip(reason)
         self.model_status.setStyleSheet("color:#f1c76b;background:#332b1c;padding:6px;border-radius:4px;font-size:9px;font-weight:700;")
