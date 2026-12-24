@@ -77,7 +77,7 @@ function findRotors(root){rotors=[];root.traverse(o=>{if(o.isMesh&&/(prop|rotor|
 let smoothAltitude=0,smoothYaw=0,flightX=0,flightZ=0;
 let velocityX=0,velocityZ=0,accelX=0,accelZ=0;
 let pitchRate=0,rollRate=0,yawRate=0,rotorRpm=0;
-let verticalVelocity=0,verticalAcceleration=0,previousVerticalVelocity=0,telemetryElapsed=0;
+let verticalVelocity=0,verticalAcceleration=0,previousVerticalVelocity=0,previousVelocityX=0,previousVelocityZ=0,measuredAccelX=0,measuredAccelZ=0,telemetryElapsed=0;
 let worldAxes=null,homeMarker=null;
 const readout=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
 function fmt3(a,b,c,unit){return `${a>=0?"+":""}${a.toFixed(2)} / ${b>=0?"+":""}${b.toFixed(2)} / ${c>=0?"+":""}${c.toFixed(2)} ${unit}`;}
@@ -154,16 +154,19 @@ function animateFlight(dt){
  current.rotation.y=smoothYaw;
 
  // Derive telemetry in the fixed local world frame (ENU).
- const verticalNow=current.position.y;
- const newVerticalVelocity=(verticalNow-(animateFlight._lastY??verticalNow))/Math.max(dt,.001);
+ const verticalNow=smoothAltitude;
+ const newVerticalVelocity=(verticalNow-(animateFlight._lastAltitude??verticalNow))/Math.max(dt,.001);
  verticalAcceleration=(newVerticalVelocity-previousVerticalVelocity)/Math.max(dt,.001);
- verticalVelocity=newVerticalVelocity;previousVerticalVelocity=verticalVelocity;animateFlight._lastY=verticalNow;
+ verticalVelocity=newVerticalVelocity;previousVerticalVelocity=verticalVelocity;animateFlight._lastAltitude=verticalNow;
+ measuredAccelX=(velocityX-previousVelocityX)/Math.max(dt,.001);
+ measuredAccelZ=(velocityZ-previousVelocityZ)/Math.max(dt,.001);
+ previousVelocityX=velocityX;previousVelocityZ=velocityZ;
  telemetryElapsed+=dt;
  if(telemetryElapsed>=.1){
   telemetryElapsed=0;
   readout("posReadout",fmt3(flightX,-flightZ,verticalNow,"M"));
   readout("velReadout",fmt3(velocityX,-velocityZ,verticalVelocity,"M/S"));
-  readout("accReadout",fmt3(accelX,-accelZ,verticalAcceleration,"M/S²"));
+  readout("accReadout",fmt3(measuredAccelX,-measuredAccelZ,verticalAcceleration,"M/S²"));
   readout("groundSpeed",Math.hypot(velocityX,velocityZ).toFixed(2)+" M/S");
   readout("worldHeading",((smoothYaw*180/Math.PI+360)%360).toFixed(1)+"°");
  }
@@ -184,7 +187,7 @@ function showModel(i){if(!models[i])return;const entry=models[i];loading.style.d
 loader.load(entry.url,gltf=>{current=gltf.scene;current.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.side=THREE.DoubleSide})}}});
 const box=new THREE.Box3().setFromObject(current),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());current.position.sub(center);
 const max=Math.max(size.x,size.y,size.z)||1;current.scale.setScalar(3.0/max);scene.add(current);findRotors(current);
-flightX=flightZ=velocityX=velocityZ=accelX=accelZ=0;verticalVelocity=verticalAcceleration=previousVerticalVelocity=0;animateFlight._lastY=current.position.y;createWorldReference();const scaled=box.getSize(new THREE.Vector3()).multiplyScalar(3.0/max);radius=Math.max(4.3,Math.max(scaled.x,scaled.y,scaled.z)*2.15);target.set(0,0,0);setCamera('reset');
+flightX=flightZ=velocityX=velocityZ=accelX=accelZ=0;verticalVelocity=verticalAcceleration=previousVerticalVelocity=previousVelocityX=previousVelocityZ=measuredAccelX=measuredAccelZ=0;animateFlight._lastAltitude=0;createWorldReference();const scaled=box.getSize(new THREE.Vector3()).multiplyScalar(3.0/max);radius=Math.max(4.3,Math.max(scaled.x,scaled.y,scaled.z)*2.15);target.set(0,0,0);setCamera('reset');
 if(gltf.animations&&gltf.animations.length){mixer=new THREE.AnimationMixer(current);gltf.animations.forEach(a=>mixer.clipAction(a).play())}
 document.getElementById('modelTitle').textContent=entry.title.toUpperCase();document.getElementById('modelType').textContent=entry.category.toUpperCase();
 document.getElementById('modelSub').textContent=(gltf.animations?.length||0)+' ANIMATIONS  ·  '+countMeshes(current)+' MESHES  ·  ORIGINAL GLB MATERIALS';
