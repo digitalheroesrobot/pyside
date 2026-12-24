@@ -21,6 +21,18 @@ class QuadrotorPhysicsTests(unittest.TestCase):
         sim.step(0.005)
         self.assertTrue(all(0.0 < rpm < sim.p.max_rotor_speed for rpm in sim.state.motor_omega))
 
+    def test_wind_changes_air_relative_drag(self):
+        sim = QuadrotorSimulator()
+        sim.state.position[2] = 1.0
+        sim.set_wind_velocity((5.0, 0.0, 0.0))
+        sim.step(0.005)
+        self.assertGreater(sim.state.velocity[0], 0.0)
+
+    def test_wind_rejects_invalid_vector(self):
+        sim = QuadrotorSimulator()
+        with self.assertRaises(ValueError):
+            sim.set_wind_velocity((1.0, float("nan"), 0.0))
+
     def test_ground_contact_prevents_negative_altitude(self):
         sim = QuadrotorSimulator()
         sim.arm(True)
