@@ -327,7 +327,7 @@ class DroneCommandPage(QWidget):
         )
         self.notice.setStyleSheet("color:#a6bac5;font-size:9px;font-weight:800;letter-spacing:.5px;")
         footer_box.addWidget(self.notice, 1)
-        self.update_label = QLabel("TELEMETRY 1 HZ")
+        self.update_label = QLabel("WASD / ARROWS  ·  HOLD TO FLY")
         self.update_label.setStyleSheet("color:#587686;font-size:8px;font-weight:800;letter-spacing:1px;")
         footer_box.addWidget(self.update_label)
         outer.addWidget(footer)
@@ -338,6 +338,7 @@ class DroneCommandPage(QWidget):
     def _toggle_arm(self):
         self._armed = not self._armed
         if not self._armed:
+            self._keys_down.clear()
             self._altitude = 0.0
             self._vertical_speed = 0.0
             self._flight_mode = "LANDED"
@@ -380,6 +381,7 @@ class DroneCommandPage(QWidget):
 
     def _move(self, action):
         if action == "hover":
+            self._keys_down.clear()
             self._forward = self._lateral = self._yaw_rate = self._vertical_speed = 0.0
             self._flight_mode = "HOVER"
             self._set_notice("HOVER / POSITION HOLD")
@@ -419,6 +421,15 @@ class DroneCommandPage(QWidget):
         if self._armed:
             self._altitude = max(0.0, min(30.0, self._altitude + self._vertical_speed * dt))
             self._heading = (self._heading + self._yaw_rate * dt) % 360
+            key_forward = int(Qt.Key.Key_W in self._keys_down or Qt.Key.Key_Up in self._keys_down) - int(Qt.Key.Key_S in self._keys_down or Qt.Key.Key_Down in self._keys_down)
+            key_lateral = int(Qt.Key.Key_D in self._keys_down or Qt.Key.Key_Right in self._keys_down) - int(Qt.Key.Key_A in self._keys_down or Qt.Key.Key_Left in self._keys_down)
+            if self._altitude > 0.15 and (key_forward or key_lateral):
+                magnitude = math.hypot(key_forward, key_lateral)
+                scale = max(0.15, self.throttle.value() / 100.0) / max(1.0, magnitude)
+                self._forward, self._lateral = key_forward * scale, key_lateral * scale
+                self._flight_mode = "MANUAL"
+            elif not (key_forward or key_lateral):
+                self._forward = self._lateral = 0.0
             if self._flight_mode == "TAKEOFF" and self._altitude >= 2.0:
                 self._altitude, self._vertical_speed, self._flight_mode = 2.0, 0.0, "HOVER"
             elif self._flight_mode == "LANDING" and self._altitude <= 0:
