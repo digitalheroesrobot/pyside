@@ -55,26 +55,31 @@ let models=[],current=null,mixer=null,clock=new THREE.Clock(),autoRotate=true,wi
 let flight={armed:false,throttle:0,altitude:0,forward:0,lateral:0,yaw:0},rotors=[];
 window.setFlightState=s=>{flight={...flight,...s};};
 function findRotors(root){rotors=[];root.traverse(o=>{if(o.isMesh&&/(prop|rotor|blade)/i.test(o.name))rotors.push({mesh:o,dir:rotors.length%2? -1:1})})}
-let smoothForward=0,smoothLateral=0,smoothAltitude=0,smoothYaw=0;
+let smoothForward=0,smoothLateral=0,smoothAltitude=0,smoothYaw=0,flightX=0,flightZ=0;
 function animateFlight(dt){
  if(!current)return;
- const response=5.5;
+ const response=4.2;
  smoothForward=THREE.MathUtils.damp(smoothForward,flight.forward,response,dt);
  smoothLateral=THREE.MathUtils.damp(smoothLateral,flight.lateral,response,dt);
  smoothAltitude=THREE.MathUtils.damp(smoothAltitude,flight.altitude,response,dt);
- smoothYaw=THREE.MathUtils.damp(smoothYaw,flight.yaw*Math.PI/180,7,dt);
- const tx=THREE.MathUtils.clamp(smoothLateral*.48,-.65,.65);
- const tz=THREE.MathUtils.clamp(-smoothForward*.48,-.65,.65);
- current.position.x=THREE.MathUtils.damp(current.position.x,tx,response,dt);
- current.position.z=THREE.MathUtils.damp(current.position.z,tz,response,dt);
- current.position.y=THREE.MathUtils.damp(current.position.y,Math.min(2.0,smoothAltitude*.42),response,dt);
- const bankTarget=THREE.MathUtils.clamp(-smoothLateral*.42,-.42,.42);
- const pitchTarget=THREE.MathUtils.clamp(-smoothForward*.36,-.36,.36);
- current.rotation.z=THREE.MathUtils.damp(current.rotation.z,bankTarget,6,dt);
- current.rotation.x=THREE.MathUtils.damp(current.rotation.x,pitchTarget,6,dt);
+ const desiredYaw=flight.yaw*Math.PI/180;
+ const yawError=Math.atan2(Math.sin(desiredYaw-smoothYaw),Math.cos(desiredYaw-smoothYaw));
+ smoothYaw+=yawError*(1-Math.exp(-5.5*dt));
+ const speed=2.1;
+ flightX+=(Math.sin(smoothYaw)*smoothForward+Math.cos(smoothYaw)*smoothLateral)*speed*dt;
+ flightZ+=(-Math.cos(smoothYaw)*smoothForward+Math.sin(smoothYaw)*smoothLateral)*speed*dt;
+ current.position.x=flightX;
+ current.position.z=flightZ;
+ current.position.y=THREE.MathUtils.damp(current.position.y,Math.min(2.0,smoothAltitude*.42),5,dt);
+ const bankTarget=THREE.MathUtils.clamp(-smoothLateral*.38,-.38,.38);
+ const pitchTarget=THREE.MathUtils.clamp(-smoothForward*.32,-.32,.32);
+ current.rotation.z=THREE.MathUtils.damp(current.rotation.z,bankTarget,5,dt);
+ current.rotation.x=THREE.MathUtils.damp(current.rotation.x,pitchTarget,5,dt);
  current.rotation.y=smoothYaw;
- const baseRpm=flight.armed?18+flight.throttle*105:0;
- rotors.forEach(r=>r.mesh.rotateY(baseRpm*dt*r.dir));
+ target.lerp(current.position,.075);
+ updateCamera();
+ const rpm=flight.armed?20+flight.throttle*115:0;
+ rotors.forEach(r=>r.mesh.rotateY(rpm*dt*r.dir));
 }
 const loader=new GLTFLoader();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
