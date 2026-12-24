@@ -1,16 +1,12 @@
 """Reusable, project-independent PySide6 HUD widgets."""
-import math
-import os
-import urllib.request
 from pathlib import Path
-from PySide6.QtCore import Qt, QStandardPaths, QThread, Signal
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QVector3D
 from PySide6.QtWidgets import QFrame, QLabel, QProgressBar, QPushButton, QVBoxLayout, QHBoxLayout
 import numpy as np
 import pyqtgraph.opengl as gl
 
-DRONE_MODEL_URL = "https://tevy.dev/models/quad-rotor-recon-drone/v1/lod0.glb"
-DRONE_MODEL_LICENSE = "CC0-1.0"
+DRONE_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "lod0.glb"
 
 
 class HudButton(QPushButton):
@@ -57,24 +53,16 @@ class TelemetryCard(QFrame):
 class _ModelLoader(QThread):
     loaded = Signal(object)
     failed = Signal(str)
+
     def run(self):
         try:
             import trimesh
-            cache_root = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
-            cache_dir = Path(cache_root or Path.home() / ".cache") / "aeros-hud"
-            cache_dir.mkdir(parents=True, exist_ok=True)
-            model_path = cache_dir / "quad-rotor-recon-drone-v1.glb"
-            if not model_path.exists():
-                request = urllib.request.Request(DRONE_MODEL_URL, headers={"User-Agent": "AEROS-HUD/1.0"})
-                with urllib.request.urlopen(request, timeout=18) as response:
-                    payload = response.read()
-                if len(payload) < 1024:
-                    raise ValueError("Downloaded drone model is incomplete.")
-                temp_path = model_path.with_suffix(".tmp")
-                temp_path.write_bytes(payload)
-                temp_path.replace(model_path)
+            model_path = DRONE_MODEL_PATH
+            if not model_path.is_file():
+                raise FileNotFoundError(f"Drone model not found: {model_path}")
             scene = trimesh.load(model_path, force="scene")
             meshes = []
+            # Scene.dump applies each node's transform before returning geometry.
             for geometry in scene.dump(concatenate=False):
                 if not isinstance(geometry, trimesh.Trimesh) or len(geometry.faces) == 0:
                     continue
@@ -87,14 +75,13 @@ class _ModelLoader(QThread):
                     pass
                 meshes.append((vertices, faces, colors))
             if not meshes:
-                raise ValueError("The GLB contains no renderable triangle meshes.")
+                raise ValueError("The local GLB contains no renderable triangle meshes.")
             self.loaded.emit(meshes)
         except Exception as exc:
             self.failed.emit(str(exc))
 
-
 class Drone3DView(QFrame):
-    """Interactive GLB quadcopter viewport; downloads a pinned CC0 model and caches it locally."""
+    """Interactive viewport loading the repository-local models/lod0.glb asset."""
     def __init__(self, parent=None):
         super().__init__(parent); self.setObjectName("Panel")
         self._model_items = []
@@ -125,10 +112,10 @@ class Drone3DView(QFrame):
                                  smooth=False, drawFaces=True, drawEdges=False,
                                  shader="shaded", glOptions="opaque")
             self.view.addItem(item); self._model_items.append(item)
-        self.model_status.setText("REAL 3D MODEL  /  QUAD-ROTOR RECON  /  CC0 1.0")
+        self.model_status.setText("LOCAL 3D MODEL LOADED  /  models/lod0.glb")
         self.model_status.setStyleSheet("color:#64e0d2;background:#102923;padding:6px;border-radius:4px;font-size:9px;font-weight:700;")
 
     def _model_failed(self, reason):
-        self.model_status.setText("3D MODEL DOWNLOAD FAILED — CHECK CONNECTION")
+        self.model_status.setText("LOCAL 3D MODEL LOAD FAILED — CHECK models/lod0.glb")
         self.model_status.setToolTip(reason)
         self.model_status.setStyleSheet("color:#f1c76b;background:#332b1c;padding:6px;border-radius:4px;font-size:9px;font-weight:700;")
