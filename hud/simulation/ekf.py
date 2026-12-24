@@ -120,18 +120,16 @@ class ErrorStateEKF:
         self._inject_attitude_error(dx[6:9])
         self.accel_bias=[self.accel_bias[i]+dx[9+i] for i in range(3)]
         self.gyro_bias=[self.gyro_bias[i]+dx[12+i] for i in range(3)]
-        # Joseph scalar form: P=(I-KH)P(I-KH)' + K R K'.
-        a=[[float(i==j)-k[i]*h[j] for j in range(15)] for i in range(15)]
-        ap=_matmul(a,self.P)
-        self.P=_matmul(ap,_transpose(a))
-        for i in range(15):
-            for j in range(15):
-                self.P[i][j]+=k[i]*variance*k[j]
-        # Keep round-off asymmetry from accumulating.
-        for i in range(15):
-            for j in range(i):
-                v=0.5*(self.P[i][j]+self.P[j][i])
-                self.P[i][j]=self.P[j][i]=v
+        # The scalar Joseph update is algebraically equivalent to
+        # P_new = P - (P H^T)(H P) / S. Using this rank-one form avoids
+        # allocating and multiplying three 15x15 matrices for every sensor
+        # axis while retaining the same scalar Kalman covariance update.
+        inverse_innovation = 1.0 / innovation
+        for i in range(self.DIM):
+            for j in range(i, self.DIM):
+                updated = self.P[i][j] - ph[i] * ph[j] * inverse_innovation
+                self.P[i][j] = updated
+                self.P[j][i] = updated
 
     def _update_vector(self, offset, measurement, variance):
         if len(measurement)!=3 or not all(math.isfinite(float(v)) for v in measurement):
