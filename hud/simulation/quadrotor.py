@@ -16,7 +16,7 @@ class QuadrotorParameters:
     inertia: tuple = (0.018, 0.018, 0.032)
     thrust_coefficient: float = 1.9e-5
     torque_coefficient: float = 2.8e-7
-    max_rotor_speed: float = 950.0
+    max_rotor_speed: float = 500.0
     motor_time_constant: float = 0.045
     linear_drag: float = 0.12
     angular_damping: float = 0.025
@@ -126,9 +126,9 @@ class QuadrotorSimulator:
         # Body +Z points down; thrust acts along body -Z. Convert to ENU.
         rot = self._rotation(*s.euler)
         accel = [
-            rot[0][2] * -thrust / p.mass - p.linear_drag*s.velocity[0]/p.mass,
-            rot[1][2] * -thrust / p.mass - p.linear_drag*s.velocity[1]/p.mass,
-            p.gravity - rot[2][2] * thrust / p.mass - p.linear_drag*s.velocity[2]/p.mass,
+            rot[0][2] * thrust / p.mass - p.linear_drag*s.velocity[0]/p.mass,
+            rot[1][2] * thrust / p.mass - p.linear_drag*s.velocity[1]/p.mass,
+            rot[2][2] * thrust / p.mass - p.gravity - p.linear_drag*s.velocity[2]/p.mass,
         ]
         for i in range(3):
             s.velocity[i] += accel[i] * dt
