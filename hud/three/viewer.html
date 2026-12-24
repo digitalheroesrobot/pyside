@@ -251,7 +251,7 @@ function animateFlight(dt){
 }
 const loader=new GLTFLoader();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
-function setCamera(view){if(!current)return;const d=radius*1.12;if(view==='front')spherical.set(d,Math.PI/2,0.001);else if(view==='side')spherical.set(d,Math.PI/2,Math.PI/2);else if(view==='top')spherical.set(d,.001,0);else spherical.set(d,.98,.78);updateCamera()}
+function setCamera(view){if(!current)return;const d=radius*1.12;if(view==='front')spherical.set(d,Math.PI/2,Math.PI/2);else if(view==='side')spherical.set(d,Math.PI/2,0.001);else if(view==='top')spherical.set(d,.001,0);else spherical.set(d,.98,.78);updateCamera()}
 function updateCamera(){camera.position.setFromSpherical(spherical).add(target);camera.lookAt(target)}
 function clearModel(){if(current){scene.remove(current);current.traverse(o=>{if(o.geometry)o.geometry.dispose()})}current=null;mixer=null}
 function showModel(i){if(!models[i])return;const entry=models[i];loading.style.display='flex';loading.textContent='LOADING / '+entry.title.toUpperCase();clearModel();
