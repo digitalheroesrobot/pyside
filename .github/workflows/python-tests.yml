@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# Serialize main-branch formatting commits so rapid consecutive pushes cannot race.
+concurrency:
+  group: python-quality-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
