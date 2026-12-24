@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from hud.components import Drone3DView, HudButton, StatusPill, TelemetryCard
 from hud.widgets.panels import EyebrowLabel, MetricTile, StatusRow, ValueLabel, HudPanel
+from hud.simulation.quadrotor import QuadrotorSimulator
 
 
 class DroneCommandPage(QWidget):
@@ -25,6 +26,7 @@ class DroneCommandPage(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.simulator = QuadrotorSimulator()
         self._tick = 0
         self._elapsed = 0.0
         self._armed = False
@@ -246,14 +248,14 @@ class DroneCommandPage(QWidget):
         throttle_row = QHBoxLayout()
         self.throttle = QSlider(Qt.Orientation.Vertical)
         self.throttle.setRange(0, 100)
-        self.throttle.setValue(42)
+        self.throttle.setValue(62)
         self.throttle.setMinimumHeight(105)
         self.throttle.setTickPosition(QSlider.TickPosition.TicksBothSides)
         self.throttle.setTickInterval(25)
         throttle_row.addWidget(self.throttle, 0, Qt.AlignmentFlag.AlignHCenter)
         throttle_info = QVBoxLayout()
         throttle_info.addWidget(self._eyebrow("THROTTLE"))
-        self.throttle_value = self._value_label("42%", "#55dfd1", 25)
+        self.throttle_value = self._value_label("62%", "#55dfd1", 25)
         throttle_info.addWidget(self.throttle_value)
         throttle_info.addWidget(QLabel("SIMULATED INPUT"))
         throttle_info.addStretch()
@@ -297,6 +299,7 @@ class DroneCommandPage(QWidget):
 
     def _toggle_arm(self):
         self._armed = not self._armed
+        self.simulator.arm(self._armed)
         if not self._armed:
             self._keys_down.clear()
             self._buttons_down.clear()
@@ -384,65 +387,60 @@ class DroneCommandPage(QWidget):
 
     def _sync_viewer(self):
         if hasattr(self, "viewer") and hasattr(self.viewer, "set_flight_state"):
+            s = self.simulator.state
             self.viewer.set_flight_state({
-                "armed": self._armed, "throttle": self.throttle.value()/100.0,
-                "altitude": self._altitude, "forward": self._forward,
-                "lateral": self._lateral, "yaw": self._heading})
+                "armed": self._armed, "throttle": self.throttle.value() / 100.0,
+                "physics": True, "position": s.position, "velocity": s.velocity,
+                "euler": s.euler, "motor_omega": s.motor_omega,
+                "yaw": math.degrees(s.euler[2]) % 360,
+            })
 
     def _update_demo(self):
-        dt = 0.033
+        frame_dt = 1.0 / 30.0
         self._tick += 1
-        self._elapsed += dt
-        t = self._tick
+        self._elapsed += frame_dt
+        throttle = self.throttle.value() / 100.0
         if self._armed:
-            self._altitude = max(0.0, min(30.0, self._altitude + self._vertical_speed * dt))
-            self._heading = (self._heading + self._yaw_rate * dt) % 360
-            key_forward = int(Qt.Key.Key_W in self._keys_down or Qt.Key.Key_Up in self._keys_down or "forward" in self._buttons_down) - int(Qt.Key.Key_S in self._keys_down or Qt.Key.Key_Down in self._keys_down or "back" in self._buttons_down)
-            key_lateral = int(Qt.Key.Key_D in self._keys_down or Qt.Key.Key_Right in self._keys_down or "right" in self._buttons_down) - int(Qt.Key.Key_A in self._keys_down or Qt.Key.Key_Left in self._keys_down or "left" in self._buttons_down)
-            key_yaw = int("yaw_right" in self._buttons_down) - int("yaw_left" in self._buttons_down)
-            key_vertical = int("up" in self._buttons_down) - int("down" in self._buttons_down)
-            if self._altitude > 0.15 and (key_forward or key_lateral):
-                magnitude = math.hypot(key_forward, key_lateral)
-                scale = max(0.15, self.throttle.value() / 100.0) / max(1.0, magnitude)
-                self._forward, self._lateral = key_forward * scale, key_lateral * scale
-                self._flight_mode = "MANUAL"
-            elif not (key_forward or key_lateral):
-                self._forward = self._lateral = 0.0
-            if key_yaw:
-                self._yaw_rate = key_yaw * 65 * max(0.15, self.throttle.value() / 100.0)
-            elif self._flight_mode == "MANUAL":
-                self._yaw_rate = 0.0
-            if key_vertical:
-                self._vertical_speed = key_vertical * .8 * max(0.15, self.throttle.value() / 100.0)
-                self._flight_mode = "MANUAL"
-            elif self._flight_mode == "MANUAL":
-                self._vertical_speed = 0.0
-            if self._flight_mode == "TAKEOFF" and self._altitude >= 2.0:
-                self._altitude, self._vertical_speed, self._flight_mode = 2.0, 0.0, "HOVER"
-            elif self._flight_mode == "LANDING" and self._altitude <= 0:
-                self._altitude, self._vertical_speed, self._flight_mode = 0.0, 0.0, "LANDED"
-                self._forward = self._lateral = 0.0
-        altitude = self._altitude
-        speed = math.hypot(self._forward, self._lateral) * 5.0
-        vertical_speed = self._vertical_speed
-        yaw = self._heading
-        battery = max(0, 100 - int(self._elapsed // 180))
-        if t % 6:
-            if t % 3 == 0:
-                self._sync_viewer()
-            return
+            forward = int(Qt.Key.Key_W in self._keys_down or Qt.Key.Key_Up in self._keys_down or "forward" in self._buttons_down) - int(Qt.Key.Key_S in self._keys_down or Qt.Key.Key_Down in self._keys_down or "back" in self._buttons_down)
+            right = int(Qt.Key.Key_D in self._keys_down or Qt.Key.Key_Right in self._keys_down or "right" in self._buttons_down) - int(Qt.Key.Key_A in self._keys_down or Qt.Key.Key_Left in self._keys_down or "left" in self._buttons_down)
+            yaw_input = int("yaw_right" in self._buttons_down) - int("yaw_left" in self._buttons_down)
+            vertical = int("up" in self._buttons_down) - int("down" in self._buttons_down)
+            if self._flight_mode == "TAKEOFF":
+                throttle = 0.70
+                if self.simulator.state.position[2] >= 2.0:
+                    self._flight_mode = "HOVER"
+                    self.throttle.setValue(62)
+            elif self._flight_mode == "LANDING":
+                throttle = 0.52
+                if self.simulator.state.position[2] <= 0.03:
+                    self._flight_mode = "LANDED"
+                    self._armed = False
+                    self.simulator.arm(False)
+                    self.arm.setText("ARM MOTORS")
+            elif vertical:
+                throttle = max(0.0, min(1.0, throttle + vertical * 0.12))
+            self.simulator.set_command(throttle, roll=right * 0.65,
+                                       pitch=-forward * 0.65, yaw_rate=yaw_input * 0.8)
+        else:
+            self.simulator.set_command(0.0)
 
-        self.alt_value.setText(f"{altitude:05.1f}")
-        self.speed_value.setText(f"{speed:04.1f}")
-        self.vspeed_value.setText(f"{vertical_speed:+04.1f}")
-        self.heading_value.setText(f"{yaw:03.0f}")
+        # Fixed 200 Hz physics; the HUD and renderer remain decoupled at ~30 Hz.
+        for _ in range(7):
+            state = self.simulator.step(0.005)
+        self._altitude = state.position[2]
+        self._heading = math.degrees(state.euler[2]) % 360
+        self._forward, self._lateral, self._vertical_speed = state.velocity
+        speed = math.hypot(state.velocity[0], state.velocity[1])
+        battery = max(0, 100 - int(self._elapsed // 180))
+        self.alt_value.setText(f"{self._altitude:05.2f}")
+        self.speed_value.setText(f"{speed:04.2f}")
+        self.vspeed_value.setText(f"{self._vertical_speed:+04.2f}")
+        self.heading_value.setText(f"{self._heading:03.0f}")
         self.battery.set_value(str(battery))
         self.battery.set_progress(battery)
-        self.attitude.setText(
-            f"ROLL  {0.8 * math.sin(t / 4):+04.1f}°    "
-            f"PITCH  {-1.2 * math.cos(t / 5):+04.1f}°    YAW  {yaw:05.1f}°"
-        )
+        roll, pitch, yaw = (math.degrees(v) for v in state.euler)
+        self.attitude.setText(f"ROLL {roll:+05.1f}°    PITCH {pitch:+05.1f}°    YAW {yaw % 360:05.1f}°")
         seconds = int(self._elapsed)
         self.clock_label.setText(f"UPTIME  {seconds // 3600:02d}:{(seconds // 60) % 60:02d}:{seconds % 60:02d}")
-        self.mode_pill.setText("FLIGHT MODE / "+self._flight_mode)
+        self.mode_pill.setText("FLIGHT MODE / " + self._flight_mode)
         self._sync_viewer()
