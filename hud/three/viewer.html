@@ -57,7 +57,7 @@ window.setFlightState=s=>{flight={...flight,...s};};
 function findRotors(root){rotors=[];root.traverse(o=>{if(o.isMesh&&/(prop|rotor|blade)/i.test(o.name))rotors.push({mesh:o,dir:rotors.length%2? -1:1})})}
 let smoothAltitude=0,smoothYaw=0,flightX=0,flightZ=0;
 let velocityX=0,velocityZ=0,accelX=0,accelZ=0;
-let pitchRate=0,rollRate=0,yawRate=0;
+let pitchRate=0,rollRate=0,yawRate=0,rotorRpm=0;
 function approach(value,targetValue,maxDelta){
  const delta=targetValue-value;
  return value+THREE.MathUtils.clamp(delta,-maxDelta,maxDelta);
@@ -75,12 +75,11 @@ function animateFlight(dt){
  smoothYaw+=yawRate*dt;
 
  // Convert pilot input into body-frame acceleration, then into world axes.
- const throttle=Math.max(.15,flight.throttle||0);
  const inputForward=flight.armed?flight.forward:0;
  const inputLateral=flight.armed?flight.lateral:0;
  const c=Math.cos(smoothYaw),sn=Math.sin(smoothYaw);
- const desiredAx=(sn*inputForward+c*inputLateral)*4.0*throttle;
- const desiredAz=(-c*inputForward+sn*inputLateral)*4.0*throttle;
+ const desiredAx=(sn*inputForward+c*inputLateral)*4.0;
+ const desiredAz=(-c*inputForward+sn*inputLateral)*4.0;
 
  // Jerk-limited acceleration setpoints create an S-curve response.
  // With centered sticks, actively brake against existing horizontal momentum.
@@ -115,9 +114,11 @@ function animateFlight(dt){
 
  // Follow the vehicle smoothly without introducing a camera snap.
  target.lerp(current.position,1-Math.exp(-2.4*dt));
+ if(Math.hypot(velocityX,velocityZ)>.08&&autoRotate){autoRotate=false;document.getElementById('autoBtn').classList.remove('active');}
  updateCamera();
- const rpm=flight.armed?28+flight.throttle*145:0;
- rotors.forEach(r=>r.mesh.rotateY(rpm*dt*r.dir));
+ const rpmTarget=flight.armed?28+flight.throttle*145:0;
+ rotorRpm=THREE.MathUtils.damp(rotorRpm,rpmTarget,3.0,dt);
+ rotors.forEach(r=>r.mesh.rotateY(rotorRpm*dt*r.dir));
 }
 const loader=new GLTFLoader();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
