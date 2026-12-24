@@ -1,64 +1,307 @@
-"""Drone command page. Embed DroneCommandPage directly in any PySide6 application."""
+"""AEROS drone command and vehicle-awareness page.
+
+The page is safe to embed in another PySide6 application. All displayed flight
+values and command responses are simulated until a vehicle adapter is connected.
+"""
 import math
+
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
+)
+
 from hud.components import Drone3DView, HudButton, StatusPill, TelemetryCard
 
 
 class DroneCommandPage(QWidget):
+    """Three-column ground-control dashboard with an embedded GLB vehicle viewer."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._tick = 0
         self._armed = False
         self._build_ui()
-        self.timer = QTimer(self); self.timer.timeout.connect(self._update_demo); self.timer.start(1000)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._update_demo)
+        self.timer.start(1000)
 
-    def _panel(self, title):
-        frame = QFrame(); frame.setObjectName("Panel")
-        box = QVBoxLayout(frame); box.setContentsMargins(14, 12, 14, 12); box.setSpacing(10)
-        label = QLabel(title.upper()); label.setObjectName("PanelTitle"); box.addWidget(label)
+    def _panel(self, title, subtitle=None):
+        frame = QFrame()
+        frame.setObjectName("Panel")
+        box = QVBoxLayout(frame)
+        box.setContentsMargins(13, 11, 13, 11)
+        box.setSpacing(9)
+
+        heading = QHBoxLayout()
+        label = QLabel(title.upper())
+        label.setObjectName("PanelTitle")
+        heading.addWidget(label)
+        heading.addStretch()
+        if subtitle:
+            meta = QLabel(subtitle.upper())
+            meta.setStyleSheet("color:#557384;font-size:8px;font-weight:800;letter-spacing:1px;")
+            heading.addWidget(meta)
+        box.addLayout(heading)
         return frame, box
 
+    @staticmethod
+    def _eyebrow(text):
+        label = QLabel(text.upper())
+        label.setObjectName("Eyebrow")
+        return label
+
+    @staticmethod
+    def _value_label(text, color="#eaf4f7", size=17):
+        label = QLabel(text)
+        label.setStyleSheet(
+            f"color:{color};font-size:{size}px;font-weight:800;"
+            "font-family:'Inter','Segoe UI',sans-serif;"
+        )
+        return label
+
+    def _metric(self, title, value, unit, accent="#eaf4f7"):
+        frame = QFrame()
+        frame.setObjectName("MetricTile")
+        frame.setStyleSheet(
+            "QFrame#MetricTile{background:#101d28;border:1px solid #203746;border-radius:6px;}"
+        )
+        box = QVBoxLayout(frame)
+        box.setContentsMargins(10, 8, 10, 8)
+        box.setSpacing(3)
+        name = QLabel(title.upper())
+        name.setStyleSheet("color:#718b9b;font-size:8px;font-weight:800;letter-spacing:1.2px;")
+        row = QHBoxLayout()
+        number = self._value_label(value, accent, 20)
+        suffix = QLabel(unit)
+        suffix.setStyleSheet("color:#7893a5;font-size:9px;font-weight:700;")
+        row.addWidget(number)
+        row.addWidget(suffix)
+        row.addStretch()
+        box.addWidget(name)
+        box.addLayout(row)
+        return frame, number
+
+    def _status_row(self, name, value, state="good"):
+        row = QHBoxLayout()
+        label = QLabel(name.upper())
+        label.setStyleSheet("color:#8ba1ae;font-size:9px;font-weight:700;letter-spacing:.6px;")
+        color = {"good": "#55dfc7", "warn": "#f0c56b", "bad": "#f17d8d"}.get(state, "#8ba1ae")
+        result = QLabel(value.upper())
+        result.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        result.setStyleSheet(f"color:{color};font-size:9px;font-weight:800;")
+        row.addWidget(label)
+        row.addStretch()
+        row.addWidget(result)
+        return row, result
+
     def _build_ui(self):
-        outer = QVBoxLayout(self); outer.setContentsMargins(18, 14, 18, 14); outer.setSpacing(12)
+        self.setObjectName("DroneCommandPage")
+        self.setStyleSheet("""
+            QWidget#DroneCommandPage { background:#080d13; }
+            QFrame#Panel { background:#0d151e; border:1px solid #233744; border-radius:8px; }
+            QFrame#MetricTile { background:#101d28; border:1px solid #203746; border-radius:6px; }
+            QSlider:vertical { min-width:18px; }
+            QSlider::groove:vertical { width:4px; background:#263946; border-radius:2px; }
+            QSlider::handle:vertical { background:#4ce0d3; height:14px; margin:0 -5px; border-radius:6px; }
+        """)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(16, 12, 16, 12)
+        outer.setSpacing(10)
+
+        # Command header
         header = QHBoxLayout()
-        title = QLabel("AEROS  /  DRONE COMMAND"); title.setStyleSheet("font-size:20px;font-weight:800;letter-spacing:3px;color:#e7f3f7")
-        header.addWidget(title); header.addStretch()
-        self.link = StatusPill("LINK ONLINE", "online"); self.gps = StatusPill("GPS 3D FIX", "online")
-        header.addWidget(self.link); header.addWidget(self.gps); outer.addLayout(header)
-        workspace = QHBoxLayout(); workspace.setSpacing(12); outer.addLayout(workspace, 1)
-        left = QVBoxLayout(); workspace.addLayout(left)
-        label = QLabel("FLIGHT TELEMETRY"); label.setObjectName("Eyebrow"); left.addWidget(label)
-        self.alt = TelemetryCard("Altitude", "024.8", "m"); self.speed = TelemetryCard("Ground speed", "08.4", "m/s")
-        self.vspeed = TelemetryCard("Vertical speed", "+0.2", "m/s"); self.heading = TelemetryCard("Heading", "127", "deg")
-        self.battery = TelemetryCard("Battery", "86", "%"); self.battery.set_progress(86)
-        for card in (self.alt, self.speed, self.vspeed, self.heading, self.battery):
-            card.setMinimumWidth(170); left.addWidget(card)
-        left.addStretch()
-        center = QVBoxLayout(); workspace.addLayout(center, 1)
-        top = QHBoxLayout(); tag = QLabel("VEHICLE 3D MODEL  /  LIVE ATTITUDE"); tag.setObjectName("Eyebrow"); top.addWidget(tag); top.addStretch()
-        self.attitude = QLabel("ROLL +0.8°   PITCH -1.2°   YAW 127.0°"); self.attitude.setStyleSheet("color:#64dcd1;font-size:10px;font-weight:700"); top.addWidget(self.attitude); center.addLayout(top)
-        center.addWidget(Drone3DView(), 1)
-        coords = QHBoxLayout()
-        for card in (TelemetryCard("Latitude", "34.0522", "N"), TelemetryCard("Longitude", "118.2437", "W"), TelemetryCard("Link quality", "98", "%")):
-            coords.addWidget(card)
-        center.addLayout(coords)
-        right = QVBoxLayout(); workspace.addLayout(right)
-        panel, box = self._panel("Flight controls"); panel.setMinimumWidth(230); right.addWidget(panel)
-        self.arm = HudButton("ARM MOTORS", "primary"); self.arm.clicked.connect(self._toggle_arm); box.addWidget(self.arm)
-        for caption in ("TAKEOFF  /  2.0 M", "LAND", "RETURN TO HOME"):
-            button = HudButton(caption); button.clicked.connect(lambda checked=False, text=caption: self._set_notice(f"{text} — DEMO ONLY")); box.addWidget(button)
-        manual, mb = self._panel("Manual input"); row = QHBoxLayout()
-        self.throttle = QSlider(Qt.Orientation.Vertical); self.throttle.setRange(0, 100); self.throttle.setValue(42); self.throttle.setMinimumHeight(130)
-        row.addWidget(self.throttle, 0, Qt.AlignmentFlag.AlignHCenter)
-        self.throttle_value = QLabel("42%"); self.throttle_value.setObjectName("MetricValue")
-        self.throttle.valueChanged.connect(lambda value: self.throttle_value.setText(f"{value}%"))
-        row.addWidget(self.throttle_value); mb.addLayout(row); right.addWidget(manual, 1)
-        health, hb = self._panel("System health")
-        for text in ("GPS SATELLITES                 18", "IMU                         NOMINAL", "ESC                         NOMINAL"):
-            hb.addWidget(QLabel(text))
-        right.addWidget(health)
-        self.notice = QLabel("SIMULATION DATA  •  NO VEHICLE CONNECTION"); self.notice.setObjectName("Muted"); outer.addWidget(self.notice)
+        brand = QLabel("AEROS")
+        brand.setStyleSheet("color:#55e0d3;font-size:22px;font-weight:900;letter-spacing:3px;")
+        header.addWidget(brand)
+        slash = QLabel("/")
+        slash.setStyleSheet("color:#3b5968;font-size:20px;font-weight:300;")
+        header.addWidget(slash)
+        title = QLabel("GROUND CONTROL")
+        title.setStyleSheet("color:#e6f1f5;font-size:14px;font-weight:800;letter-spacing:2px;")
+        header.addWidget(title)
+        header.addStretch()
+        self.vehicle_pill = StatusPill("SIMULATION", "warning")
+        self.link = StatusPill("LINK ONLINE", "online")
+        self.gps = StatusPill("GPS 3D FIX", "online")
+        header.addWidget(self.vehicle_pill)
+        header.addWidget(self.link)
+        header.addWidget(self.gps)
+        outer.addLayout(header)
+
+        # Thin operational context line
+        context = QHBoxLayout()
+        context.addWidget(self._eyebrow("ACTIVE VEHICLE"))
+        vehicle = QLabel("UAV-01  /  MULTIROTOR PLATFORM")
+        vehicle.setStyleSheet("color:#a9c0cb;font-size:9px;font-weight:800;letter-spacing:1px;")
+        context.addWidget(vehicle)
+        context.addSpacing(18)
+        context.addWidget(self._eyebrow("MISSION"))
+        mission = QLabel("HOLD POSITION  ·  MANUAL SUPERVISION")
+        mission.setStyleSheet("color:#55d9ce;font-size:9px;font-weight:800;letter-spacing:.8px;")
+        context.addWidget(mission)
+        context.addStretch()
+        self.clock_label = QLabel("SYSTEM TIME  --:--:--")
+        self.clock_label.setStyleSheet("color:#6e8999;font-size:9px;font-weight:700;letter-spacing:1px;")
+        context.addWidget(self.clock_label)
+        outer.addLayout(context)
+
+        # Three-column mission workspace
+        workspace = QHBoxLayout()
+        workspace.setSpacing(10)
+        outer.addLayout(workspace, 1)
+
+        # LEFT: flight state and telemetry
+        left = QVBoxLayout()
+        left.setSpacing(9)
+        workspace.addLayout(left, 0)
+
+        flight_panel, flight_box = self._panel("Flight telemetry", "Live feed")
+        flight_grid = QGridLayout()
+        flight_grid.setSpacing(7)
+        self.alt_tile, self.alt_value = self._metric("Altitude", "024.8", "M")
+        self.speed_tile, self.speed_value = self._metric("Ground speed", "08.4", "M/S", "#55dfd1")
+        self.vspeed_tile, self.vspeed_value = self._metric("Vertical speed", "+0.2", "M/S")
+        self.heading_tile, self.heading_value = self._metric("Heading", "127", "DEG")
+        flight_grid.addWidget(self.alt_tile, 0, 0)
+        flight_grid.addWidget(self.speed_tile, 0, 1)
+        flight_grid.addWidget(self.vspeed_tile, 1, 0)
+        flight_grid.addWidget(self.heading_tile, 1, 1)
+        flight_box.addLayout(flight_grid)
+        self.battery = TelemetryCard("Battery reserve", "86", "%")
+        self.battery.set_progress(86)
+        flight_box.addWidget(self.battery)
+        left.addWidget(flight_panel)
+
+        position_panel, position_box = self._panel("Navigation", "GNSS")
+        self.lat_value = self._value_label("34.0522° N", "#dceaf0", 14)
+        self.lon_value = self._value_label("118.2437° W", "#dceaf0", 14)
+        position_box.addWidget(self._eyebrow("LATITUDE"))
+        position_box.addWidget(self.lat_value)
+        position_box.addSpacing(3)
+        position_box.addWidget(self._eyebrow("LONGITUDE"))
+        position_box.addWidget(self.lon_value)
+        position_box.addSpacing(5)
+        self.link_quality = TelemetryCard("Link quality", "98", "%")
+        self.link_quality.set_progress(98)
+        position_box.addWidget(self.link_quality)
+        left.addWidget(position_panel)
+        left.addStretch(1)
+
+        # CENTER: hero 3D model and attitude overlay
+        center = QVBoxLayout()
+        center.setSpacing(8)
+        workspace.addLayout(center, 1)
+
+        center_header = QHBoxLayout()
+        center_header.addWidget(self._eyebrow("VEHICLE VISUALIZATION  /  3D MODEL"))
+        center_header.addStretch()
+        self.attitude = QLabel("ROLL  +0.8°    PITCH  -1.2°    YAW  127.0°")
+        self.attitude.setStyleSheet("color:#55dfd1;font-size:9px;font-weight:800;letter-spacing:.7px;")
+        center_header.addWidget(self.attitude)
+        center.addLayout(center_header)
+
+        self.viewer = Drone3DView()
+        self.viewer.setMinimumWidth(420)
+        self.viewer.setMinimumHeight(360)
+        center.addWidget(self.viewer, 1)
+
+        bottom_metrics = QHBoxLayout()
+        self.mode_pill = StatusPill("FLIGHT MODE  /  POS HOLD", "online")
+        self.sat_pill = StatusPill("18 SATELLITES", "online")
+        self.imu_pill = StatusPill("IMU NOMINAL", "online")
+        bottom_metrics.addWidget(self.mode_pill)
+        bottom_metrics.addWidget(self.sat_pill)
+        bottom_metrics.addWidget(self.imu_pill)
+        bottom_metrics.addStretch()
+        center.addLayout(bottom_metrics)
+
+        # RIGHT: command controls and subsystem health
+        right = QVBoxLayout()
+        right.setSpacing(9)
+        workspace.addLayout(right, 0)
+
+        control_panel, control_box = self._panel("Vehicle commands", "Simulation")
+        self.arm = HudButton("ARM MOTORS", "primary")
+        self.arm.setMinimumHeight(38)
+        self.arm.clicked.connect(self._toggle_arm)
+        control_box.addWidget(self.arm)
+
+        self.takeoff_button = HudButton("TAKEOFF  /  2.0 M")
+        self.takeoff_button.clicked.connect(
+            lambda: self._set_notice("TAKEOFF REQUEST — SIMULATION ONLY")
+        )
+        control_box.addWidget(self.takeoff_button)
+        self.land_button = HudButton("LAND")
+        self.land_button.clicked.connect(
+            lambda: self._set_notice("LAND REQUEST — SIMULATION ONLY")
+        )
+        control_box.addWidget(self.land_button)
+        self.rtl_button = HudButton("RETURN TO HOME")
+        self.rtl_button.clicked.connect(
+            lambda: self._set_notice("RETURN-TO-HOME REQUEST — SIMULATION ONLY")
+        )
+        control_box.addWidget(self.rtl_button)
+        right.addWidget(control_panel)
+
+        manual_panel, manual_box = self._panel("Manual input", "Throttle")
+        throttle_row = QHBoxLayout()
+        self.throttle = QSlider(Qt.Orientation.Vertical)
+        self.throttle.setRange(0, 100)
+        self.throttle.setValue(42)
+        self.throttle.setMinimumHeight(105)
+        self.throttle.setTickPosition(QSlider.TickPosition.TicksBothSides)
+        self.throttle.setTickInterval(25)
+        throttle_row.addWidget(self.throttle, 0, Qt.AlignmentFlag.AlignHCenter)
+        throttle_info = QVBoxLayout()
+        throttle_info.addWidget(self._eyebrow("THROTTLE"))
+        self.throttle_value = self._value_label("42%", "#55dfd1", 25)
+        throttle_info.addWidget(self.throttle_value)
+        throttle_info.addWidget(QLabel("SIMULATED INPUT"))
+        throttle_info.addStretch()
+        throttle_row.addLayout(throttle_info, 1)
+        manual_box.addLayout(throttle_row)
+        self.throttle.valueChanged.connect(
+            lambda value: self.throttle_value.setText(f"{value}%")
+        )
+        right.addWidget(manual_panel)
+
+        health_panel, health_box = self._panel("Subsystem health", "Status")
+        self.gps_health = self._status_row("GNSS receiver", "Nominal")[1]
+        health_box.addLayout(self._status_row("GNSS receiver", "NOMINAL")[0])
+        health_box.addLayout(self._status_row("IMU", "NOMINAL")[0])
+        health_box.addLayout(self._status_row("Flight controller", "NOMINAL")[0])
+        health_box.addLayout(self._status_row("ESC telemetry", "NOMINAL")[0])
+        health_box.addLayout(self._status_row("Battery monitor", "NOMINAL")[0])
+        right.addWidget(health_panel)
+        right.addStretch(1)
+
+        # Persistent system footer
+        footer = QFrame()
+        footer.setStyleSheet(
+            "QFrame{background:#0c171f;border:1px solid #203744;border-radius:6px;}"
+        )
+        footer_box = QHBoxLayout(footer)
+        footer_box.setContentsMargins(12, 7, 12, 7)
+        footer_box.setSpacing(10)
+        indicator = QLabel("●")
+        indicator.setStyleSheet("color:#f0c56b;font-size:11px;")
+        footer_box.addWidget(indicator)
+        self.notice = QLabel(
+            "SIMULATION DATA  ·  NO PHYSICAL VEHICLE CONNECTED  ·  COMMANDS ARE NOT SENT TO A DRONE"
+        )
+        self.notice.setStyleSheet("color:#a6bac5;font-size:9px;font-weight:800;letter-spacing:.5px;")
+        footer_box.addWidget(self.notice, 1)
+        self.update_label = QLabel("TELEMETRY 1 HZ")
+        self.update_label.setStyleSheet("color:#587686;font-size:8px;font-weight:800;letter-spacing:1px;")
+        footer_box.addWidget(self.update_label)
+        outer.addWidget(footer)
 
     def _set_notice(self, text):
         self.notice.setText(text.upper())
@@ -67,13 +310,33 @@ class DroneCommandPage(QWidget):
         self._armed = not self._armed
         self.arm.setText("DISARM MOTORS" if self._armed else "ARM MOTORS")
         self.arm.setObjectName("DangerButton" if self._armed else "PrimaryButton")
-        self.arm.style().unpolish(self.arm); self.arm.style().polish(self.arm)
-        self._set_notice("ARMED — SIMULATED STATE ONLY" if self._armed else "DISARMED — SIMULATED STATE ONLY")
+        self.arm.style().unpolish(self.arm)
+        self.arm.style().polish(self.arm)
+        self.vehicle_pill.setText("SIM / ARMED" if self._armed else "SIMULATION")
+        self.vehicle_pill.set_state("warning" if self._armed else "neutral")
+        self._set_notice(
+            "ARMED — SIMULATED STATE ONLY — NO PHYSICAL VEHICLE CONNECTION"
+            if self._armed
+            else "DISARMED — SIMULATED STATE ONLY — NO PHYSICAL VEHICLE CONNECTION"
+        )
 
     def _update_demo(self):
-        self._tick += 1; t = self._tick
-        altitude = 24.8 + .25 * math.sin(t / 5); speed = 8.4 + .35 * math.sin(t / 7)
-        yaw = (127 + .2 * math.sin(t / 9)) % 360; battery = max(0, 86 - t // 90)
-        self.alt.set_value(f"{altitude:05.1f}"); self.speed.set_value(f"{speed:04.1f}")
-        self.heading.set_value(f"{yaw:03.0f}"); self.battery.set_value(str(battery)); self.battery.set_progress(battery)
-        self.attitude.setText(f"ROLL {0.8*math.sin(t/4):+04.1f}°   PITCH {-1.2*math.cos(t/5):+04.1f}°   YAW {yaw:05.1f}°")
+        self._tick += 1
+        t = self._tick
+        altitude = 24.8 + 0.25 * math.sin(t / 5)
+        speed = 8.4 + 0.35 * math.sin(t / 7)
+        vertical_speed = 0.2 * math.sin(t / 4)
+        yaw = (127 + 0.2 * math.sin(t / 9)) % 360
+        battery = max(0, 86 - t // 90)
+
+        self.alt_value.setText(f"{altitude:05.1f}")
+        self.speed_value.setText(f"{speed:04.1f}")
+        self.vspeed_value.setText(f"{vertical_speed:+04.1f}")
+        self.heading_value.setText(f"{yaw:03.0f}")
+        self.battery.set_value(str(battery))
+        self.battery.set_progress(battery)
+        self.attitude.setText(
+            f"ROLL  {0.8 * math.sin(t / 4):+04.1f}°    "
+            f"PITCH  {-1.2 * math.cos(t / 5):+04.1f}°    YAW  {yaw:05.1f}°"
+        )
+        self.clock_label.setText(f"SYSTEM TIME  {t // 3600:02d}:{(t // 60) % 60:02d}:{t % 60:02d}")
