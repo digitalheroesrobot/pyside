@@ -91,10 +91,10 @@ class QuadrotorSimulator:
         arm = p.arm_length / math.sqrt(2.0)
         kf, km = p.thrust_coefficient, p.torque_coefficient
         mix = (
-            (0.25, -1/(4*arm),  1/(4*arm), -1/(4*km)),
-            (0.25, -1/(4*arm), -1/(4*arm),  1/(4*km)),
             (0.25,  1/(4*arm), -1/(4*arm), -1/(4*km)),
             (0.25,  1/(4*arm),  1/(4*arm),  1/(4*km)),
+            (0.25, -1/(4*arm),  1/(4*arm), -1/(4*km)),
+            (0.25, -1/(4*arm), -1/(4*arm),  1/(4*km)),
         )
         # Solve in squared rotor speed; signs encode the X-frame rotor layout.
         desired = [total_thrust, tau_x, tau_y, tau_z]
