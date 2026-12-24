@@ -75,7 +75,7 @@ class _ModelLoader(QThread):
                 temp_path.replace(model_path)
             scene = trimesh.load(model_path, force="scene")
             meshes = []
-            for geometry in scene.geometry.values():
+            for geometry in scene.dump(concatenate=False):
                 if not isinstance(geometry, trimesh.Trimesh) or len(geometry.faces) == 0:
                     continue
                 vertices = np.asarray(geometry.vertices, dtype=np.float32)
