@@ -6,12 +6,12 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 class HudPanel(QFrame):
     """Standard HUD panel with a title row and reusable content layout."""
 
-    def __init__(self, title, subtitle=None, parent=None):
+    def __init__(self, title, subtitle=None, parent=None, margins=(14, 12, 14, 12), spacing=10):
         super().__init__(parent)
         self.setObjectName("Panel")
         self.content_layout = QVBoxLayout(self)
-        self.content_layout.setContentsMargins(14, 12, 14, 12)
-        self.content_layout.setSpacing(10)
+        self.content_layout.setContentsMargins(*margins)
+        self.content_layout.setSpacing(spacing)
 
         heading = QHBoxLayout()
         self.title_label = QLabel(str(title).upper())
