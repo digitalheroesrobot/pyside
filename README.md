@@ -152,8 +152,7 @@ Translation uses
 Rotation uses the rigid-body equation
 `I * domega/dt = tau - omega x (I*omega) - c_w*omega`.
 
-This remains an educational simplified model. The sensor module currently adds configurable measurement noise, but it does not yet implement sensor bias random walks, vibration, magnetic-field modelling, a barometric pressure/temperature model, GPS multipath, or an EKF. Aerodynamic limitations include the absence of blade-element aerodynamics, propeller inflow, ground effect, and wind turbulence. The attitude loop is a basic PD teaching controller, and the complementary filter is a
-teaching estimator rather than a full navigation EKF; neither is a certified autopilot. Parameters are illustrative and must be identified from a real airframe before any hardware work.
+This remains an educational simplified model. The sensor suite now includes configurable measurement noise, gyro/accelerometer bias random walks, and a synthetic magnetic field; it does not yet model vibration, pressure/temperature effects, or GNSS multipath. Aerodynamic limitations include the absence of blade-element aerodynamics, propeller inflow, ground effect, and wind turbulence. The attitude loop is a basic PD teaching controller. The complementary filter supports optional tilt-compensated magnetic yaw correction, but is not a full navigation EKF; neither controller nor estimator is a certified autopilot. Parameters are illustrative and must be identified from a real airframe before any hardware work.
 
 
 ## First-principles drone engineering curriculum
