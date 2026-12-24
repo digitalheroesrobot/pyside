@@ -25,6 +25,7 @@ class DroneCommandPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._tick = 0
+        self._elapsed = 0.0
         self._armed = False
         self._altitude = 0.0
         self._forward = 0.0
@@ -36,7 +37,7 @@ class DroneCommandPage(QWidget):
         self._build_ui()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._update_demo)
-        self.timer.start(1000)
+        self.timer.start(33)  # ~30 Hz simulation
 
     def _panel(self, title, subtitle=None):
         frame = QFrame()
@@ -342,14 +343,14 @@ class DroneCommandPage(QWidget):
             self._set_notice("ARM MOTORS FIRST")
             return
         self._flight_mode = "TAKEOFF"
-        self._vertical_speed = 1.2
+        self._vertical_speed = 0.9
         self._set_notice("TAKEOFF / CLIMBING TO 2.0 M")
         self._sync_viewer()
 
     def _land(self):
         if self._armed:
             self._flight_mode = "LANDING"
-            self._vertical_speed = -0.7
+            self._vertical_speed = -0.65
             self._set_notice("LANDING / SIMULATED DESCENT")
             self._sync_viewer()
 
@@ -394,11 +395,13 @@ class DroneCommandPage(QWidget):
                 "lateral": self._lateral, "yaw": self._heading})
 
     def _update_demo(self):
+        dt = 0.033
         self._tick += 1
+        self._elapsed += dt
         t = self._tick
         if self._armed:
-            self._altitude = max(0.0, min(30.0, self._altitude + self._vertical_speed))
-            self._heading = (self._heading + self._yaw_rate) % 360
+            self._altitude = max(0.0, min(30.0, self._altitude + self._vertical_speed * dt))
+            self._heading = (self._heading + self._yaw_rate * dt) % 360
             if self._flight_mode == "TAKEOFF" and self._altitude >= 2.0:
                 self._altitude, self._vertical_speed, self._flight_mode = 2.0, 0.0, "HOVER"
             elif self._flight_mode == "LANDING" and self._altitude <= 0:
@@ -408,7 +411,11 @@ class DroneCommandPage(QWidget):
         speed = math.hypot(self._forward, self._lateral) * 5.0
         vertical_speed = self._vertical_speed
         yaw = self._heading
-        battery = max(0, 100 - t // 180)
+        battery = max(0, 100 - int(self._elapsed // 180))
+        if t % 6:
+            if t % 3 == 0:
+                self._sync_viewer()
+            return
 
         self.alt_value.setText(f"{altitude:05.1f}")
         self.speed_value.setText(f"{speed:04.1f}")
@@ -420,6 +427,7 @@ class DroneCommandPage(QWidget):
             f"ROLL  {0.8 * math.sin(t / 4):+04.1f}°    "
             f"PITCH  {-1.2 * math.cos(t / 5):+04.1f}°    YAW  {yaw:05.1f}°"
         )
-        self.clock_label.setText(f"UPTIME  {t // 3600:02d}:{(t // 60) % 60:02d}:{t % 60:02d}")
+        seconds = int(self._elapsed)
+        self.clock_label.setText(f"UPTIME  {seconds // 3600:02d}:{(seconds // 60) % 60:02d}:{seconds % 60:02d}")
         self.mode_pill.setText("FLIGHT MODE / "+self._flight_mode)
         self._sync_viewer()
