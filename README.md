@@ -192,3 +192,14 @@ barometer, and GNSS noise. Bias walk and measurement noise are configurable.
 The estimator currently present in the app is still a complementary attitude
 filter; a production-quality error-state EKF and validated sensor fusion are
 not claimed.
+
+
+### Attitude estimation update
+
+`ComplementaryAttitudeFilter.update()` accepts an optional body-frame
+magnetometer vector. When supplied, it applies tilt compensation and a wrapped
+magnetic-heading correction to reduce gyro yaw drift. This assumes a calibrated
+magnetometer and a locally valid magnetic reference; magnetic interference and
+accelerometer linear-acceleration errors still require gating and validation.
+The filter remains a complementary filter, not an EKF or a complete navigation
+solution. Regression tests are in `tests/test_attitude_filter.py`.
