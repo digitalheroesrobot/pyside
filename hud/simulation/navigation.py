@@ -82,10 +82,15 @@ def line_is_free(grid, start, end):
         if (x0, y0) == (x1, y1):
             return True
         e2 = 2 * err
-        if e2 > -dy:
+        move_x = e2 > -dy
+        move_y = e2 < dx
+        if move_x and move_y:
+            if not grid.is_free((x0 + sx, y0)) or not grid.is_free((x0, y0 + sy)):
+                return False
+        if move_x:
             err -= dy
             x0 += sx
-        if e2 < dx:
+        if move_y:
             err += dx
             y0 += sy
 
