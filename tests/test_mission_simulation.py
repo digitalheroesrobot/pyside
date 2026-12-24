@@ -51,6 +51,18 @@ class MissionFlightSimulationTests(unittest.TestCase):
         self.assertFalse(status["armed"])
         self.assertLessEqual(status["position_enu_m"][2],0.05)
 
+    def test_default_voxel_planned_route_completes_end_to_end(self):
+        sim=MissionFlightSimulation()
+        sim.start()
+        status=sim.snapshot()
+        for _ in range(12000):
+            status=sim.step()
+            if status["phase"]=="COMPLETE":
+                break
+        self.assertEqual(status["phase"],"COMPLETE")
+        self.assertFalse(status["armed"])
+        self.assertLessEqual(status["position_enu_m"][2],0.05)
+
     def test_invalid_timestep_is_rejected(self):
         sim=MissionFlightSimulation([(1,0,2)])
         with self.assertRaises(ValueError):
