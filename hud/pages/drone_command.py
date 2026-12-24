@@ -20,6 +20,7 @@ from hud.components import Drone3DView, HudButton, StatusPill, TelemetryCard
 from hud.widgets.panels import EyebrowLabel, MetricTile, StatusRow, ValueLabel, HudPanel
 from hud.simulation.quadrotor import QuadrotorSimulator
 from hud.simulation.flight_controller import PositionHoldController
+from hud.simulation.environment import BatteryModel
 
 
 class DroneCommandPage(QWidget):
@@ -28,6 +29,7 @@ class DroneCommandPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.simulator = QuadrotorSimulator()
+        self.battery_model = BatteryModel(capacity_ah=5.0, initial_soc=0.86)
         self.flight_controller = PositionHoldController(self.simulator)
         self.flight_controller.capture_home(self.simulator.state)
         self._tick = 0
@@ -450,11 +452,17 @@ class DroneCommandPage(QWidget):
         # Fixed 200 Hz physics; the HUD and renderer remain decoupled at ~30 Hz.
         for _ in range(7):
             state = self.simulator.step(0.005)
+            # Educational current approximation: electronics baseline plus
+            # cubic rotor-speed load. It is not a calibrated motor/ESC model.
+            motor_load = sum((omega / self.simulator.p.max_rotor_speed) ** 3
+                             for omega in state.motor_omega)
+            current_a = 0.35 + 5.0 * motor_load
+            self.battery_model.update(current_a, 0.005)
         self._altitude = state.position[2]
         self._heading = math.degrees(state.euler[2]) % 360
         self._forward, self._lateral, self._vertical_speed = state.velocity
         speed = math.hypot(state.velocity[0], state.velocity[1])
-        battery = max(0, 100 - int(self._elapsed // 180))
+        battery = round(100.0 * self.battery_model.state_of_charge)
         self.alt_value.setText(f"{self._altitude:05.2f}")
         self.speed_value.setText(f"{speed:04.2f}")
         self.vspeed_value.setText(f"{self._vertical_speed:+04.2f}")
