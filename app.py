@@ -1,4 +1,15 @@
+import os
 import sys
+
+# Configure Qt WebEngine's Chromium renderer before importing/initializing Qt.
+# Keep ANGLE enabled for WebGL while selecting Vulkan for rendering.
+_vulkan_flags = "--use-gl=angle --enable-features=Vulkan --use-vulkan=native"
+_existing_flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "").strip()
+if _vulkan_flags not in _existing_flags:
+    os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
+        f"{_existing_flags} {_vulkan_flags}".strip()
+    )
+
 from PySide6.QtWidgets import QApplication, QMainWindow, QTabWidget
 from hud.pages.drone_command import DroneCommandPage
 from hud.pages.mission_navigation import MissionNavigationPage
