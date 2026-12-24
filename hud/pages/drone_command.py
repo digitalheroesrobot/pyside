@@ -37,7 +37,6 @@ class DroneCommandPage(QWidget):
         self.sensor_suite = SensorSuite(seed=17)
         self.navigation_ekf = ErrorStateEKF()
         self._sensor_substep = 0
-        self._latest_observation = None
         self._latest_acceleration_enu = (0.0, 0.0, 0.0)
         self._battery_state = self.battery_model.update(0.35, 0.005)
         self._telemetry_labels = {}
@@ -436,11 +435,13 @@ class DroneCommandPage(QWidget):
                 [
                     ("gnss_pos", "GNSS POSITION ENU", "m"),
                     ("gnss_vel", "GNSS VELOCITY ENU", "m/s"),
+                    ("state_vel", "SIMULATED VEHICLE VELOCITY ENU", "m/s"),
                     ("baro_alt", "BAROMETER ALTITUDE", "m"),
                     ("ekf_pos", "EKF POSITION ENU", "m"),
                     ("ekf_vel", "EKF VELOCITY ENU", "m/s"),
                     ("ekf_pos_std", "EKF POSITION 1σ XYZ", "m"),
                     ("ekf_vel_std", "EKF VELOCITY 1σ XYZ", "m/s"),
+                    ("ekf_attitude", "EKF ESTIMATED ROLL / PITCH / YAW", "deg"),
                     ("ekf_att_std", "EKF ATTITUDE 1σ XYZ", "rad"),
                     ("accel_bias", "ESTIMATED ACCEL BIAS XYZ", "m/s²"),
                     ("gyro_bias", "ESTIMATED GYRO BIAS XYZ", "rad/s"),
@@ -518,11 +519,16 @@ class DroneCommandPage(QWidget):
         self._set_telemetry(
             "gnss_vel", fmt3(observation["gnss"]["velocity_enu_m_s"], 3)
         )
+        self._set_telemetry("state_vel", fmt3(state.velocity, 3))
         self._set_telemetry(
             "baro_alt", f"{observation['barometer']['altitude_m']:+.3f}"
         )
         self._set_telemetry("ekf_pos", fmt3(snapshot["position_enu_m"], 3))
         self._set_telemetry("ekf_vel", fmt3(snapshot["velocity_enu_m_s"], 3))
+        self._set_telemetry(
+            "ekf_attitude",
+            fmt3(tuple(math.degrees(v) for v in snapshot["euler_rad"]), 2),
+        )
         self._set_telemetry("ekf_pos_std", fmt3(snapshot["position_std_m"], 3))
         self._set_telemetry("ekf_vel_std", fmt3(snapshot["velocity_std_m_s"], 3))
         self._set_telemetry("ekf_att_std", fmt3(snapshot["attitude_std_rad"], 4))
@@ -762,7 +768,6 @@ class DroneCommandPage(QWidget):
             observation = self.sensor_suite.sample(
                 state, measured_acceleration, dt=0.005
             )
-            self._latest_observation = observation
             self._latest_acceleration_enu = measured_acceleration
             imu = observation["imu"]
             self.navigation_ekf.propagate(imu["gyro_rad_s"], imu["accel_m_s2"], 0.005)
