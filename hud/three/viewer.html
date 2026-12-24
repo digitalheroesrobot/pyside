@@ -55,7 +55,27 @@ let models=[],current=null,mixer=null,clock=new THREE.Clock(),autoRotate=true,wi
 let flight={armed:false,throttle:0,altitude:0,forward:0,lateral:0,yaw:0},rotors=[];
 window.setFlightState=s=>{flight={...flight,...s};};
 function findRotors(root){rotors=[];root.traverse(o=>{if(o.isMesh&&/(prop|rotor|blade)/i.test(o.name))rotors.push({mesh:o,dir:rotors.length%2? -1:1})})}
-function animateFlight(dt){if(!current)return;const tx=THREE.MathUtils.clamp(flight.lateral*.25,-.35,.35),tz=THREE.MathUtils.clamp(-flight.forward*.25,-.35,.35);current.position.x=THREE.MathUtils.damp(current.position.x,tx,3,dt);current.position.z=THREE.MathUtils.damp(current.position.z,tz,3,dt);current.position.y=THREE.MathUtils.damp(current.position.y,flight.altitude*.2,3,dt);current.rotation.z=THREE.MathUtils.damp(current.rotation.z,-flight.forward*.18,3,dt);current.rotation.x=THREE.MathUtils.damp(current.rotation.x,flight.lateral*.18,3,dt);current.rotation.y=THREE.MathUtils.damp(current.rotation.y,flight.yaw*Math.PI/180,2,dt);const omega=flight.armed?(12+flight.throttle*75):0;rotors.forEach(r=>r.mesh.rotateY(omega*dt*r.dir));}
+let smoothForward=0,smoothLateral=0,smoothAltitude=0,smoothYaw=0;
+function animateFlight(dt){
+ if(!current)return;
+ const response=5.5;
+ smoothForward=THREE.MathUtils.damp(smoothForward,flight.forward,response,dt);
+ smoothLateral=THREE.MathUtils.damp(smoothLateral,flight.lateral,response,dt);
+ smoothAltitude=THREE.MathUtils.damp(smoothAltitude,flight.altitude,response,dt);
+ smoothYaw=THREE.MathUtils.damp(smoothYaw,flight.yaw*Math.PI/180,7,dt);
+ const tx=THREE.MathUtils.clamp(smoothLateral*.48,-.65,.65);
+ const tz=THREE.MathUtils.clamp(-smoothForward*.48,-.65,.65);
+ current.position.x=THREE.MathUtils.damp(current.position.x,tx,response,dt);
+ current.position.z=THREE.MathUtils.damp(current.position.z,tz,response,dt);
+ current.position.y=THREE.MathUtils.damp(current.position.y,Math.min(2.0,smoothAltitude*.42),response,dt);
+ const bankTarget=THREE.MathUtils.clamp(-smoothLateral*.42,-.42,.42);
+ const pitchTarget=THREE.MathUtils.clamp(-smoothForward*.36,-.36,.36);
+ current.rotation.z=THREE.MathUtils.damp(current.rotation.z,bankTarget,6,dt);
+ current.rotation.x=THREE.MathUtils.damp(current.rotation.x,pitchTarget,6,dt);
+ current.rotation.y=smoothYaw;
+ const baseRpm=flight.armed?18+flight.throttle*105:0;
+ rotors.forEach(r=>r.mesh.rotateY(baseRpm*dt*r.dir));
+}
 const loader=new GLTFLoader();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
 function setCamera(view){if(!current)return;const d=radius*1.12;if(view==='front')spherical.set(d,Math.PI/2,0.001);else if(view==='side')spherical.set(d,Math.PI/2,Math.PI/2);else if(view==='top')spherical.set(d,.001,0);else spherical.set(d,.98,.78);updateCamera()}
