@@ -104,6 +104,6 @@ class PositionHoldController:
         if reached_home:
             self.land(state)
         return FlightControlOutput(throttle,
-                                   self._clamp(roll_ref / self.max_tilt, -1.0, 1.0),
-                                   self._clamp(pitch_ref / self.max_tilt, -1.0, 1.0),
+                                   self._clamp(roll_ref / math.radians(25.0), -1.0, 1.0),
+                                   self._clamp(pitch_ref / math.radians(25.0), -1.0, 1.0),
                                    yaw_rate, reached_home)
