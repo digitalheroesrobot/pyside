@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QSlider,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +37,10 @@ class DroneCommandPage(QWidget):
         self.sensor_suite = SensorSuite(seed=17)
         self.navigation_ekf = ErrorStateEKF()
         self._sensor_substep = 0
+        self._latest_observation = None
+        self._latest_acceleration_enu = (0.0, 0.0, 0.0)
+        self._battery_state = self.battery_model.update(0.35, 0.005)
+        self._telemetry_labels = {}
         self.flight_controller = PositionHoldController(self.simulator)
         self.flight_controller.capture_home(self.simulator.state)
         self._tick = 0
@@ -125,7 +130,16 @@ class DroneCommandPage(QWidget):
             QSlider::handle:vertical { background:#4ce0d3; height:14px; margin:0 -5px; border-radius:6px; }
         """)
 
-        outer = QVBoxLayout(self)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        root.addWidget(scroll)
+        content = QWidget()
+        scroll.setWidget(content)
+        outer = QVBoxLayout(content)
         outer.setContentsMargins(16, 12, 16, 12)
         outer.setSpacing(10)
 
@@ -173,8 +187,8 @@ class DroneCommandPage(QWidget):
         header.addLayout(title_block)
         header.addStretch()
         self.vehicle_pill = StatusPill("SIMULATION", "warning")
-        self.link = StatusPill("LINK ONLINE", "online")
-        self.gps = StatusPill("GPS 3D FIX", "online")
+        self.link = StatusPill("SIM DATA ACTIVE", "warning")
+        self.gps = StatusPill("GNSS MODEL", "neutral")
         header.addWidget(self.vehicle_pill)
         header.addWidget(self.link)
         header.addWidget(self.gps)
@@ -241,18 +255,13 @@ class DroneCommandPage(QWidget):
         flight_box.addWidget(self.battery)
         left.addWidget(flight_panel)
 
-        position_panel, position_box = self._panel("Position & link", "GNSS FIX")
-        self.lat_value = self._value_label("34.0522° N", "#dceaf0", 14)
-        self.lon_value = self._value_label("118.2437° W", "#dceaf0", 14)
-        position_box.addWidget(self._eyebrow("LATITUDE"))
-        position_box.addWidget(self.lat_value)
-        position_box.addSpacing(3)
-        position_box.addWidget(self._eyebrow("LONGITUDE"))
-        position_box.addWidget(self.lon_value)
-        position_box.addSpacing(5)
-        self.link_quality = TelemetryCard("Link quality", "98", "%")
-        self.link_quality.set_progress(98)
-        position_box.addWidget(self.link_quality)
+        position_panel, position_box = self._panel("Vehicle position", "LOCAL ENU / METERS")
+        self.position_labels = {}
+        for axis, title in (("x", "EAST  /  X"), ("y", "NORTH  /  Y"), ("z", "UP  /  Z")):
+            position_box.addWidget(self._eyebrow(title))
+            value = self._value_label("+0.000 m", "#dceaf0", 13)
+            position_box.addWidget(value)
+            self.position_labels[axis] = value
         left.addWidget(position_panel)
         left.addStretch(1)
 
@@ -278,8 +287,8 @@ class DroneCommandPage(QWidget):
 
         bottom_metrics = QHBoxLayout()
         self.mode_pill = StatusPill("FLIGHT MODE  /  POS HOLD", "online")
-        self.sat_pill = StatusPill("18 SATELLITES", "online")
-        self.imu_pill = StatusPill("IMU NOMINAL", "online")
+        self.sat_pill = StatusPill("GNSS SIMULATED", "neutral")
+        self.imu_pill = StatusPill("IMU / EKF ACTIVE", "online")
         bottom_metrics.addWidget(self.mode_pill)
         bottom_metrics.addWidget(self.sat_pill)
         bottom_metrics.addWidget(self.imu_pill)
@@ -353,11 +362,11 @@ class DroneCommandPage(QWidget):
         right.addWidget(manual_panel)
 
         health_panel, health_box = self._panel("System integrity", "HEALTH")
-        health_box.addLayout(self._status_row("GNSS receiver", "NOMINAL")[0])
-        health_box.addLayout(self._status_row("IMU", "NOMINAL")[0])
-        health_box.addLayout(self._status_row("Flight controller", "NOMINAL")[0])
-        health_box.addLayout(self._status_row("ESC telemetry", "NOMINAL")[0])
-        health_box.addLayout(self._status_row("Battery monitor", "NOMINAL")[0])
+        health_box.addLayout(self._status_row("GNSS sensor model", "ACTIVE")[0])
+        health_box.addLayout(self._status_row("IMU sensor model", "ACTIVE")[0])
+        health_box.addLayout(self._status_row("EKF estimator", "ACTIVE")[0])
+        health_box.addLayout(self._status_row("Motor dynamics model", "ACTIVE")[0])
+        health_box.addLayout(self._status_row("Battery model", "ACTIVE")[0])
         right.addWidget(health_panel)
         right.addStretch(1)
 
@@ -384,7 +393,115 @@ class DroneCommandPage(QWidget):
             "color:#587686;font-size:8px;font-weight:800;letter-spacing:1px;"
         )
         footer_box.addWidget(self.update_label)
+        self._build_engineering_telemetry(outer)
         outer.addWidget(footer)
+
+    def _build_engineering_telemetry(self, outer):
+        """Create live readouts for the simulated vehicle's engineering data."""
+        heading = QHBoxLayout()
+        heading.addWidget(self._eyebrow("ENGINEERING TELEMETRY / LIVE SENSOR & MODEL OUTPUTS"))
+        heading.addStretch(1)
+        source = QLabel("SIMULATED MEASUREMENTS  ·  SI UNITS")
+        source.setStyleSheet("color:#e4bd70;font-size:8px;font-weight:800;letter-spacing:1px;")
+        heading.addWidget(source)
+        outer.addLayout(heading)
+
+        panels = QGridLayout()
+        panels.setSpacing(9)
+        definitions = [
+            ("IMU & ATTITUDE", [
+                ("gyro", "GYROSCOPE XYZ", "rad/s"),
+                ("accel", "ACCELEROMETER XYZ", "m/s²"),
+                ("body_rates", "BODY ANGULAR RATE", "rad/s"),
+                ("attitude", "ROLL / PITCH / YAW", "deg"),
+                ("mag", "MAGNETOMETER XYZ", "model units"),
+                ("linear_accel", "WORLD LINEAR ACCELERATION", "m/s²"),
+                ("quaternion", "ATTITUDE QUATERNION WXYZ", ""),
+            ]),
+            ("NAVIGATION & ESTIMATION", [
+                ("gnss_pos", "GNSS POSITION ENU", "m"),
+                ("gnss_vel", "GNSS VELOCITY ENU", "m/s"),
+                ("baro_alt", "BAROMETER ALTITUDE", "m"),
+                ("ekf_pos", "EKF POSITION ENU", "m"),
+                ("ekf_vel", "EKF VELOCITY ENU", "m/s"),
+                ("ekf_pos_std", "EKF POSITION 1σ", "m"),
+                ("accel_bias", "ESTIMATED ACCEL BIAS XYZ", "m/s²"),
+                ("gyro_bias", "ESTIMATED GYRO BIAS XYZ", "rad/s"),
+            ]),
+            ("PROPULSION & ELECTRICAL", [
+                ("motor_rpm", "MOTOR RPM 1 / 2 / 3 / 4", "rpm"),
+                ("motor_thrust", "MOTOR THRUST 1 / 2 / 3 / 4", "N"),
+                ("total_thrust", "TOTAL ROTOR THRUST", "N"),
+                ("control", "THROTTLE / ROLL / PITCH", "normalized"),
+                ("yaw_command", "YAW RATE COMMAND", "rad/s"),
+                ("battery_voltage", "BATTERY TERMINAL VOLTAGE", "V"),
+                ("battery_current", "BATTERY CURRENT", "A"),
+                ("battery_power", "ELECTRICAL POWER", "W"),
+                ("battery_remaining", "ESTIMATED REMAINING TIME", "min"),
+            ]),
+        ]
+        for col, (title, entries) in enumerate(definitions):
+            panel, box = self._panel(title, "UPDATED AT HUD RATE")
+            grid = QGridLayout()
+            grid.setHorizontalSpacing(12)
+            grid.setVerticalSpacing(8)
+            for index, (key, label, unit) in enumerate(entries):
+                cell = QVBoxLayout()
+                cell.setSpacing(2)
+                name = QLabel(label)
+                name.setStyleSheet("color:#7895a3;font-size:8px;font-weight:800;letter-spacing:.5px;")
+                value = QLabel("--")
+                value.setStyleSheet("color:#e5f2f5;font-size:11px;font-weight:800;font-family:'Consolas','DejaVu Sans Mono',monospace;")
+                value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                cell.addWidget(name)
+                cell.addWidget(value)
+                if unit:
+                    unit_label = QLabel(unit)
+                    unit_label.setStyleSheet("color:#587584;font-size:8px;")
+                    cell.addWidget(unit_label)
+                grid.addLayout(cell, index // 2, index % 2)
+                self._telemetry_labels[key] = value
+            box.addLayout(grid)
+            panels.addWidget(panel, 0, col)
+        outer.addLayout(panels)
+
+    def _set_telemetry(self, key, value):
+        label = self._telemetry_labels.get(key)
+        if label is not None:
+            label.setText(str(value))
+
+    def _update_engineering_telemetry(self, state, observation, battery_state):
+        """Publish the latest sensor samples, estimator state and plant outputs."""
+        fmt3 = lambda values, precision=3: "  ".join(f"{v:+.{precision}f}" for v in values)
+        snapshot = self.navigation_ekf.snapshot()
+        imu = observation["imu"]
+        self._set_telemetry("gyro", fmt3(imu["gyro_rad_s"], 4))
+        self._set_telemetry("accel", fmt3(imu["accel_m_s2"], 3))
+        self._set_telemetry("body_rates", fmt3(state.body_rates, 4))
+        self._set_telemetry("attitude", fmt3(tuple(math.degrees(v) for v in state.euler), 2))
+        self._set_telemetry("mag", fmt3(observation["magnetometer"]["field_body"], 4))
+        self._set_telemetry("linear_accel", fmt3(self._latest_acceleration_enu, 3))
+        self._set_telemetry("quaternion", fmt3(snapshot["quaternion_wxyz"], 5))
+        self._set_telemetry("gnss_pos", fmt3(observation["gnss"]["position_enu_m"], 2))
+        self._set_telemetry("gnss_vel", fmt3(observation["gnss"]["velocity_enu_m_s"], 3))
+        self._set_telemetry("baro_alt", f"{observation['barometer']['altitude_m']:+.3f}")
+        self._set_telemetry("ekf_pos", fmt3(snapshot["position_enu_m"], 3))
+        self._set_telemetry("ekf_vel", fmt3(snapshot["velocity_enu_m_s"], 3))
+        self._set_telemetry("ekf_pos_std", fmt3(snapshot["position_std_m"], 3))
+        self._set_telemetry("accel_bias", fmt3(snapshot["accel_bias_m_s2"], 4))
+        self._set_telemetry("gyro_bias", fmt3(snapshot["gyro_bias_rad_s"], 5))
+        rpm = tuple(omega * 60.0 / (2.0 * math.pi) for omega in state.motor_omega)
+        self._set_telemetry("motor_rpm", fmt3(rpm, 0))
+        self._set_telemetry("motor_thrust", fmt3(state.motor_thrust, 3))
+        self._set_telemetry("total_thrust", f"{sum(state.motor_thrust):.3f}")
+        command = self.simulator.command
+        self._set_telemetry("control", f"{command['throttle']:.3f} / {command['roll']:+.3f} / {command['pitch']:+.3f}")
+        self._set_telemetry("yaw_command", f"{command['yaw_rate']:+.4f}")
+        self._set_telemetry("battery_voltage", f"{battery_state.terminal_voltage_v:.3f}")
+        self._set_telemetry("battery_current", f"{battery_state.current_a:.3f}")
+        self._set_telemetry("battery_power", f"{battery_state.power_w:.2f}")
+        remaining = battery_state.remaining_time_s
+        self._set_telemetry("battery_remaining", "--" if not math.isfinite(remaining) else f"{remaining / 60.0:.1f}")
 
     def _set_notice(self, text):
         self.notice.setText(text.upper())
