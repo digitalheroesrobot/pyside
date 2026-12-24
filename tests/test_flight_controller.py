@@ -52,6 +52,27 @@ class PositionHoldControllerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.controller.update(self.sim.state, 0.0)
 
+    def test_closed_loop_takeoff_converges_to_altitude_target(self):
+        self.controller.takeoff(self.sim.state, 2.0)
+        for _ in range(1600):
+            output = self.controller.update(self.sim.state, 0.005)
+            self.sim.set_command(output.throttle, output.roll, output.pitch, output.yaw_rate)
+            self.sim.step(0.005)
+        self.assertAlmostEqual(self.sim.state.position[2], 2.0, delta=0.25)
+        self.assertLess(abs(self.sim.state.velocity[2]), 0.25)
+
+    def test_position_hold_reduces_horizontal_error(self):
+        self.sim.state.position[:] = [2.0, -1.0, 2.0]
+        self.controller.hold_current(self.sim.state)
+        self.controller.position_target = [0.0, 0.0]
+        initial_error = 2.0 ** 2 + (-1.0) ** 2
+        for _ in range(2400):
+            output = self.controller.update(self.sim.state, 0.005)
+            self.sim.set_command(output.throttle, output.roll, output.pitch, output.yaw_rate)
+            self.sim.step(0.005)
+        final_error = self.sim.state.position[0] ** 2 + self.sim.state.position[1] ** 2
+        self.assertLess(final_error, initial_error)
+
 
 if __name__ == "__main__":
     unittest.main()
