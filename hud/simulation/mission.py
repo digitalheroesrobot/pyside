@@ -33,7 +33,9 @@ class MissionExecutor:
             raise ValueError("mission limits must be finite")
         if acceptance_radius <= 0 or max_arrival_speed < 0 or geofence_radius <= 0:
             raise ValueError("invalid mission geometry or arrival speed")
-        if min_altitude > max_altitude or not 0 <= low_battery_threshold < 1:
+        if (not math.isfinite(min_altitude) or not math.isfinite(max_altitude) or
+                min_altitude > max_altitude or
+                not 0 <= low_battery_threshold < 1):
             raise ValueError("invalid altitude or battery limits")
         self.acceptance_radius = acceptance_radius
         self.max_arrival_speed = max_arrival_speed
