@@ -97,6 +97,7 @@ class Drone3DView(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("Panel")
+        self._flight_state = {"armed": False, "throttle": 0.42, "altitude": 0.0, "forward": 0.0, "lateral": 0.0, "yaw": 127.0}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -126,6 +127,13 @@ class Drone3DView(QFrame):
         self.web.loadFinished.connect(self._on_viewer_ready)
         self.web.load(QUrl.fromLocalFile(str(VIEWER_HTML)))
 
+    def set_flight_state(self, state):
+        """Send the latest simulated flight state to the embedded Three.js viewer."""
+        self._flight_state.update(state)
+        if WEBENGINE_AVAILABLE and hasattr(self, "web"):
+            payload = json.dumps(self._flight_state, ensure_ascii=True)
+            self.web.page().runJavaScript(f"window.setFlightState({payload});")
+
     def _discover_models(self):
         DRONE_GLB_DIR.mkdir(parents=True, exist_ok=True)
         models = []
@@ -147,6 +155,7 @@ class Drone3DView(QFrame):
             return
         payload = json.dumps(self._discover_models(), ensure_ascii=True)
         self.web.page().runJavaScript(f"window.setDroneModels({payload});")
+        self.set_flight_state(self._flight_state)
 
     def _show_error(self, message):
         label = QLabel(message)
