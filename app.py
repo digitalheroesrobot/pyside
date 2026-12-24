@@ -20,13 +20,15 @@ from hud.theme import APP_QSS
 class AerosHudWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("AEROS // UNMANNED FLIGHT SYSTEM")
-        self.resize(1800, 1050)
-        self.setMinimumSize(1280, 820)
+        self.setWindowTitle("AEROS // FLIGHT DECK")
+        self.resize(1920, 1080)
+        self.setMinimumSize(1360, 860)
         tabs = QTabWidget()
-        tabs.addTab(DroneCommandPage(), "01  DRONE COMMAND")
-        tabs.addTab(MissionNavigationPage(), "02  MISSION & NAVIGATION")
-        tabs.addTab(PilotEnvironmentPage(), "03  PILOT & ENVIRONMENT")
+        tabs.setDocumentMode(True)
+        tabs.setMovable(False)
+        tabs.addTab(DroneCommandPage(), "01  FLIGHT DECK")
+        tabs.addTab(MissionNavigationPage(), "02  MISSION MAP")
+        tabs.addTab(PilotEnvironmentPage(), "03  ENVIRONMENT")
         self.setCentralWidget(tabs)
 
 
