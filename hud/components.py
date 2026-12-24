@@ -16,7 +16,6 @@ except ImportError:
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DRONE_GLB_DIR = PROJECT_ROOT / "models" / "drone" / "glb"
-DRONE_STL_DIR = PROJECT_ROOT / "models" / "drone" / "stl"
 VIEWER_HTML = Path(__file__).resolve().parent / "three" / "viewer.html"
 
 
