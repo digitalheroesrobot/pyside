@@ -24,15 +24,15 @@ app.exec()
 
 Use `MissionNavigationPage` from `hud.pages.mission_navigation` or `PilotEnvironmentPage` from `hud.pages.pilot_environment` in the same way. Copy the `hud/` package and install `requirements.txt` to reuse a page in another project.
 
-## Real 3D drone asset
+## Local 3D drone asset
 
-The central viewport loads the **Quad-Rotor Recon Drone** GLB model from tevy. It is a multi-part 3D model with a gimbal and independently modelled rotors, 10,512 triangles, and a CC0 1.0 license. The pinned v1 asset is downloaded once and cached locally:
+The Drone Command viewport loads the model committed in this repository at `models/lod0.glb`. It does not download a model from an external website. The loader resolves the asset path relative to `hud/components.py`, so it works when the complete repository (or the package plus its adjacent `models/` directory) is copied to another project.
 
-- Model: https://tevy.dev/models/quad-rotor-recon-drone/v1/lod0.glb
-- Asset details and license: https://tevy.dev/models/quad-rotor-recon-drone
-- License: https://creativecommons.org/publicdomain/zero/1.0/
+- Repository asset: [models/lod0.glb](models/lod0.glb)
+- Runtime path: `<repository>/models/lod0.glb`
+- The model is loaded asynchronously with trimesh and rendered by the OpenGL viewport.
+- Keep the `models/` directory alongside `hud/` when reusing the page elsewhere.
 
-The model is downloaded at runtime on first launch; internet access is required once. If download or parsing fails, the viewport reports the failure instead of silently presenting the old procedural drone as the real asset.
 
 ## Run
 
