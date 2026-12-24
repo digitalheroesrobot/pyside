@@ -106,6 +106,32 @@ function approach(value,targetValue,maxDelta){
 function animateFlight(dt){
  if(!current)return;
  dt=Math.min(dt,.04);
+ if(flight.physics && Array.isArray(flight.position)){
+  const [east,north,up]=flight.position;
+  const [roll,pitch,yaw]=flight.euler||[0,0,0];
+  current.position.set(east,Math.max(0,up)*.42,-north);
+  current.rotation.set(pitch, yaw, -roll, 'YXZ');
+  const velocity=flight.velocity||[0,0,0];
+  const acceleration=[(velocity[0]-(animateFlight._vx||0))/Math.max(dt,.001),
+                      (velocity[1]-(animateFlight._vy||0))/Math.max(dt,.001),
+                      (velocity[2]-(animateFlight._vz||0))/Math.max(dt,.001)];
+  animateFlight._vx=velocity[0];animateFlight._vy=velocity[1];animateFlight._vz=velocity[2];
+  telemetryElapsed+=dt;
+  if(telemetryElapsed>=.1){
+   telemetryElapsed=0;
+   readout("posReadout",fmt3(east,north,up,"M"));
+   readout("velReadout",fmt3(velocity[0],velocity[1],velocity[2],"M/S"));
+   readout("accReadout",fmt3(acceleration[0],acceleration[1],acceleration[2],"M/S²"));
+   readout("groundSpeed",Math.hypot(velocity[0],velocity[1]).toFixed(2)+" M/S");
+   readout("worldHeading",((yaw*180/Math.PI+360)%360).toFixed(1)+"°");
+  }
+  target.lerp(current.position,1-Math.exp(-2.4*dt));updateCamera();
+  const motors=flight.motor_omega||[];
+  const avg=motors.length?motors.reduce((a,b)=>a+b,0)/motors.length:0;
+  rotorRpm=THREE.MathUtils.damp(rotorRpm,avg*60/(2*Math.PI),8,dt);
+  rotors.forEach(r=>r.mesh.rotateY(rotorRpm*dt*r.dir));
+  return;
+ }
  smoothAltitude=THREE.MathUtils.damp(smoothAltitude,flight.altitude,2.8,dt);
 
  // Track heading with a limited angular rate instead of snapping to a new yaw.
