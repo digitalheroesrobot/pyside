@@ -3,6 +3,7 @@
 The page is safe to embed in another PySide6 application. All displayed flight
 values and command responses are simulated until a vehicle adapter is connected.
 """
+
 import math
 
 from PySide6.QtCore import QEvent, Qt, QTimer
@@ -62,10 +63,21 @@ class DroneCommandPage(QWidget):
     def eventFilter(self, watched, event):
         if event.type() in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
             key = event.key()
-            keys = {Qt.Key.Key_W, Qt.Key.Key_A, Qt.Key.Key_S, Qt.Key.Key_D, Qt.Key.Key_Up, Qt.Key.Key_Left, Qt.Key.Key_Down, Qt.Key.Key_Right}
+            keys = {
+                Qt.Key.Key_W,
+                Qt.Key.Key_A,
+                Qt.Key.Key_S,
+                Qt.Key.Key_D,
+                Qt.Key.Key_Up,
+                Qt.Key.Key_Left,
+                Qt.Key.Key_Down,
+                Qt.Key.Key_Right,
+            }
             if key in keys:
-                if event.type() == QEvent.Type.KeyPress: self._keys_down.add(key)
-                else: self._keys_down.discard(key)
+                if event.type() == QEvent.Type.KeyPress:
+                    self._keys_down.add(key)
+                else:
+                    self._keys_down.discard(key)
                 event.accept()
                 return True
         return super().eventFilter(watched, event)
@@ -111,13 +123,17 @@ class DroneCommandPage(QWidget):
         # Command header
         header = QHBoxLayout()
         brand = QLabel("AEROS")
-        brand.setStyleSheet("color:#55e0d3;font-size:22px;font-weight:900;letter-spacing:3px;")
+        brand.setStyleSheet(
+            "color:#55e0d3;font-size:22px;font-weight:900;letter-spacing:3px;"
+        )
         header.addWidget(brand)
         slash = QLabel("/")
         slash.setStyleSheet("color:#3b5968;font-size:20px;font-weight:300;")
         header.addWidget(slash)
         title = QLabel("GROUND CONTROL")
-        title.setStyleSheet("color:#e6f1f5;font-size:14px;font-weight:800;letter-spacing:2px;")
+        title.setStyleSheet(
+            "color:#e6f1f5;font-size:14px;font-weight:800;letter-spacing:2px;"
+        )
         header.addWidget(title)
         header.addStretch()
         self.vehicle_pill = StatusPill("SIMULATION", "warning")
@@ -132,16 +148,22 @@ class DroneCommandPage(QWidget):
         context = QHBoxLayout()
         context.addWidget(self._eyebrow("ACTIVE VEHICLE"))
         vehicle = QLabel("UAV-01  /  MULTIROTOR PLATFORM")
-        vehicle.setStyleSheet("color:#a9c0cb;font-size:9px;font-weight:800;letter-spacing:1px;")
+        vehicle.setStyleSheet(
+            "color:#a9c0cb;font-size:9px;font-weight:800;letter-spacing:1px;"
+        )
         context.addWidget(vehicle)
         context.addSpacing(18)
         context.addWidget(self._eyebrow("MISSION"))
         mission = QLabel("HOLD POSITION  ·  MANUAL SUPERVISION")
-        mission.setStyleSheet("color:#55d9ce;font-size:9px;font-weight:800;letter-spacing:.8px;")
+        mission.setStyleSheet(
+            "color:#55d9ce;font-size:9px;font-weight:800;letter-spacing:.8px;"
+        )
         context.addWidget(mission)
         context.addStretch()
         self.clock_label = QLabel("UPTIME  00:00:00")
-        self.clock_label.setStyleSheet("color:#6e8999;font-size:9px;font-weight:700;letter-spacing:1px;")
+        self.clock_label.setStyleSheet(
+            "color:#6e8999;font-size:9px;font-weight:700;letter-spacing:1px;"
+        )
         context.addWidget(self.clock_label)
         outer.addLayout(context)
 
@@ -159,8 +181,12 @@ class DroneCommandPage(QWidget):
         flight_grid = QGridLayout()
         flight_grid.setSpacing(7)
         self.alt_tile, self.alt_value = self._metric("Altitude", "024.8", "M")
-        self.speed_tile, self.speed_value = self._metric("Ground speed", "08.4", "M/S", "#55dfd1")
-        self.vspeed_tile, self.vspeed_value = self._metric("Vertical speed", "+0.2", "M/S")
+        self.speed_tile, self.speed_value = self._metric(
+            "Ground speed", "08.4", "M/S", "#55dfd1"
+        )
+        self.vspeed_tile, self.vspeed_value = self._metric(
+            "Vertical speed", "+0.2", "M/S"
+        )
         self.heading_tile, self.heading_value = self._metric("Heading", "127", "DEG")
         flight_grid.addWidget(self.alt_tile, 0, 0)
         flight_grid.addWidget(self.speed_tile, 0, 1)
@@ -196,7 +222,9 @@ class DroneCommandPage(QWidget):
         center_header.addWidget(self._eyebrow("VEHICLE VISUALIZATION  /  3D MODEL"))
         center_header.addStretch()
         self.attitude = QLabel("ROLL  +0.8°    PITCH  -1.2°    YAW  127.0°")
-        self.attitude.setStyleSheet("color:#55dfd1;font-size:9px;font-weight:800;letter-spacing:.7px;")
+        self.attitude.setStyleSheet(
+            "color:#55dfd1;font-size:9px;font-weight:800;letter-spacing:.7px;"
+        )
         center_header.addWidget(self.attitude)
         center.addLayout(center_header)
 
@@ -239,9 +267,16 @@ class DroneCommandPage(QWidget):
         movement_grid = QGridLayout()
         self.move_buttons = {}
         for caption, row, col, action in [
-            ("FORWARD",0,1,"forward"),("LEFT",1,0,"left"),("HOVER",1,1,"hover"),
-            ("RIGHT",1,2,"right"),("BACK",2,1,"back"),("YAW ↶",3,0,"yaw_left"),
-            ("DOWN",3,1,"down"),("YAW ↷",3,2,"yaw_right"),("UP",4,1,"up")]:
+            ("FORWARD", 0, 1, "forward"),
+            ("LEFT", 1, 0, "left"),
+            ("HOVER", 1, 1, "hover"),
+            ("RIGHT", 1, 2, "right"),
+            ("BACK", 2, 1, "back"),
+            ("YAW ↶", 3, 0, "yaw_left"),
+            ("DOWN", 3, 1, "down"),
+            ("YAW ↷", 3, 2, "yaw_right"),
+            ("UP", 4, 1, "up"),
+        ]:
             button = HudButton(caption)
             button.setMinimumHeight(29)
             if action == "hover":
@@ -249,8 +284,8 @@ class DroneCommandPage(QWidget):
             else:
                 button.pressed.connect(lambda a=action: self._start_button_move(a))
                 button.released.connect(lambda a=action: self._stop_button_move(a))
-            movement_grid.addWidget(button,row,col)
-            self.move_buttons[action]=button
+            movement_grid.addWidget(button, row, col)
+            self.move_buttons[action] = button
         control_box.addLayout(movement_grid)
         right.addWidget(control_panel)
 
@@ -297,10 +332,14 @@ class DroneCommandPage(QWidget):
         self.notice = QLabel(
             "SIMULATION DATA  ·  NO PHYSICAL VEHICLE CONNECTED  ·  COMMANDS ARE NOT SENT TO A DRONE"
         )
-        self.notice.setStyleSheet("color:#a6bac5;font-size:9px;font-weight:800;letter-spacing:.5px;")
+        self.notice.setStyleSheet(
+            "color:#a6bac5;font-size:9px;font-weight:800;letter-spacing:.5px;"
+        )
         footer_box.addWidget(self.notice, 1)
         self.update_label = QLabel("WASD / ARROWS  ·  HOLD TO FLY")
-        self.update_label.setStyleSheet("color:#587686;font-size:8px;font-weight:800;letter-spacing:1px;")
+        self.update_label.setStyleSheet(
+            "color:#587686;font-size:8px;font-weight:800;letter-spacing:1px;"
+        )
         footer_box.addWidget(self.update_label)
         outer.addWidget(footer)
 
@@ -313,7 +352,7 @@ class DroneCommandPage(QWidget):
         if self._armed:
             self.flight_controller.capture_home(self.simulator.state)
         if not self._armed:
-            self.flight_controller.mode = 'IDLE'
+            self.flight_controller.mode = "IDLE"
             self._keys_down.clear()
             self._buttons_down.clear()
             self._altitude = 0.0
@@ -374,18 +413,26 @@ class DroneCommandPage(QWidget):
         if self._altitude < 0.15 and action not in ("up",):
             self._set_notice("TAKE OFF BEFORE MOVING")
             return
-        power = max(0.15, self.throttle.value()/100.0)
+        power = max(0.15, self.throttle.value() / 100.0)
         self._forward = self._lateral = self._yaw_rate = self._vertical_speed = 0.0
-        if action == "forward": self._forward = power
-        elif action == "back": self._forward = -power
-        elif action == "left": self._lateral = -power
-        elif action == "right": self._lateral = power
-        elif action == "yaw_left": self._yaw_rate = -65*power
-        elif action == "yaw_right": self._yaw_rate = 65*power
-        elif action == "up": self._vertical_speed = .8*power
-        elif action == "down": self._vertical_speed = -.8*power
+        if action == "forward":
+            self._forward = power
+        elif action == "back":
+            self._forward = -power
+        elif action == "left":
+            self._lateral = -power
+        elif action == "right":
+            self._lateral = power
+        elif action == "yaw_left":
+            self._yaw_rate = -65 * power
+        elif action == "yaw_right":
+            self._yaw_rate = 65 * power
+        elif action == "up":
+            self._vertical_speed = 0.8 * power
+        elif action == "down":
+            self._vertical_speed = -0.8 * power
         self._flight_mode = "MANUAL"
-        self._set_notice("SIMULATION / "+action.upper())
+        self._set_notice("SIMULATION / " + action.upper())
         self._sync_viewer()
 
     def _start_button_move(self, action):
@@ -405,52 +452,97 @@ class DroneCommandPage(QWidget):
     def _sync_viewer(self):
         if hasattr(self, "viewer") and hasattr(self.viewer, "set_flight_state"):
             s = self.simulator.state
-            self.viewer.set_flight_state({
-                "armed": self._armed, "throttle": self.throttle.value() / 100.0,
-                "physics": True, "position": s.position, "velocity": s.velocity,
-                "euler": s.euler, "motor_omega": s.motor_omega,
-                "yaw": math.degrees(s.euler[2]) % 360,
-            })
+            self.viewer.set_flight_state(
+                {
+                    "armed": self._armed,
+                    "throttle": self.throttle.value() / 100.0,
+                    "physics": True,
+                    "position": s.position,
+                    "velocity": s.velocity,
+                    "euler": s.euler,
+                    "motor_omega": s.motor_omega,
+                    "yaw": math.degrees(s.euler[2]) % 360,
+                }
+            )
 
     def _update_demo(self):
         frame_dt = 1.0 / 30.0
         self._tick += 1
         self._elapsed += frame_dt
         if self._armed:
-            forward = int(Qt.Key.Key_W in self._keys_down or Qt.Key.Key_Up in self._keys_down or "forward" in self._buttons_down) - int(Qt.Key.Key_S in self._keys_down or Qt.Key.Key_Down in self._keys_down or "back" in self._buttons_down)
-            right = int(Qt.Key.Key_D in self._keys_down or Qt.Key.Key_Right in self._keys_down or "right" in self._buttons_down) - int(Qt.Key.Key_A in self._keys_down or Qt.Key.Key_Left in self._keys_down or "left" in self._buttons_down)
-            yaw_input = int("yaw_right" in self._buttons_down) - int("yaw_left" in self._buttons_down)
-            vertical = int("up" in self._buttons_down) - int("down" in self._buttons_down)
+            forward = int(
+                Qt.Key.Key_W in self._keys_down
+                or Qt.Key.Key_Up in self._keys_down
+                or "forward" in self._buttons_down
+            ) - int(
+                Qt.Key.Key_S in self._keys_down
+                or Qt.Key.Key_Down in self._keys_down
+                or "back" in self._buttons_down
+            )
+            right = int(
+                Qt.Key.Key_D in self._keys_down
+                or Qt.Key.Key_Right in self._keys_down
+                or "right" in self._buttons_down
+            ) - int(
+                Qt.Key.Key_A in self._keys_down
+                or Qt.Key.Key_Left in self._keys_down
+                or "left" in self._buttons_down
+            )
+            yaw_input = int("yaw_right" in self._buttons_down) - int(
+                "yaw_left" in self._buttons_down
+            )
+            vertical = int("up" in self._buttons_down) - int(
+                "down" in self._buttons_down
+            )
             if self._flight_mode in ("TAKEOFF", "LANDING", "RETURN HOME"):
                 output = self.flight_controller.update(self.simulator.state, frame_dt)
-                if self._flight_mode == "TAKEOFF" and self.simulator.state.position[2] >= 1.95:
+                if (
+                    self._flight_mode == "TAKEOFF"
+                    and self.simulator.state.position[2] >= 1.95
+                ):
                     self.flight_controller.hold_current(self.simulator.state)
                     self._flight_mode = "HOVER"
                 if self._flight_mode == "RETURN HOME" and output.reached_home:
                     self._flight_mode = "LANDING"
-                if self._flight_mode == "LANDING" and self.simulator.state.position[2] <= 0.035 and abs(self.simulator.state.velocity[2]) <= 0.12:
+                if (
+                    self._flight_mode == "LANDING"
+                    and self.simulator.state.position[2] <= 0.035
+                    and abs(self.simulator.state.velocity[2]) <= 0.12
+                ):
                     self._flight_mode = "LANDED"
                     self._armed = False
                     self.simulator.arm(False)
                     self.flight_controller.mode = "IDLE"
                     self.arm.setText("ARM MOTORS")
-                self.simulator.set_command(output.throttle, roll=output.roll,
-                                           pitch=output.pitch, yaw_rate=output.yaw_rate)
+                self.simulator.set_command(
+                    output.throttle,
+                    roll=output.roll,
+                    pitch=output.pitch,
+                    yaw_rate=output.yaw_rate,
+                )
             elif forward or right or yaw_input or vertical:
                 self._flight_mode = "MANUAL"
                 self.flight_controller.mode = "MANUAL"
                 throttle = self.throttle.value() / 100.0
                 if vertical:
                     throttle = max(0.0, min(1.0, throttle + vertical * 0.12))
-                self.simulator.set_command(throttle, roll=-right * 0.65,
-                                           pitch=forward * 0.65, yaw_rate=yaw_input * 0.8)
+                self.simulator.set_command(
+                    throttle,
+                    roll=-right * 0.65,
+                    pitch=forward * 0.65,
+                    yaw_rate=yaw_input * 0.8,
+                )
             else:
                 if self._flight_mode == "MANUAL":
                     self.flight_controller.hold_current(self.simulator.state)
                     self._flight_mode = "HOVER"
                 output = self.flight_controller.update(self.simulator.state, frame_dt)
-                self.simulator.set_command(output.throttle, roll=output.roll,
-                                           pitch=output.pitch, yaw_rate=output.yaw_rate)
+                self.simulator.set_command(
+                    output.throttle,
+                    roll=output.roll,
+                    pitch=output.pitch,
+                    yaw_rate=output.yaw_rate,
+                )
         else:
             self.simulator.set_command(0.0)
 
@@ -459,27 +551,32 @@ class DroneCommandPage(QWidget):
             previous_velocity = tuple(self.simulator.state.velocity)
             state = self.simulator.step(0.005)
             measured_acceleration = tuple(
-                (state.velocity[i] - previous_velocity[i]) / 0.005
-                for i in range(3))
+                (state.velocity[i] - previous_velocity[i]) / 0.005 for i in range(3)
+            )
             observation = self.sensor_suite.sample(
-                state, measured_acceleration, dt=0.005)
+                state, measured_acceleration, dt=0.005
+            )
             imu = observation["imu"]
-            self.navigation_ekf.propagate(
-                imu["gyro_rad_s"], imu["accel_m_s2"], 0.005)
+            self.navigation_ekf.propagate(imu["gyro_rad_s"], imu["accel_m_s2"], 0.005)
             self.navigation_ekf.update_magnetometer(
-                observation["magnetometer"]["field_body"])
+                observation["magnetometer"]["field_body"]
+            )
             self._sensor_substep += 1
             if self._sensor_substep % 20 == 0:
                 self.navigation_ekf.update_barometer(
-                    observation["barometer"]["altitude_m"])
+                    observation["barometer"]["altitude_m"]
+                )
             if self._sensor_substep % 40 == 0:
                 self.navigation_ekf.update_gnss(
                     observation["gnss"]["position_enu_m"],
-                    observation["gnss"]["velocity_enu_m_s"])
+                    observation["gnss"]["velocity_enu_m_s"],
+                )
             # Educational current approximation: electronics baseline plus
             # cubic rotor-speed load. It is not a calibrated motor/ESC model.
-            motor_load = sum((omega / self.simulator.p.max_rotor_speed) ** 3
-                             for omega in state.motor_omega)
+            motor_load = sum(
+                (omega / self.simulator.p.max_rotor_speed) ** 3
+                for omega in state.motor_omega
+            )
             current_a = 0.35 + 5.0 * motor_load
             self.battery_model.update(current_a, 0.005)
         self._altitude = state.position[2]
@@ -495,8 +592,11 @@ class DroneCommandPage(QWidget):
         self.battery.set_progress(battery)
         roll, pitch, yaw = (math.degrees(v) for v in self.navigation_ekf.euler())
         self.attitude.setText(
-            f"EST ROLL {roll:+05.1f}°  PITCH {pitch:+05.1f}°  YAW {yaw % 360:05.1f}°")
+            f"EST ROLL {roll:+05.1f}°  PITCH {pitch:+05.1f}°  YAW {yaw % 360:05.1f}°"
+        )
         seconds = int(self._elapsed)
-        self.clock_label.setText(f"UPTIME  {seconds // 3600:02d}:{(seconds // 60) % 60:02d}:{seconds % 60:02d}")
+        self.clock_label.setText(
+            f"UPTIME  {seconds // 3600:02d}:{(seconds // 60) % 60:02d}:{seconds % 60:02d}"
+        )
         self.mode_pill.setText("FLIGHT MODE / " + self._flight_mode)
         self._sync_viewer()

@@ -4,6 +4,7 @@ The outer loop requests bounded ENU accelerations. These are converted to
 small-angle roll/pitch references; the simulator's inner attitude PD loop then
 tracks them. This is a classroom controller, not a certified flight stack.
 """
+
 from dataclasses import dataclass
 import math
 
@@ -74,10 +75,16 @@ class PositionHoldController:
 
         ex = self.position_target[0] - state.position[0]
         ey = self.position_target[1] - state.position[1]
-        ax = self._clamp(self.kp_xy * ex - self.kd_xy * state.velocity[0],
-                         -self.max_horizontal_accel, self.max_horizontal_accel)
-        ay = self._clamp(self.kp_xy * ey - self.kd_xy * state.velocity[1],
-                         -self.max_horizontal_accel, self.max_horizontal_accel)
+        ax = self._clamp(
+            self.kp_xy * ex - self.kd_xy * state.velocity[0],
+            -self.max_horizontal_accel,
+            self.max_horizontal_accel,
+        )
+        ay = self._clamp(
+            self.kp_xy * ey - self.kd_xy * state.velocity[1],
+            -self.max_horizontal_accel,
+            self.max_horizontal_accel,
+        )
         yaw = state.euler[2]
         # Rotate ENU acceleration into the current heading-aligned body frame.
         body_x = math.cos(yaw) * ax + math.sin(yaw) * ay
@@ -89,22 +96,35 @@ class PositionHoldController:
         pitch_ref = self._clamp(pitch_ref, -self.max_tilt, self.max_tilt)
 
         ez = self.altitude_target - state.position[2]
-        az = self._clamp(self.kp_z * ez - self.kd_z * state.velocity[2],
-                         -self.max_vertical_accel, self.max_vertical_accel)
+        az = self._clamp(
+            self.kp_z * ez - self.kd_z * state.velocity[2],
+            -self.max_vertical_accel,
+            self.max_vertical_accel,
+        )
         p = self.simulator.p
-        hover_throttle = p.mass * p.gravity / (4.0 * p.thrust_coefficient * p.max_rotor_speed ** 2)
+        hover_throttle = (
+            p.mass * p.gravity / (4.0 * p.thrust_coefficient * p.max_rotor_speed**2)
+        )
         attitude_compensation = max(0.65, math.cos(roll_ref) * math.cos(pitch_ref))
-        throttle = (hover_throttle * (p.gravity + az) / p.gravity) / attitude_compensation
+        throttle = (
+            hover_throttle * (p.gravity + az) / p.gravity
+        ) / attitude_compensation
         throttle = self._clamp(throttle, 0.0, 1.0)
 
         yaw_error = (self.yaw_target - yaw + math.pi) % (2.0 * math.pi) - math.pi
         yaw_rate = self._clamp(1.5 * yaw_error, -0.8, 0.8)
-        reached_home = (self.mode == "RTL" and
-                        math.hypot(ex, ey) <= self.home_radius and
-                        abs(state.velocity[0]) < 0.25 and abs(state.velocity[1]) < 0.25)
+        reached_home = (
+            self.mode == "RTL"
+            and math.hypot(ex, ey) <= self.home_radius
+            and abs(state.velocity[0]) < 0.25
+            and abs(state.velocity[1]) < 0.25
+        )
         if reached_home:
             self.land(state)
-        return FlightControlOutput(throttle,
-                                   self._clamp(roll_ref / math.radians(25.0), -1.0, 1.0),
-                                   self._clamp(pitch_ref / math.radians(25.0), -1.0, 1.0),
-                                   yaw_rate, reached_home)
+        return FlightControlOutput(
+            throttle,
+            self._clamp(roll_ref / math.radians(25.0), -1.0, 1.0),
+            self._clamp(pitch_ref / math.radians(25.0), -1.0, 1.0),
+            yaw_rate,
+            reached_home,
+        )

@@ -3,6 +3,7 @@
 Cells are integer (x, y, z) voxels. A path is geometric only: it does not
 model vehicle dynamics, wind, stopping distance, or continuous-time collision.
 """
+
 from heapq import heappop, heappush
 from itertools import product
 import math
@@ -35,8 +36,9 @@ class VoxelGrid:
 
     def __init__(self, width, height, depth, blocked=()):
         dimensions = (width, height, depth)
-        if any(not isinstance(v, int) or isinstance(v, bool) or v <= 0
-               for v in dimensions):
+        if any(
+            not isinstance(v, int) or isinstance(v, bool) or v <= 0 for v in dimensions
+        ):
             raise ValueError("voxel dimensions must be positive integers")
         self.width, self.height, self.depth = dimensions
         self.blocked = {tuple(cell) for cell in blocked}
@@ -44,8 +46,12 @@ class VoxelGrid:
             raise ValueError("blocked voxels must be 3-D cells inside the grid")
 
     def in_bounds(self, cell):
-        return (len(cell) == 3 and 0 <= cell[0] < self.width and
-                0 <= cell[1] < self.height and 0 <= cell[2] < self.depth)
+        return (
+            len(cell) == 3
+            and 0 <= cell[0] < self.width
+            and 0 <= cell[1] < self.height
+            and 0 <= cell[2] < self.depth
+        )
 
     def is_free(self, cell):
         return self.in_bounds(cell) and tuple(cell) not in self.blocked
@@ -114,8 +120,7 @@ def line_is_free_3d(grid, start, end):
         return True
     previous = current
     for step in range(1, steps + 1):
-        point = tuple(round(current[i] + delta[i] * step / steps)
-                      for i in range(3))
+        point = tuple(round(current[i] + delta[i] * step / steps) for i in range(3))
         move = tuple(point[i] - previous[i] for i in range(3))
         if any(abs(v) > 1 for v in move):
             return False
@@ -137,7 +142,8 @@ def smooth_path_3d(grid, path):
     while anchor < len(path) - 1:
         candidate = len(path) - 1
         while candidate > anchor + 1 and not line_is_free_3d(
-                grid, path[anchor], path[candidate]):
+            grid, path[anchor], path[candidate]
+        ):
             candidate -= 1
         result.append(path[candidate])
         anchor = candidate

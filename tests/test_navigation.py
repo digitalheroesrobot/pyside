@@ -1,4 +1,5 @@
 """Unit tests for occupancy-grid A* and path smoothing."""
+
 import unittest
 
 from hud.simulation.navigation import OccupancyGrid, astar, line_is_free, smooth_path

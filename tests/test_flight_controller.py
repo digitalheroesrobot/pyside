@@ -1,4 +1,5 @@
 """Tests for cascaded position and altitude control."""
+
 import unittest
 
 from hud.simulation.quadrotor import QuadrotorSimulator
@@ -15,8 +16,11 @@ class PositionHoldControllerTests(unittest.TestCase):
     def test_hover_commands_approximately_hover_throttle(self):
         self.controller.hold_current(self.sim.state)
         output = self.controller.update(self.sim.state, 0.01)
-        expected = (self.sim.p.mass * self.sim.p.gravity /
-                    (4 * self.sim.p.thrust_coefficient * self.sim.p.max_rotor_speed ** 2))
+        expected = (
+            self.sim.p.mass
+            * self.sim.p.gravity
+            / (4 * self.sim.p.thrust_coefficient * self.sim.p.max_rotor_speed**2)
+        )
         self.assertAlmostEqual(output.throttle, expected, places=10)
         self.assertAlmostEqual(output.roll, 0.0)
         self.assertAlmostEqual(output.pitch, 0.0)
@@ -39,8 +43,9 @@ class PositionHoldControllerTests(unittest.TestCase):
 
     def test_rtl_targets_captured_home_and_lands_when_reached(self):
         self.sim.state.position[:] = [4.0, -2.0, 2.0]
-        self.controller.capture_home(type("State", (), {
-            "position": [0.0, 0.0, 0.0], "euler": [0.0, 0.0, 0.0]})())
+        self.controller.capture_home(
+            type("State", (), {"position": [0.0, 0.0, 0.0], "euler": [0.0, 0.0, 0.0]})()
+        )
         self.controller.return_home(self.sim.state)
         self.assertEqual(self.controller.position_target, [0.0, 0.0])
         self.sim.state.position[:] = [0.05, 0.05, 2.0]
@@ -56,7 +61,9 @@ class PositionHoldControllerTests(unittest.TestCase):
         self.controller.takeoff(self.sim.state, 2.0)
         for _ in range(1600):
             output = self.controller.update(self.sim.state, 0.005)
-            self.sim.set_command(output.throttle, output.roll, output.pitch, output.yaw_rate)
+            self.sim.set_command(
+                output.throttle, output.roll, output.pitch, output.yaw_rate
+            )
             self.sim.step(0.005)
         self.assertAlmostEqual(self.sim.state.position[2], 2.0, delta=0.25)
         self.assertLess(abs(self.sim.state.velocity[2]), 0.25)
@@ -65,10 +72,12 @@ class PositionHoldControllerTests(unittest.TestCase):
         self.sim.state.position[:] = [2.0, -1.0, 2.0]
         self.controller.hold_current(self.sim.state)
         self.controller.position_target = [0.0, 0.0]
-        initial_error = 2.0 ** 2 + (-1.0) ** 2
+        initial_error = 2.0**2 + (-1.0) ** 2
         for _ in range(2400):
             output = self.controller.update(self.sim.state, 0.005)
-            self.sim.set_command(output.throttle, output.roll, output.pitch, output.yaw_rate)
+            self.sim.set_command(
+                output.throttle, output.roll, output.pitch, output.yaw_rate
+            )
             self.sim.step(0.005)
         final_error = self.sim.state.position[0] ** 2 + self.sim.state.position[1] ** 2
         self.assertLess(final_error, initial_error)

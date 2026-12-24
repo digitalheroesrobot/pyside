@@ -1,4 +1,5 @@
 """Reusable layout primitives shared by AEROS HUD pages."""
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
@@ -6,7 +7,9 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 class HudPanel(QFrame):
     """Standard HUD panel with a title row and reusable content layout."""
 
-    def __init__(self, title, subtitle=None, parent=None, margins=(14, 12, 14, 12), spacing=10):
+    def __init__(
+        self, title, subtitle=None, parent=None, margins=(14, 12, 14, 12), spacing=10
+    ):
         super().__init__(parent)
         self.setObjectName("Panel")
         self.content_layout = QVBoxLayout(self)
@@ -95,6 +98,4 @@ class StatusRow(QFrame):
 
     def set_state(self, state):
         color = self.COLORS.get(state, self.COLORS["neutral"])
-        self.value_label.setStyleSheet(
-            f"color:{color};font-size:9px;font-weight:800;"
-        )
+        self.value_label.setStyleSheet(f"color:{color};font-size:9px;font-weight:800;")

@@ -1,4 +1,5 @@
 """Tests for deterministic stochastic sensor models."""
+
 import unittest
 
 from hud.simulation.quadrotor import QuadrotorState
@@ -13,20 +14,31 @@ class SensorSuiteTests(unittest.TestCase):
         self.assertEqual(first, second)
 
     def test_level_stationary_accelerometer_reads_gravity(self):
-        noise = SensorNoise(gyro_std=0, accel_std=0, barometer_std=0,
-                            gps_position_std=0, gps_velocity_std=0,
-                            gyro_bias_walk_std=0, accel_bias_walk_std=0,
-                            magnetometer_std=0)
-        sample = SensorSuite(noise=noise).sample(
-            QuadrotorState(), (0.0, 0.0, 0.0))
+        noise = SensorNoise(
+            gyro_std=0,
+            accel_std=0,
+            barometer_std=0,
+            gps_position_std=0,
+            gps_velocity_std=0,
+            gyro_bias_walk_std=0,
+            accel_bias_walk_std=0,
+            magnetometer_std=0,
+        )
+        sample = SensorSuite(noise=noise).sample(QuadrotorState(), (0.0, 0.0, 0.0))
         self.assertAlmostEqual(sample["imu"]["accel_m_s2"][2], 9.80665)
         self.assertAlmostEqual(sample["imu"]["accel_m_s2"][0], 0.0)
 
     def test_magnetometer_changes_with_heading(self):
-        noise = SensorNoise(gyro_std=0, accel_std=0, barometer_std=0,
-                            gps_position_std=0, gps_velocity_std=0,
-                            gyro_bias_walk_std=0, accel_bias_walk_std=0,
-                            magnetometer_std=0)
+        noise = SensorNoise(
+            gyro_std=0,
+            accel_std=0,
+            barometer_std=0,
+            gps_position_std=0,
+            gps_velocity_std=0,
+            gyro_bias_walk_std=0,
+            accel_bias_walk_std=0,
+            magnetometer_std=0,
+        )
         state = QuadrotorState()
         suite = SensorSuite(noise=noise)
         north = suite.sample(state, (0, 0, 0))["magnetometer"]["field_body"]

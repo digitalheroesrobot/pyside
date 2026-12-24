@@ -1,13 +1,22 @@
 """Reusable, project-independent PySide6 HUD widgets."""
+
 import json
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtWidgets import QFrame, QLabel, QProgressBar, QPushButton, QVBoxLayout, QHBoxLayout
+from PySide6.QtWidgets import (
+    QFrame,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QHBoxLayout,
+)
 
 try:
     from PySide6.QtWebEngineCore import QWebEngineSettings
     from PySide6.QtWebEngineWidgets import QWebEngineView
+
     WEBENGINE_AVAILABLE = True
 except ImportError:
     QWebEngineView = None
@@ -21,16 +30,24 @@ VIEWER_HTML = Path(__file__).resolve().parent / "three" / "viewer.html"
 
 class HudButton(QPushButton):
     """Reusable action button. variant: default, primary, or danger."""
+
     def __init__(self, text, variant="default", parent=None):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setObjectName({"primary": "PrimaryButton", "danger": "DangerButton"}.get(variant, ""))
+        self.setObjectName(
+            {"primary": "PrimaryButton", "danger": "DangerButton"}.get(variant, "")
+        )
 
 
 class StatusPill(QLabel):
     """Reusable compact connection/health indicator."""
-    COLORS = {"online": ("#123b38", "#55e5d5"), "warning": ("#40351c", "#f1c76b"),
-              "offline": ("#3e2028", "#f17d8d"), "neutral": ("#1b2a35", "#a8bfcc")}
+
+    COLORS = {
+        "online": ("#123b38", "#55e5d5"),
+        "warning": ("#40351c", "#f1c76b"),
+        "offline": ("#3e2028", "#f17d8d"),
+        "neutral": ("#1b2a35", "#a8bfcc"),
+    }
 
     def __init__(self, text, state="neutral", parent=None):
         super().__init__(text.upper(), parent)
@@ -46,6 +63,7 @@ class StatusPill(QLabel):
 
 class TelemetryCard(QFrame):
     """Reusable metric card with optional progress bar."""
+
     def __init__(self, title, value="--", unit="", parent=None):
         super().__init__(parent)
         self.setObjectName("Panel")
@@ -82,6 +100,7 @@ class TelemetryCard(QFrame):
 
 class Drone3DView(QFrame):
     """Product-style GLB gallery rendered with Three.js in a local Qt WebEngine view."""
+
     CATEGORY_LABELS = {
         "cinema-octocopter": "CINEMA / HEAVY-LIFT OCTOCOPTER",
         "coaxial-x8-drone": "COAXIAL / INDUSTRIAL MULTIROTOR",
@@ -97,7 +116,14 @@ class Drone3DView(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("Panel")
-        self._flight_state = {"armed": False, "throttle": 0.42, "altitude": 0.0, "forward": 0.0, "lateral": 0.0, "yaw": 127.0}
+        self._flight_state = {
+            "armed": False,
+            "throttle": 0.42,
+            "altitude": 0.0,
+            "forward": 0.0,
+            "lateral": 0.0,
+            "yaw": 127.0,
+        }
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -115,8 +141,12 @@ class Drone3DView(QFrame):
         self.web = QWebEngineView(self)
         self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         settings = self.web.settings()
-        settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
-        settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
+        settings.setAttribute(
+            QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
+        )
+        settings.setAttribute(
+            QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False
+        )
         settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
         self.web.setStyleSheet("background:#071018;border:0;")
         layout.addWidget(self.web, 1)
@@ -139,16 +169,28 @@ class Drone3DView(QFrame):
     def _discover_models(self):
         DRONE_GLB_DIR.mkdir(parents=True, exist_ok=True)
         models = []
-        for path in sorted(DRONE_GLB_DIR.glob("*.glb"), key=lambda item: item.name.lower()):
+        for path in sorted(
+            DRONE_GLB_DIR.glob("*.glb"), key=lambda item: item.name.lower()
+        ):
             if path.stem.lower().endswith("(1)"):
                 continue
             key = path.stem.lower().replace(" ", "-")
-            title = path.stem.replace("-", " ").replace("_", " ").replace("(1)", "").strip().title()
-            models.append({
-                "title": title,
-                "category": self.CATEGORY_LABELS.get(key, "UNMANNED AERIAL VEHICLE"),
-                "url": QUrl.fromLocalFile(str(path.resolve())).toString(),
-            })
+            title = (
+                path.stem.replace("-", " ")
+                .replace("_", " ")
+                .replace("(1)", "")
+                .strip()
+                .title()
+            )
+            models.append(
+                {
+                    "title": title,
+                    "category": self.CATEGORY_LABELS.get(
+                        key, "UNMANNED AERIAL VEHICLE"
+                    ),
+                    "url": QUrl.fromLocalFile(str(path.resolve())).toString(),
+                }
+            )
         return models
 
     def _on_viewer_ready(self, ok):

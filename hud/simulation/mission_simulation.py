@@ -1,4 +1,5 @@
 """Testable end-to-end waypoint mission simulation for the Mission HUD."""
+
 import math
 
 from hud.simulation.environment import BatteryModel
@@ -12,8 +13,11 @@ class MissionFlightSimulation:
     """Connect mission guards, position control, quadrotor physics and battery."""
 
     def __init__(self, waypoints=None, home=(0.0, 0.0, 0.0)):
-        self._waypoints = ([tuple(point) for point in waypoints]
-                           if waypoints is not None else plan_demo_mission()[1])
+        self._waypoints = (
+            [tuple(point) for point in waypoints]
+            if waypoints is not None
+            else plan_demo_mission()[1]
+        )
         self.home = tuple(float(v) for v in home)
         self._reset_models()
         self.phase = "IDLE"
@@ -23,10 +27,15 @@ class MissionFlightSimulation:
         self.controller = PositionHoldController(self.simulator)
         self.battery = BatteryModel(capacity_ah=5.0, initial_soc=0.86)
         self.mission = MissionExecutor(
-            self._waypoints, home=self.home, acceptance_radius=0.3,
-            max_arrival_speed=0.3, geofence_radius=15.0,
-            min_altitude=0.0, max_altitude=15.0,
-            low_battery_threshold=0.2)
+            self._waypoints,
+            home=self.home,
+            acceptance_radius=0.3,
+            max_arrival_speed=0.3,
+            geofence_radius=15.0,
+            min_altitude=0.0,
+            max_altitude=15.0,
+            low_battery_threshold=0.2,
+        )
 
     def start(self):
         if self.phase not in ("IDLE", "COMPLETE", "ABORTED"):
@@ -81,9 +90,12 @@ class MissionFlightSimulation:
                 self.phase = "ACTIVE"
         if self.phase in ("ACTIVE", "RETURN_HOME"):
             status = self.mission.update(
-                state.position, state.velocity,
+                state.position,
+                state.velocity,
                 battery_fraction=self.battery.state_of_charge,
-                link_ok=link_ok, gnss_ok=gnss_ok)
+                link_ok=link_ok,
+                gnss_ok=gnss_ok,
+            )
             if status.state == "ACTIVE":
                 self.controller.position_target = list(status.target[:2])
                 self.controller.altitude_target = status.target[2]
@@ -103,8 +115,7 @@ class MissionFlightSimulation:
             output = self.controller.update(state, dt)
             if state.position[2] <= 0.05 and abs(state.velocity[2]) <= 0.12:
                 if self.phase == "LANDING":
-                    self.mission.confirm_landed(state.position[2],
-                                                state.velocity[2])
+                    self.mission.confirm_landed(state.position[2], state.velocity[2])
                     self.phase = "COMPLETE"
                 else:
                     self.phase = "ABORTED"
@@ -113,14 +124,17 @@ class MissionFlightSimulation:
             output = self.controller.update(state, dt)
 
         if output is not None and self.simulator.armed:
-            self.simulator.set_command(output.throttle, output.roll,
-                                       output.pitch, output.yaw_rate)
+            self.simulator.set_command(
+                output.throttle, output.roll, output.pitch, output.yaw_rate
+            )
         substeps = max(1, math.ceil(dt / 0.005))
         sub_dt = dt / substeps
         for _ in range(substeps):
             state = self.simulator.step(sub_dt)
-            motor_load = sum((omega / self.simulator.p.max_rotor_speed) ** 3
-                             for omega in state.motor_omega)
+            motor_load = sum(
+                (omega / self.simulator.p.max_rotor_speed) ** 3
+                for omega in state.motor_omega
+            )
             self.battery.update(0.35 + 5.0 * motor_load, sub_dt)
         return self.snapshot()
 

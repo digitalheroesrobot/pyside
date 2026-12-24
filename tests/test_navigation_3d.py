@@ -1,8 +1,12 @@
 """Regression tests for 3-D voxel A* and collision-safe smoothing."""
+
 import unittest
 
 from hud.simulation.navigation_3d import (
-    VoxelGrid, astar_3d, line_is_free_3d, smooth_path_3d,
+    VoxelGrid,
+    astar_3d,
+    line_is_free_3d,
+    smooth_path_3d,
 )
 
 
@@ -12,9 +16,13 @@ class VoxelNavigationTests(unittest.TestCase):
         path = astar_3d(grid, (0, 0, 0), (4, 4, 4))
         self.assertEqual(path[0], (0, 0, 0))
         self.assertEqual(path[-1], (4, 4, 4))
-        self.assertAlmostEqual(sum(
-            ((b[0]-a[0])**2 + (b[1]-a[1])**2 + (b[2]-a[2])**2) ** 0.5
-            for a, b in zip(path, path[1:])), 4 * (3 ** 0.5))
+        self.assertAlmostEqual(
+            sum(
+                ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2) ** 0.5
+                for a, b in zip(path, path[1:])
+            ),
+            4 * (3**0.5),
+        )
 
     def test_routes_around_a_vertical_wall(self):
         blocked = {(2, y, z) for y in range(5) for z in range(4)}

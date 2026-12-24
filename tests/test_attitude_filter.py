@@ -1,4 +1,5 @@
 """Tests for complementary attitude estimation and compass correction."""
+
 import unittest
 
 from hud.simulation.estimation import ComplementaryAttitudeFilter
@@ -20,18 +21,27 @@ class ComplementaryFilterTests(unittest.TestCase):
         self.assertAlmostEqual(result[2], 0.01)
 
     def test_magnetometer_corrects_yaw_drift(self):
-        noise = SensorNoise(gyro_std=0, accel_std=0, barometer_std=0,
-                            gps_position_std=0, gps_velocity_std=0,
-                            gyro_bias_walk_std=0, accel_bias_walk_std=0,
-                            magnetometer_std=0)
+        noise = SensorNoise(
+            gyro_std=0,
+            accel_std=0,
+            barometer_std=0,
+            gps_position_std=0,
+            gps_velocity_std=0,
+            gyro_bias_walk_std=0,
+            accel_bias_walk_std=0,
+            magnetometer_std=0,
+        )
         truth = QuadrotorState()
         truth.euler[2] = 1.0
         sample = SensorSuite(noise=noise).sample(truth, (0, 0, 0))
         filt = ComplementaryAttitudeFilter(time_constant=0.1)
         before = abs(filt.yaw - truth.euler[2])
-        result = filt.update(sample["imu"]["gyro_rad_s"],
-                             sample["imu"]["accel_m_s2"], 0.01,
-                             sample["magnetometer"]["field_body"])
+        result = filt.update(
+            sample["imu"]["gyro_rad_s"],
+            sample["imu"]["accel_m_s2"],
+            0.01,
+            sample["magnetometer"]["field_body"],
+        )
         self.assertLess(abs(result[2] - truth.euler[2]), before)
 
     def test_magnetometer_rejects_invalid_samples(self):

@@ -3,13 +3,19 @@
 Coordinates are integer (x, y) grid cells. Occupancy is a set of blocked cells;
 this is a 2-D teaching planner, not a 3-D or dynamically feasible trajectory.
 """
+
 from heapq import heappop, heappush
 import math
 
 
 class OccupancyGrid:
     def __init__(self, width, height, blocked=()):
-        if not isinstance(width, int) or not isinstance(height, int) or width <= 0 or height <= 0:
+        if (
+            not isinstance(width, int)
+            or not isinstance(height, int)
+            or width <= 0
+            or height <= 0
+        ):
             raise ValueError("grid dimensions must be positive integers")
         self.width = width
         self.height = height
@@ -26,14 +32,25 @@ class OccupancyGrid:
 
     def neighbors(self, cell):
         x, y = cell
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1),
-                       (1, 1), (1, -1), (-1, 1), (-1, -1)):
+        for dx, dy in (
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (1, -1),
+            (-1, 1),
+            (-1, -1),
+        ):
             nxt = (x + dx, y + dy)
             if not self.is_free(nxt):
                 continue
             # Prevent diagonal motion through the corner of two obstacles.
-            if dx and dy and (not self.is_free((x + dx, y)) or
-                              not self.is_free((x, y + dy))):
+            if (
+                dx
+                and dy
+                and (not self.is_free((x + dx, y)) or not self.is_free((x, y + dy)))
+            ):
                 continue
             yield nxt, math.sqrt(2.0) if dx and dy else 1.0
 
@@ -104,7 +121,9 @@ def smooth_path(grid, path):
     anchor = 0
     while anchor < len(path) - 1:
         candidate = len(path) - 1
-        while candidate > anchor + 1 and not line_is_free(grid, path[anchor], path[candidate]):
+        while candidate > anchor + 1 and not line_is_free(
+            grid, path[anchor], path[candidate]
+        ):
             candidate -= 1
         result.append(path[candidate])
         anchor = candidate

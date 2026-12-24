@@ -1,4 +1,5 @@
 """Tests for guarded waypoint mission execution and failsafe transitions."""
+
 import unittest
 
 from hud.simulation.mission import MissionExecutor
@@ -6,8 +7,12 @@ from hud.simulation.mission import MissionExecutor
 
 class MissionExecutorTests(unittest.TestCase):
     def make_mission(self):
-        return MissionExecutor([(1, 0, 2), (2, 0, 2)], home=(0, 0, 0),
-                               acceptance_radius=0.25, max_arrival_speed=0.2)
+        return MissionExecutor(
+            [(1, 0, 2), (2, 0, 2)],
+            home=(0, 0, 0),
+            acceptance_radius=0.25,
+            max_arrival_speed=0.2,
+        )
 
     def test_waypoint_advances_only_inside_radius_and_speed_limit(self):
         mission = self.make_mission()

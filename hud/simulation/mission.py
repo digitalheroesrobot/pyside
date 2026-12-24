@@ -3,6 +3,7 @@
 The executor selects position targets and evaluates safety guards. It does not
 generate a dynamically feasible trajectory or send commands to a vehicle.
 """
+
 from dataclasses import dataclass
 import math
 
@@ -16,26 +17,48 @@ class MissionStatus:
 
 
 class MissionExecutor:
-    STATES = {"IDLE", "ACTIVE", "PAUSED", "HOLD", "RETURN_HOME",
-              "LANDING", "COMPLETE", "ABORTED"}
+    STATES = {
+        "IDLE",
+        "ACTIVE",
+        "PAUSED",
+        "HOLD",
+        "RETURN_HOME",
+        "LANDING",
+        "COMPLETE",
+        "ABORTED",
+    }
 
-    def __init__(self, waypoints, home=(0.0, 0.0, 0.0),
-                 acceptance_radius=0.5, max_arrival_speed=0.35,
-                 geofence_radius=100.0, min_altitude=0.0, max_altitude=120.0,
-                 low_battery_threshold=0.2):
+    def __init__(
+        self,
+        waypoints,
+        home=(0.0, 0.0, 0.0),
+        acceptance_radius=0.5,
+        max_arrival_speed=0.35,
+        geofence_radius=100.0,
+        min_altitude=0.0,
+        max_altitude=120.0,
+        low_battery_threshold=0.2,
+    ):
         self.waypoints = [self._point(point) for point in waypoints]
         if not self.waypoints:
             raise ValueError("mission requires at least one waypoint")
         self.home = self._point(home)
-        limits = (acceptance_radius, max_arrival_speed, geofence_radius,
-                  low_battery_threshold)
+        limits = (
+            acceptance_radius,
+            max_arrival_speed,
+            geofence_radius,
+            low_battery_threshold,
+        )
         if any(not math.isfinite(v) for v in limits):
             raise ValueError("mission limits must be finite")
         if acceptance_radius <= 0 or max_arrival_speed < 0 or geofence_radius <= 0:
             raise ValueError("invalid mission geometry or arrival speed")
-        if (not math.isfinite(min_altitude) or not math.isfinite(max_altitude) or
-                min_altitude > max_altitude or
-                not 0 <= low_battery_threshold < 1):
+        if (
+            not math.isfinite(min_altitude)
+            or not math.isfinite(max_altitude)
+            or min_altitude > max_altitude
+            or not 0 <= low_battery_threshold < 1
+        ):
             raise ValueError("invalid altitude or battery limits")
         self.acceptance_radius = acceptance_radius
         self.max_arrival_speed = max_arrival_speed
@@ -86,21 +109,30 @@ class MissionExecutor:
             self.message = str(reason)
 
     def _inside_geofence(self, position):
-        return (math.hypot(position[0]-self.home[0],
-                           position[1]-self.home[1]) <= self.geofence_radius and
-                self.min_altitude <= position[2] <= self.max_altitude)
+        return (
+            math.hypot(position[0] - self.home[0], position[1] - self.home[1])
+            <= self.geofence_radius
+            and self.min_altitude <= position[2] <= self.max_altitude
+        )
 
-    def update(self, position, velocity, battery_fraction=1.0,
-               link_ok=True, gnss_ok=True):
+    def update(
+        self, position, velocity, battery_fraction=1.0, link_ok=True, gnss_ok=True
+    ):
         position = self._point(position)
         velocity = self._point(velocity)
         if not math.isfinite(battery_fraction) or not 0 <= battery_fraction <= 1:
             raise ValueError("battery fraction must be in [0, 1]")
 
         if self.state in ("IDLE", "PAUSED", "COMPLETE", "ABORTED"):
-            target = self.home if self.state == "COMPLETE" else (
-                self.waypoints[self.index] if self.state in ("IDLE", "PAUSED")
-                else position)
+            target = (
+                self.home
+                if self.state == "COMPLETE"
+                else (
+                    self.waypoints[self.index]
+                    if self.state in ("IDLE", "PAUSED")
+                    else position
+                )
+            )
             return MissionStatus(self.state, self.index, target, self.message)
 
         if not gnss_ok:
@@ -119,7 +151,7 @@ class MissionExecutor:
         if self.state == "ACTIVE":
             target = self.waypoints[self.index]
             distance = math.dist(position, target)
-            speed = math.sqrt(sum(v*v for v in velocity))
+            speed = math.sqrt(sum(v * v for v in velocity))
             if distance <= self.acceptance_radius and speed <= self.max_arrival_speed:
                 self.index += 1
                 if self.index >= len(self.waypoints):
@@ -131,9 +163,11 @@ class MissionExecutor:
                 target = self.waypoints[self.index]
         elif self.state == "RETURN_HOME":
             target = self.home
-            if (math.hypot(position[0]-self.home[0],
-                            position[1]-self.home[1]) <= self.acceptance_radius and
-                    math.hypot(velocity[0], velocity[1]) <= self.max_arrival_speed):
+            if (
+                math.hypot(position[0] - self.home[0], position[1] - self.home[1])
+                <= self.acceptance_radius
+                and math.hypot(velocity[0], velocity[1]) <= self.max_arrival_speed
+            ):
                 self.state = "LANDING"
                 self.message = "Home reached: landing required"
         else:

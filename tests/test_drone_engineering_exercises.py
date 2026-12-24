@@ -1,14 +1,27 @@
 """Automated checks for the educational reference exercise answers."""
+
 import math
 import unittest
 
 from education.drone_engineering_exercises import (
-    battery_power, complementary_angle_step, distance_3d,
-    euler_to_quaternion, hover_rotor_speed, inside_cylindrical_geofence,
-    link_margin_db, matrix_rotate, minimum_turn_radius,
-    motor_first_order_step, normalize_vector, pid_step, quaternion_rotate,
-    remaining_flight_time_seconds, rotation_matrix_zyx, rotor_thrust,
-    vector_norm, waypoint_velocity_command,
+    battery_power,
+    complementary_angle_step,
+    distance_3d,
+    euler_to_quaternion,
+    hover_rotor_speed,
+    inside_cylindrical_geofence,
+    link_margin_db,
+    matrix_rotate,
+    minimum_turn_radius,
+    motor_first_order_step,
+    normalize_vector,
+    pid_step,
+    quaternion_rotate,
+    remaining_flight_time_seconds,
+    rotation_matrix_zyx,
+    rotor_thrust,
+    vector_norm,
+    waypoint_velocity_command,
 )
 
 
@@ -31,8 +44,9 @@ class DroneEngineeringExerciseTests(unittest.TestCase):
     def test_hover_speed_and_rotor_thrust_balance_weight(self):
         mass, gravity, coefficient = 1.4, 9.80665, 1.9e-5
         speed = hover_rotor_speed(mass, gravity, coefficient)
-        self.assertAlmostEqual(4*rotor_thrust(coefficient, speed),
-                               mass*gravity, places=10)
+        self.assertAlmostEqual(
+            4 * rotor_thrust(coefficient, speed), mass * gravity, places=10
+        )
 
     def test_motor_step_is_monotonic_and_bounded(self):
         speed = motor_first_order_step(0, 500, 0.01, 0.05)
@@ -45,13 +59,11 @@ class DroneEngineeringExerciseTests(unittest.TestCase):
         self.assertAlmostEqual(output, 10.2)
 
     def test_angle_filter_crosses_pi_without_long_rotation(self):
-        result = complementary_angle_step(math.pi-0.02, 0, -math.pi+0.02,
-                                          0.01, 0.1)
+        result = complementary_angle_step(math.pi - 0.02, 0, -math.pi + 0.02, 0.01, 0.1)
         self.assertGreater(abs(result), 3.0)
 
     def test_waypoint_command_respects_speed_limit(self):
-        command = waypoint_velocity_command((0, 0, 0), (0, 0, 0),
-                                            (10, 10, 0), 1, 0, 2)
+        command = waypoint_velocity_command((0, 0, 0), (0, 0, 0), (10, 10, 0), 1, 0, 2)
         self.assertAlmostEqual(vector_norm(command), 2)
 
     def test_energy_and_endurance_units(self):

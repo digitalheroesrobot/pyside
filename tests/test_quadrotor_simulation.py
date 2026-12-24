@@ -1,4 +1,5 @@
 """Regression tests for the teaching quadrotor physics model."""
+
 import math
 import unittest
 
@@ -19,7 +20,9 @@ class QuadrotorPhysicsTests(unittest.TestCase):
         sim.arm(True)
         sim.set_command(0.62)
         sim.step(0.005)
-        self.assertTrue(all(0.0 < rpm < sim.p.max_rotor_speed for rpm in sim.state.motor_omega))
+        self.assertTrue(
+            all(0.0 < rpm < sim.p.max_rotor_speed for rpm in sim.state.motor_omega)
+        )
 
     def test_wind_changes_air_relative_drag(self):
         sim = QuadrotorSimulator()
@@ -52,7 +55,9 @@ class QuadrotorPhysicsTests(unittest.TestCase):
         thrust = sim.p.mass * sim.p.gravity
         omega_sq = sim._allocate_rotors(thrust, 0.0, 0.0, 0.0)
         self.assertEqual(len(omega_sq), 4)
-        self.assertTrue(all(math.isclose(v, omega_sq[0], rel_tol=1e-12) for v in omega_sq))
+        self.assertTrue(
+            all(math.isclose(v, omega_sq[0], rel_tol=1e-12) for v in omega_sq)
+        )
         reconstructed = sum(sim.p.thrust_coefficient * v for v in omega_sq)
         self.assertAlmostEqual(reconstructed, thrust, places=9)
 
@@ -72,17 +77,25 @@ class QuadrotorPhysicsTests(unittest.TestCase):
             self.assertAlmostEqual(measured, expected, places=9)
 
     def test_body_rate_to_euler_rate_at_level_attitude(self):
-        rates = QuadrotorSimulator._body_rates_to_euler_rates(0.0, 0.0, (0.1, -0.2, 0.3))
+        rates = QuadrotorSimulator._body_rates_to_euler_rates(
+            0.0, 0.0, (0.1, -0.2, 0.3)
+        )
         self.assertEqual(rates, (0.1, -0.2, 0.3))
 
     def test_body_rate_to_euler_rate_accounts_for_current_attitude(self):
         roll, pitch = 0.4, -0.3
         p, q, r = 0.1, 0.2, -0.15
         rates = QuadrotorSimulator._body_rates_to_euler_rates(roll, pitch, (p, q, r))
-        expected_roll = p + math.sin(roll) * math.tan(pitch) * q + math.cos(roll) * math.tan(pitch) * r
+        expected_roll = (
+            p
+            + math.sin(roll) * math.tan(pitch) * q
+            + math.cos(roll) * math.tan(pitch) * r
+        )
         expected_pitch = math.cos(roll) * q - math.sin(roll) * r
         expected_yaw = (math.sin(roll) * q + math.cos(roll) * r) / math.cos(pitch)
-        for actual, expected in zip(rates, (expected_roll, expected_pitch, expected_yaw)):
+        for actual, expected in zip(
+            rates, (expected_roll, expected_pitch, expected_yaw)
+        ):
             self.assertAlmostEqual(actual, expected, places=12)
 
     def test_non_finite_commands_are_rejected(self):

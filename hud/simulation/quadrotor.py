@@ -4,6 +4,7 @@ World frame: ENU (x=east, y=north, z=up). Body frame: x=forward, y=right,
 z=up. Euler angles are roll, pitch, yaw (radians), using ZYX rotation order.
 This is a simplified educational model, not CFD or blade-element aerodynamics.
 """
+
 from dataclasses import dataclass, field
 import math
 
@@ -108,13 +109,27 @@ class QuadrotorSimulator:
         if yaw_thrust_equivalent <= 0.0 or arm <= 0.0:
             raise ValueError("arm length and motor coefficients must be positive")
         rotor_thrust = (
-            total_thrust / 4.0 + tau_x / (4.0 * arm) - tau_y / (4.0 * arm) - tau_z / (4.0 * yaw_thrust_equivalent),
-            total_thrust / 4.0 + tau_x / (4.0 * arm) + tau_y / (4.0 * arm) + tau_z / (4.0 * yaw_thrust_equivalent),
-            total_thrust / 4.0 - tau_x / (4.0 * arm) + tau_y / (4.0 * arm) - tau_z / (4.0 * yaw_thrust_equivalent),
-            total_thrust / 4.0 - tau_x / (4.0 * arm) - tau_y / (4.0 * arm) + tau_z / (4.0 * yaw_thrust_equivalent),
+            total_thrust / 4.0
+            + tau_x / (4.0 * arm)
+            - tau_y / (4.0 * arm)
+            - tau_z / (4.0 * yaw_thrust_equivalent),
+            total_thrust / 4.0
+            + tau_x / (4.0 * arm)
+            + tau_y / (4.0 * arm)
+            + tau_z / (4.0 * yaw_thrust_equivalent),
+            total_thrust / 4.0
+            - tau_x / (4.0 * arm)
+            + tau_y / (4.0 * arm)
+            - tau_z / (4.0 * yaw_thrust_equivalent),
+            total_thrust / 4.0
+            - tau_x / (4.0 * arm)
+            - tau_y / (4.0 * arm)
+            + tau_z / (4.0 * yaw_thrust_equivalent),
         )
-        return [max(0.0, min(p.max_rotor_speed ** 2, thrust / p.thrust_coefficient))
-                for thrust in rotor_thrust]
+        return [
+            max(0.0, min(p.max_rotor_speed**2, thrust / p.thrust_coefficient))
+            for thrust in rotor_thrust
+        ]
 
     def step(self, dt):
         """Advance the model by dt seconds; callers should use a fixed small step."""
@@ -129,7 +144,12 @@ class QuadrotorSimulator:
             tau_x = 7.0 * (roll_sp - roll) - 1.8 * s.body_rates[0]
             tau_y = 7.0 * (pitch_sp - pitch) - 1.8 * s.body_rates[1]
             tau_z = 0.018 * (yaw_rate_sp - s.body_rates[2])
-            total_thrust = self.command["throttle"] * 4.0 * p.thrust_coefficient * p.max_rotor_speed ** 2
+            total_thrust = (
+                self.command["throttle"]
+                * 4.0
+                * p.thrust_coefficient
+                * p.max_rotor_speed**2
+            )
         else:
             tau_x = tau_y = tau_z = total_thrust = 0.0
 
@@ -143,9 +163,24 @@ class QuadrotorSimulator:
         arm = p.arm_length / math.sqrt(2.0)
         kf, km = p.thrust_coefficient, p.torque_coefficient
         thrust = sum(s.motor_thrust)
-        tx = arm * (s.motor_thrust[0] + s.motor_thrust[1] - s.motor_thrust[2] - s.motor_thrust[3])
-        ty = arm * (-s.motor_thrust[0] + s.motor_thrust[1] + s.motor_thrust[2] - s.motor_thrust[3])
-        tz = (km / kf) * (-s.motor_thrust[0] + s.motor_thrust[1] - s.motor_thrust[2] + s.motor_thrust[3])
+        tx = arm * (
+            s.motor_thrust[0]
+            + s.motor_thrust[1]
+            - s.motor_thrust[2]
+            - s.motor_thrust[3]
+        )
+        ty = arm * (
+            -s.motor_thrust[0]
+            + s.motor_thrust[1]
+            + s.motor_thrust[2]
+            - s.motor_thrust[3]
+        )
+        tz = (km / kf) * (
+            -s.motor_thrust[0]
+            + s.motor_thrust[1]
+            - s.motor_thrust[2]
+            + s.motor_thrust[3]
+        )
         wx, wy, wz = s.body_rates
         ix, iy, iz = p.inertia
         angular_acc = [
@@ -155,15 +190,21 @@ class QuadrotorSimulator:
         ]
         for i in range(3):
             s.body_rates[i] += angular_acc[i] * dt
-        euler_rates = self._body_rates_to_euler_rates(s.euler[0], s.euler[1], s.body_rates)
+        euler_rates = self._body_rates_to_euler_rates(
+            s.euler[0], s.euler[1], s.body_rates
+        )
         for i in range(3):
             s.euler[i] += euler_rates[i] * dt
 
         rot = self._rotation(*s.euler)
         accel = [
-            rot[0][2] * thrust / p.mass - p.linear_drag * (s.velocity[0] - self.wind_velocity_enu[0]) / p.mass,
-            rot[1][2] * thrust / p.mass - p.linear_drag * (s.velocity[1] - self.wind_velocity_enu[1]) / p.mass,
-            rot[2][2] * thrust / p.mass - p.gravity - p.linear_drag * (s.velocity[2] - self.wind_velocity_enu[2]) / p.mass,
+            rot[0][2] * thrust / p.mass
+            - p.linear_drag * (s.velocity[0] - self.wind_velocity_enu[0]) / p.mass,
+            rot[1][2] * thrust / p.mass
+            - p.linear_drag * (s.velocity[1] - self.wind_velocity_enu[1]) / p.mass,
+            rot[2][2] * thrust / p.mass
+            - p.gravity
+            - p.linear_drag * (s.velocity[2] - self.wind_velocity_enu[2]) / p.mass,
         ]
         for i in range(3):
             s.velocity[i] += accel[i] * dt

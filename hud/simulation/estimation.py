@@ -1,4 +1,5 @@
 """Lightweight attitude estimation algorithms for classroom experiments."""
+
 import math
 
 
@@ -15,8 +16,12 @@ class ComplementaryAttitudeFilter:
     an EKF and does not estimate position, velocity, or sensor biases.
     """
 
-    def __init__(self, time_constant=0.5, initial_rpy=(0.0, 0.0, 0.0),
-                 magnetic_declination_rad=0.0):
+    def __init__(
+        self,
+        time_constant=0.5,
+        initial_rpy=(0.0, 0.0, 0.0),
+        magnetic_declination_rad=0.0,
+    ):
         if not math.isfinite(time_constant) or time_constant <= 0.0:
             raise ValueError("time_constant must be positive and finite")
         if not math.isfinite(magnetic_declination_rad):
@@ -44,10 +49,12 @@ class ComplementaryAttitudeFilter:
         if magnitude > 1e-6:
             accel_roll = math.atan2(ay, az)
             accel_pitch = math.atan2(-ax, math.sqrt(ay * ay + az * az))
-            self.roll = wrap_pi(self.roll + (1.0-alpha) *
-                                wrap_pi(accel_roll-self.roll))
-            self.pitch = wrap_pi(self.pitch + (1.0-alpha) *
-                                 wrap_pi(accel_pitch-self.pitch))
+            self.roll = wrap_pi(
+                self.roll + (1.0 - alpha) * wrap_pi(accel_roll - self.roll)
+            )
+            self.pitch = wrap_pi(
+                self.pitch + (1.0 - alpha) * wrap_pi(accel_pitch - self.pitch)
+            )
 
         if magnetometer_body is not None:
             if len(magnetometer_body) != 3:
@@ -58,13 +65,14 @@ class ComplementaryAttitudeFilter:
             sr, cr = math.sin(self.roll), math.cos(self.roll)
             sp, cp = math.sin(self.pitch), math.cos(self.pitch)
             # Rotate the measured field into a leveled body frame.
-            horizontal_x = cp*mx + sp*sr*my - sp*cr*mz
-            horizontal_y = cr*my + sr*mz
+            horizontal_x = cp * mx + sp * sr * my - sp * cr * mz
+            horizontal_y = cr * my + sr * mz
             if math.hypot(horizontal_x, horizontal_y) > 1e-8:
                 magnetic_yaw = wrap_pi(
-                    self.magnetic_declination -
-                    math.atan2(horizontal_y, horizontal_x))
+                    self.magnetic_declination - math.atan2(horizontal_y, horizontal_x)
+                )
                 self.yaw = wrap_pi(
-                    self.yaw + (1.0-alpha) * wrap_pi(magnetic_yaw-self.yaw))
+                    self.yaw + (1.0 - alpha) * wrap_pi(magnetic_yaw - self.yaw)
+                )
 
         return self.roll, self.pitch, self.yaw
