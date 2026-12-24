@@ -32,7 +32,7 @@ class MissionExecutorTests(unittest.TestCase):
         for kwargs in ({"link_ok": False}, {"battery_fraction": 0.1}):
             mission = self.make_mission()
             mission.start()
-            status = mission.update((0, 0, 1), (0, 0, 0), **kwargs)
+            status = mission.update((2, 0, 1), (0, 0, 0), **kwargs)
             self.assertEqual(status.state, "RETURN_HOME")
             self.assertEqual(status.target, (0.0, 0.0, 0.0))
 
