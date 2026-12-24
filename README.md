@@ -261,3 +261,15 @@ GNSS and barometer corrections are applied at slower simulated sensor rates.
 This is a teaching implementation and has not been validated against flight
 logs, hardware sensors, or a reference navigation stack. Tests are in
 `tests/test_error_state_ekf.py`.
+
+
+### Mission Navigation HUD integration
+
+The Mission & Navigation page now runs its own isolated educational quadrotor
+simulation. Start Mission performs automatic takeoff, follows guarded 3-D
+waypoints using the position controller, returns horizontally to home, and
+lands. Pause engages position hold; Resume continues the mission; Return Home
+requests RTL; Abort disarms the simulated vehicle. The page reports mission
+state and ENU position. This remains a local simulation only and does not send
+commands to any aircraft. The return-home arrival test checks horizontal
+arrival before the landing phase.
