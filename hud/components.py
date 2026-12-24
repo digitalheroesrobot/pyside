@@ -131,6 +131,8 @@ class Drone3DView(QFrame):
         DRONE_GLB_DIR.mkdir(parents=True, exist_ok=True)
         models = []
         for path in sorted(DRONE_GLB_DIR.glob("*.glb"), key=lambda item: item.name.lower()):
+            if path.stem.lower().endswith("(1)"):
+                continue
             key = path.stem.lower().replace(" ", "-")
             title = path.stem.replace("-", " ").replace("_", " ").replace("(1)", "").strip().title()
             models.append({
