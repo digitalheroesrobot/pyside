@@ -35,6 +35,7 @@ class DroneCommandPage(QWidget):
         self._vertical_speed = 0.0
         self._flight_mode = "LANDED"
         self._keys_down = set()
+        self._buttons_down = set()
         self._build_ui()
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         for child in self.findChildren(QWidget):
@@ -276,7 +277,11 @@ class DroneCommandPage(QWidget):
             ("DOWN",3,1,"down"),("YAW ↷",3,2,"yaw_right"),("UP",4,1,"up")]:
             button = HudButton(caption)
             button.setMinimumHeight(29)
-            button.clicked.connect(lambda checked=False, a=action: self._move(a))
+            if action == "hover":
+                button.clicked.connect(lambda checked=False, a=action: self._move(a))
+            else:
+                button.pressed.connect(lambda a=action: self._start_button_move(a))
+                button.released.connect(lambda a=action: self._stop_button_move(a))
             movement_grid.addWidget(button,row,col)
             self.move_buttons[action]=button
         control_box.addLayout(movement_grid)
@@ -339,6 +344,7 @@ class DroneCommandPage(QWidget):
         self._armed = not self._armed
         if not self._armed:
             self._keys_down.clear()
+            self._buttons_down.clear()
             self._altitude = 0.0
             self._vertical_speed = 0.0
             self._flight_mode = "LANDED"
@@ -382,6 +388,7 @@ class DroneCommandPage(QWidget):
     def _move(self, action):
         if action == "hover":
             self._keys_down.clear()
+            self._buttons_down.clear()
             self._forward = self._lateral = self._yaw_rate = self._vertical_speed = 0.0
             self._flight_mode = "HOVER"
             self._set_notice("HOVER / POSITION HOLD")
@@ -406,6 +413,20 @@ class DroneCommandPage(QWidget):
         self._set_notice("SIMULATION / "+action.upper())
         self._sync_viewer()
 
+    def _start_button_move(self, action):
+        if not self._armed:
+            self._set_notice("ARM MOTORS FIRST")
+            return
+        if self._altitude < 0.15 and action not in ("up",):
+            self._set_notice("TAKE OFF BEFORE MOVING")
+            return
+        self._buttons_down.add(action)
+        self._flight_mode = "MANUAL"
+        self._set_notice("HOLD / " + action.upper())
+
+    def _stop_button_move(self, action):
+        self._buttons_down.discard(action)
+
     def _sync_viewer(self):
         if hasattr(self, "viewer") and hasattr(self.viewer, "set_flight_state"):
             self.viewer.set_flight_state({
@@ -421,8 +442,10 @@ class DroneCommandPage(QWidget):
         if self._armed:
             self._altitude = max(0.0, min(30.0, self._altitude + self._vertical_speed * dt))
             self._heading = (self._heading + self._yaw_rate * dt) % 360
-            key_forward = int(Qt.Key.Key_W in self._keys_down or Qt.Key.Key_Up in self._keys_down) - int(Qt.Key.Key_S in self._keys_down or Qt.Key.Key_Down in self._keys_down)
-            key_lateral = int(Qt.Key.Key_D in self._keys_down or Qt.Key.Key_Right in self._keys_down) - int(Qt.Key.Key_A in self._keys_down or Qt.Key.Key_Left in self._keys_down)
+            key_forward = int(Qt.Key.Key_W in self._keys_down or Qt.Key.Key_Up in self._keys_down or "forward" in self._buttons_down) - int(Qt.Key.Key_S in self._keys_down or Qt.Key.Key_Down in self._keys_down or "back" in self._buttons_down)
+            key_lateral = int(Qt.Key.Key_D in self._keys_down or Qt.Key.Key_Right in self._keys_down or "right" in self._buttons_down) - int(Qt.Key.Key_A in self._keys_down or Qt.Key.Key_Left in self._keys_down or "left" in self._buttons_down)
+            key_yaw = int("yaw_right" in self._buttons_down) - int("yaw_left" in self._buttons_down)
+            key_vertical = int("up" in self._buttons_down) - int("down" in self._buttons_down)
             if self._altitude > 0.15 and (key_forward or key_lateral):
                 magnitude = math.hypot(key_forward, key_lateral)
                 scale = max(0.15, self.throttle.value() / 100.0) / max(1.0, magnitude)
@@ -430,6 +453,15 @@ class DroneCommandPage(QWidget):
                 self._flight_mode = "MANUAL"
             elif not (key_forward or key_lateral):
                 self._forward = self._lateral = 0.0
+            if key_yaw:
+                self._yaw_rate = key_yaw * 65 * max(0.15, self.throttle.value() / 100.0)
+            elif self._flight_mode == "MANUAL":
+                self._yaw_rate = 0.0
+            if key_vertical:
+                self._vertical_speed = key_vertical * .8 * max(0.15, self.throttle.value() / 100.0)
+                self._flight_mode = "MANUAL"
+            elif self._flight_mode == "MANUAL":
+                self._vertical_speed = 0.0
             if self._flight_mode == "TAKEOFF" and self._altitude >= 2.0:
                 self._altitude, self._vertical_speed, self._flight_mode = 2.0, 0.0, "HOVER"
             elif self._flight_mode == "LANDING" and self._altitude <= 0:
