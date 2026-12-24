@@ -4,6 +4,7 @@ import unittest
 
 from hud.simulation.quadrotor import QuadrotorSimulator
 from hud.simulation.sensors import SensorSuite, SensorNoise
+from hud.simulation.estimation import ComplementaryAttitudeFilter
 
 
 class QuadrotorPhysicsTests(unittest.TestCase):
@@ -100,6 +101,24 @@ class QuadrotorPhysicsTests(unittest.TestCase):
         self.assertEqual(set(sample["imu"]), {"gyro_rad_s", "accel_m_s2"})
         self.assertIn("altitude_m", sample["barometer"])
         self.assertIn("position_enu_m", sample["gnss"])
+
+    def test_complementary_filter_holds_level_under_gravity_only(self):
+        estimator = ComplementaryAttitudeFilter()
+        for _ in range(200):
+            estimate = estimator.update((0.0, 0.0, 0.0), (0.0, 0.0, 9.80665), 0.005)
+        for angle in estimate:
+            self.assertAlmostEqual(angle, 0.0, places=12)
+
+    def test_complementary_filter_integrates_yaw_rate(self):
+        estimator = ComplementaryAttitudeFilter()
+        for _ in range(100):
+            estimate = estimator.update((0.0, 0.0, 0.2), (0.0, 0.0, 9.80665), 0.01)
+        self.assertAlmostEqual(estimate[2], 0.2, places=10)
+
+    def test_complementary_filter_rejects_invalid_timestep(self):
+        estimator = ComplementaryAttitudeFilter()
+        with self.assertRaises(ValueError):
+            estimator.update((0.0, 0.0, 0.0), (0.0, 0.0, 9.8), 0.0)
 
 
 if __name__ == "__main__":
