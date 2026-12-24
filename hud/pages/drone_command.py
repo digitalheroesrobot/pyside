@@ -129,21 +129,48 @@ class DroneCommandPage(QWidget):
         outer.setContentsMargins(16, 12, 16, 12)
         outer.setSpacing(10)
 
-        # Command header
+        # Flight-deck masthead
         header = QHBoxLayout()
+        header.setSpacing(10)
+        brand_mark = QLabel("A")
+        brand_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        brand_mark.setFixedSize(38, 38)
+        brand_mark.setStyleSheet(
+            "color:#061216;background:#55e0d3;border-radius:9px;"
+            "font-size:21px;font-weight:1000;"
+        )
+        header.addWidget(brand_mark)
+        brand_block = QVBoxLayout()
+        brand_block.setSpacing(0)
         brand = QLabel("AEROS")
         brand.setStyleSheet(
-            "color:#55e0d3;font-size:22px;font-weight:900;letter-spacing:3px;"
+            "color:#65e8dc;font-size:22px;font-weight:1000;letter-spacing:3px;"
         )
-        header.addWidget(brand)
-        slash = QLabel("/")
-        slash.setStyleSheet("color:#3b5968;font-size:20px;font-weight:300;")
-        header.addWidget(slash)
-        title = QLabel("GROUND CONTROL")
+        brand_block.addWidget(brand)
+        brand_subtitle = QLabel("UNMANNED FLIGHT SYSTEMS")
+        brand_subtitle.setStyleSheet(
+            "color:#668493;font-size:8px;font-weight:800;letter-spacing:1.8px;"
+        )
+        brand_block.addWidget(brand_subtitle)
+        header.addLayout(brand_block)
+        separator = QFrame()
+        separator.setFixedWidth(1)
+        separator.setFixedHeight(34)
+        separator.setStyleSheet("background:#294552;border:0;")
+        header.addWidget(separator)
+        title_block = QVBoxLayout()
+        title_block.setSpacing(1)
+        title = QLabel("FLIGHT DECK")
         title.setStyleSheet(
-            "color:#e6f1f5;font-size:14px;font-weight:800;letter-spacing:2px;"
+            "color:#edf7fa;font-size:15px;font-weight:900;letter-spacing:2.2px;"
         )
-        header.addWidget(title)
+        title_block.addWidget(title)
+        title_subtitle = QLabel("REAL-TIME VEHICLE AWARENESS  /  SIMULATION PROFILE")
+        title_subtitle.setStyleSheet(
+            "color:#708b9a;font-size:8px;font-weight:700;letter-spacing:1px;"
+        )
+        title_block.addWidget(title_subtitle)
+        header.addLayout(title_block)
         header.addStretch()
         self.vehicle_pill = StatusPill("SIMULATION", "warning")
         self.link = StatusPill("LINK ONLINE", "online")
@@ -153,28 +180,35 @@ class DroneCommandPage(QWidget):
         header.addWidget(self.gps)
         outer.addLayout(header)
 
-        # Thin operational context line
-        context = QHBoxLayout()
-        context.addWidget(self._eyebrow("ACTIVE VEHICLE"))
-        vehicle = QLabel("UAV-01  /  MULTIROTOR PLATFORM")
+        # Persistent operational context
+        context_frame = QFrame()
+        context_frame.setStyleSheet(
+            "QFrame{background:#0b1721;border:1px solid #1d3543;border-radius:7px;}"
+        )
+        context = QHBoxLayout(context_frame)
+        context.setContentsMargins(12, 7, 12, 7)
+        context.setSpacing(9)
+        context.addWidget(self._eyebrow("VEHICLE"))
+        vehicle = QLabel("UAV-01  /  MULTIROTOR")
         vehicle.setStyleSheet(
-            "color:#a9c0cb;font-size:9px;font-weight:800;letter-spacing:1px;"
+            "color:#c2d5de;font-size:9px;font-weight:900;letter-spacing:1px;"
         )
         context.addWidget(vehicle)
         context.addSpacing(18)
-        context.addWidget(self._eyebrow("MISSION"))
-        mission = QLabel("HOLD POSITION  ·  MANUAL SUPERVISION")
+        context.addWidget(self._eyebrow("MISSION PROFILE"))
+        mission = QLabel("POSITION HOLD  ·  MANUAL SUPERVISION")
         mission.setStyleSheet(
-            "color:#55d9ce;font-size:9px;font-weight:800;letter-spacing:.8px;"
+            "color:#55d9ce;font-size:9px;font-weight:900;letter-spacing:.8px;"
         )
         context.addWidget(mission)
         context.addStretch()
-        self.clock_label = QLabel("UPTIME  00:00:00")
+        context.addWidget(self._eyebrow("SESSION"))
+        self.clock_label = QLabel("00:00:00")
         self.clock_label.setStyleSheet(
-            "color:#6e8999;font-size:9px;font-weight:700;letter-spacing:1px;"
+            "color:#e1f0f4;font-size:10px;font-weight:900;letter-spacing:1px;"
         )
         context.addWidget(self.clock_label)
-        outer.addLayout(context)
+        outer.addWidget(context_frame)
 
         # Three-column mission workspace
         workspace = QHBoxLayout()
