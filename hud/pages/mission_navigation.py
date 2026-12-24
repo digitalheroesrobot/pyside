@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen, QBrush
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget, QListWidget, QListWidgetItem
 from hud.components import HudButton, StatusPill, TelemetryCard
+from hud.widgets.panels import HudPanel
 
 
 class MissionMap(QWidget):
@@ -39,8 +40,9 @@ class MissionNavigationPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent); self._build_ui()
     def _panel(self, title):
-        f=QFrame(); f.setObjectName("Panel"); b=QVBoxLayout(f); b.setContentsMargins(14,12,14,12); b.setSpacing(10)
-        l=QLabel(title.upper()); l.setObjectName("PanelTitle"); b.addWidget(l); return f,b
+        panel = HudPanel(title, parent=self)
+        return panel, panel.content_layout
+
     def _build_ui(self):
         outer=QVBoxLayout(self); outer.setContentsMargins(18,14,18,14); outer.setSpacing(12)
         head=QHBoxLayout(); title=QLabel("AEROS  /  MISSION & NAVIGATION"); title.setStyleSheet("font-size:20px;font-weight:800;letter-spacing:3px;color:#e7f3f7")
