@@ -8,6 +8,28 @@ from itertools import product
 import math
 
 
+def _build_neighbor_steps():
+    """Precompute 26 moves, Euclidean costs and conservative corner checks."""
+    steps = []
+    for delta in product((-1, 0, 1), repeat=3):
+        if delta == (0, 0, 0):
+            continue
+        axes = tuple(index for index, value in enumerate(delta) if value)
+        checks = []
+        for mask in range(1, 1 << len(axes)):
+            offset = [0, 0, 0]
+            for bit, axis in enumerate(axes):
+                if mask & (1 << bit):
+                    offset[axis] = delta[axis]
+            checks.append(tuple(offset))
+        cost = math.sqrt(sum(value * value for value in delta))
+        steps.append((delta, cost, tuple(checks)))
+    return tuple(steps)
+
+
+_NEIGHBOR_STEPS = _build_neighbor_steps()
+
+
 class VoxelGrid:
     """Finite 3-D occupancy grid with conservative diagonal transitions."""
 
@@ -42,13 +64,14 @@ class VoxelGrid:
         return True
 
     def neighbors(self, cell):
-        for delta in product((-1, 0, 1), repeat=3):
-            if delta == (0, 0, 0):
-                continue
-            nxt = tuple(cell[i] + delta[i] for i in range(3))
-            if self.is_free(nxt) and self._transition_is_free(
-                    cell, delta, self.is_free):
-                yield nxt, math.sqrt(sum(v * v for v in delta))
+        """Yield collision-safe neighbors without per-expansion setup work."""
+        for delta, cost, checks in _NEIGHBOR_STEPS:
+            if all(
+                self.is_free(tuple(cell[i] + offset[i] for i in range(3)))
+                for offset in checks
+            ):
+                neighbor = tuple(cell[i] + delta[i] for i in range(3))
+                yield neighbor, cost
 
 
 def astar_3d(grid, start, goal):
