@@ -2,7 +2,7 @@
 import math
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen, QBrush
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget, QListWidget, QListWidgetItem
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget, QListWidget
 from hud.components import HudButton, StatusPill, TelemetryCard
 from hud.widgets.panels import HudPanel
 from hud.simulation.mission_simulation import MissionFlightSimulation
