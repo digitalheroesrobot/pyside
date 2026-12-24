@@ -26,6 +26,13 @@ class DroneCommandPage(QWidget):
         super().__init__(parent)
         self._tick = 0
         self._armed = False
+        self._altitude = 0.0
+        self._forward = 0.0
+        self._lateral = 0.0
+        self._yaw_rate = 0.0
+        self._heading = 127.0
+        self._vertical_speed = 0.0
+        self._flight_mode = "LANDED"
         self._build_ui()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._update_demo)
@@ -233,21 +240,28 @@ class DroneCommandPage(QWidget):
         self.arm.clicked.connect(self._toggle_arm)
         control_box.addWidget(self.arm)
 
-        self.takeoff_button = HudButton("TAKEOFF  /  2.0 M")
-        self.takeoff_button.clicked.connect(
-            lambda: self._set_notice("TAKEOFF REQUEST — SIMULATION ONLY")
-        )
+        self.takeoff_button = HudButton("TAKE OFF  /  2.0 M", "primary")
+        self.takeoff_button.clicked.connect(self._takeoff)
         control_box.addWidget(self.takeoff_button)
         self.land_button = HudButton("LAND")
-        self.land_button.clicked.connect(
-            lambda: self._set_notice("LAND REQUEST — SIMULATION ONLY")
-        )
+        self.land_button.clicked.connect(self._land)
         control_box.addWidget(self.land_button)
         self.rtl_button = HudButton("RETURN TO HOME")
-        self.rtl_button.clicked.connect(
-            lambda: self._set_notice("RETURN-TO-HOME REQUEST — SIMULATION ONLY")
-        )
+        self.rtl_button.clicked.connect(self._return_home)
         control_box.addWidget(self.rtl_button)
+        control_box.addWidget(self._eyebrow("FLIGHT MOVEMENT"))
+        movement_grid = QGridLayout()
+        self.move_buttons = {}
+        for caption, row, col, action in [
+            ("FORWARD",0,1,"forward"),("LEFT",1,0,"left"),("HOVER",1,1,"hover"),
+            ("RIGHT",1,2,"right"),("BACK",2,1,"back"),("YAW ↶",3,0,"yaw_left"),
+            ("DOWN",3,1,"down"),("YAW ↷",3,2,"yaw_right"),("UP",4,1,"up")]:
+            button = HudButton(caption)
+            button.setMinimumHeight(29)
+            button.clicked.connect(lambda checked=False, a=action: self._move(a))
+            movement_grid.addWidget(button,row,col)
+            self.move_buttons[action]=button
+        control_box.addLayout(movement_grid)
         right.addWidget(control_panel)
 
         manual_panel, manual_box = self._panel("Manual input", "Throttle")
@@ -267,9 +281,7 @@ class DroneCommandPage(QWidget):
         throttle_info.addStretch()
         throttle_row.addLayout(throttle_info, 1)
         manual_box.addLayout(throttle_row)
-        self.throttle.valueChanged.connect(
-            lambda value: self.throttle_value.setText(f"{value}%")
-        )
+        self.throttle.valueChanged.connect(self._set_throttle)
         right.addWidget(manual_panel)
 
         health_panel, health_box = self._panel("Subsystem health", "Status")
@@ -307,26 +319,92 @@ class DroneCommandPage(QWidget):
 
     def _toggle_arm(self):
         self._armed = not self._armed
+        if not self._armed:
+            self._altitude = 0.0
+            self._vertical_speed = 0.0
+            self._flight_mode = "LANDED"
+            self._forward = self._lateral = self._yaw_rate = 0.0
         self.arm.setText("DISARM MOTORS" if self._armed else "ARM MOTORS")
         self.arm.setObjectName("DangerButton" if self._armed else "PrimaryButton")
         self.arm.style().unpolish(self.arm)
         self.arm.style().polish(self.arm)
         self.vehicle_pill.setText("SIM / ARMED" if self._armed else "SIMULATION")
         self.vehicle_pill.set_state("warning" if self._armed else "neutral")
-        self._set_notice(
-            "ARMED — SIMULATED STATE ONLY — NO PHYSICAL VEHICLE CONNECTION"
-            if self._armed
-            else "DISARMED — SIMULATED STATE ONLY — NO PHYSICAL VEHICLE CONNECTION"
-        )
+        self._set_notice("SIMULATION ARMED" if self._armed else "SIMULATION DISARMED")
+        self._sync_viewer()
+
+    def _set_throttle(self, value):
+        self.throttle_value.setText(f"{value}%")
+        self._sync_viewer()
+
+    def _takeoff(self):
+        if not self._armed:
+            self._set_notice("ARM MOTORS FIRST")
+            return
+        self._flight_mode = "TAKEOFF"
+        self._vertical_speed = 1.2
+        self._set_notice("TAKEOFF / CLIMBING TO 2.0 M")
+
+    def _land(self):
+        if self._armed:
+            self._flight_mode = "LANDING"
+            self._vertical_speed = -0.7
+            self._set_notice("LANDING / SIMULATED DESCENT")
+
+    def _return_home(self):
+        if self._armed:
+            self._flight_mode = "RETURN HOME"
+            self._forward, self._lateral = -0.5, 0.0
+            self._set_notice("RETURNING TO HOME")
+
+    def _move(self, action):
+        if action == "hover":
+            self._forward = self._lateral = self._yaw_rate = self._vertical_speed = 0.0
+            self._flight_mode = "HOVER"
+            self._set_notice("HOVER / POSITION HOLD")
+            return
+        if not self._armed:
+            self._set_notice("ARM MOTORS FIRST")
+            return
+        if self._altitude < 0.15 and action not in ("up",):
+            self._set_notice("TAKE OFF BEFORE MOVING")
+            return
+        power = max(0.15, self.throttle.value()/100.0)
+        self._forward = self._lateral = self._yaw_rate = self._vertical_speed = 0.0
+        if action == "forward": self._forward = power
+        elif action == "back": self._forward = -power
+        elif action == "left": self._lateral = -power
+        elif action == "right": self._lateral = power
+        elif action == "yaw_left": self._yaw_rate = -65*power
+        elif action == "yaw_right": self._yaw_rate = 65*power
+        elif action == "up": self._vertical_speed = .8*power
+        elif action == "down": self._vertical_speed = -.8*power
+        self._flight_mode = "MANUAL"
+        self._set_notice("SIMULATION / "+action.upper())
+
+    def _sync_viewer(self):
+        if hasattr(self, "viewer") and hasattr(self.viewer, "set_flight_state"):
+            self.viewer.set_flight_state({
+                "armed": self._armed, "throttle": self.throttle.value()/100.0,
+                "altitude": self._altitude, "forward": self._forward,
+                "lateral": self._lateral, "yaw": self._heading})
 
     def _update_demo(self):
         self._tick += 1
         t = self._tick
-        altitude = 24.8 + 0.25 * math.sin(t / 5)
-        speed = 8.4 + 0.35 * math.sin(t / 7)
-        vertical_speed = 0.2 * math.sin(t / 4)
-        yaw = (127 + 0.2 * math.sin(t / 9)) % 360
-        battery = max(0, 86 - t // 90)
+        if self._armed:
+            self._altitude = max(0.0, min(30.0, self._altitude + self._vertical_speed))
+            self._heading = (self._heading + self._yaw_rate) % 360
+            if self._flight_mode == "TAKEOFF" and self._altitude >= 2.0:
+                self._altitude, self._vertical_speed, self._flight_mode = 2.0, 0.0, "HOVER"
+            elif self._flight_mode == "LANDING" and self._altitude <= 0:
+                self._altitude, self._vertical_speed, self._flight_mode = 0.0, 0.0, "LANDED"
+                self._forward = self._lateral = 0.0
+        altitude = self._altitude
+        speed = math.hypot(self._forward, self._lateral) * 5.0
+        vertical_speed = self._vertical_speed
+        yaw = self._heading
+        battery = max(0, 100 - t // 180)
 
         self.alt_value.setText(f"{altitude:05.1f}")
         self.speed_value.setText(f"{speed:04.1f}")
@@ -339,3 +417,5 @@ class DroneCommandPage(QWidget):
             f"PITCH  {-1.2 * math.cos(t / 5):+04.1f}°    YAW  {yaw:05.1f}°"
         )
         self.clock_label.setText(f"UPTIME  {t // 3600:02d}:{(t // 60) % 60:02d}:{t % 60:02d}")
+        self.mode_pill.setText("FLIGHT MODE / "+self._flight_mode)
+        self._sync_viewer()
