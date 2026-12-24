@@ -55,30 +55,68 @@ let models=[],current=null,mixer=null,clock=new THREE.Clock(),autoRotate=true,wi
 let flight={armed:false,throttle:0,altitude:0,forward:0,lateral:0,yaw:0},rotors=[];
 window.setFlightState=s=>{flight={...flight,...s};};
 function findRotors(root){rotors=[];root.traverse(o=>{if(o.isMesh&&/(prop|rotor|blade)/i.test(o.name))rotors.push({mesh:o,dir:rotors.length%2? -1:1})})}
-let smoothForward=0,smoothLateral=0,smoothAltitude=0,smoothYaw=0,flightX=0,flightZ=0;
+let smoothAltitude=0,smoothYaw=0,flightX=0,flightZ=0;
+let velocityX=0,velocityZ=0,accelX=0,accelZ=0;
+let pitchRate=0,rollRate=0,yawRate=0;
+function approach(value,targetValue,maxDelta){
+ const delta=targetValue-value;
+ return value+THREE.MathUtils.clamp(delta,-maxDelta,maxDelta);
+}
 function animateFlight(dt){
  if(!current)return;
- const response=4.2;
- smoothForward=THREE.MathUtils.damp(smoothForward,flight.forward,response,dt);
- smoothLateral=THREE.MathUtils.damp(smoothLateral,flight.lateral,response,dt);
- smoothAltitude=THREE.MathUtils.damp(smoothAltitude,flight.altitude,response,dt);
+ dt=Math.min(dt,.04);
+ smoothAltitude=THREE.MathUtils.damp(smoothAltitude,flight.altitude,2.8,dt);
+
+ // Track heading with a limited angular rate instead of snapping to a new yaw.
  const desiredYaw=flight.yaw*Math.PI/180;
  const yawError=Math.atan2(Math.sin(desiredYaw-smoothYaw),Math.cos(desiredYaw-smoothYaw));
- smoothYaw+=yawError*(1-Math.exp(-5.5*dt));
- const speed=2.1;
- flightX+=(Math.sin(smoothYaw)*smoothForward+Math.cos(smoothYaw)*smoothLateral)*speed*dt;
- flightZ+=(-Math.cos(smoothYaw)*smoothForward+Math.sin(smoothYaw)*smoothLateral)*speed*dt;
- current.position.x=flightX;
- current.position.z=flightZ;
- current.position.y=THREE.MathUtils.damp(current.position.y,Math.min(2.0,smoothAltitude*.42),5,dt);
- const bankTarget=THREE.MathUtils.clamp(-smoothLateral*.38,-.38,.38);
- const pitchTarget=THREE.MathUtils.clamp(-smoothForward*.32,-.32,.32);
- current.rotation.z=THREE.MathUtils.damp(current.rotation.z,bankTarget,5,dt);
- current.rotation.x=THREE.MathUtils.damp(current.rotation.x,pitchTarget,5,dt);
+ const desiredYawRate=THREE.MathUtils.clamp(yawError*3.2,-1.65,1.65);
+ yawRate=approach(yawRate,desiredYawRate,2.8*dt);
+ smoothYaw+=yawRate*dt;
+
+ // Convert pilot input into body-frame acceleration, then into world axes.
+ const throttle=Math.max(.15,flight.throttle||0);
+ const inputForward=flight.armed?flight.forward:0;
+ const inputLateral=flight.armed?flight.lateral:0;
+ const c=Math.cos(smoothYaw),sn=Math.sin(smoothYaw);
+ const desiredAx=(sn*inputForward+c*inputLateral)*4.0*throttle;
+ const desiredAz=(-c*inputForward+sn*inputLateral)*4.0*throttle;
+
+ // Jerk-limited acceleration setpoints create an S-curve response.
+ // With centered sticks, actively brake against existing horizontal momentum.
+ let targetAx=desiredAx,targetAz=desiredAz;
+ if(Math.abs(inputForward)+Math.abs(inputLateral)<.001){
+   const speedNow=Math.hypot(velocityX,velocityZ);
+   if(speedNow>.025){targetAx=-velocityX/speedNow*3.0;targetAz=-velocityZ/speedNow*3.0;}
+   else {targetAx=0;targetAz=0;velocityX=0;velocityZ=0;}
+ }
+ const maxJerk=8.0,maxAccel=4.2,maxSpeed=5.2;
+ accelX=approach(accelX,THREE.MathUtils.clamp(targetAx,-maxAccel,maxAccel),maxJerk*dt);
+ accelZ=approach(accelZ,THREE.MathUtils.clamp(targetAz,-maxAccel,maxAccel),maxJerk*dt);
+ velocityX+=accelX*dt;velocityZ+=accelZ*dt;
+ const speedNow=Math.hypot(velocityX,velocityZ);
+ if(speedNow>maxSpeed){velocityX*=maxSpeed/speedNow;velocityZ*=maxSpeed/speedNow;}
+ if(Math.abs(inputForward)+Math.abs(inputLateral)<.001&&Math.hypot(velocityX,velocityZ)<.035){
+   velocityX=velocityZ=accelX=accelZ=0;
+ }
+ flightX+=velocityX*dt;flightZ+=velocityZ*dt;
+ current.position.set(flightX,THREE.MathUtils.damp(current.position.y,Math.min(2.0,smoothAltitude*.42),3.2,dt),flightZ);
+
+ // Lean follows measured acceleration; a damped angular response avoids robotic snapping.
+ const localForward=accelX*sn-accelZ*c;
+ const localRight=accelX*c+accelZ*sn;
+ const pitchTarget=THREE.MathUtils.clamp(-Math.atan2(localForward,9.81),-.48,.48);
+ const rollTarget=THREE.MathUtils.clamp(Math.atan2(localRight,9.81),-.48,.48);
+ const pitchAccel=(pitchTarget-current.rotation.x)*18-pitchRate*7.5;
+ const rollAccel=(rollTarget-current.rotation.z)*18-rollRate*7.5;
+ pitchRate+=pitchAccel*dt;rollRate+=rollAccel*dt;
+ current.rotation.x+=pitchRate*dt;current.rotation.z+=rollRate*dt;
  current.rotation.y=smoothYaw;
- target.lerp(current.position,.075);
+
+ // Follow the vehicle smoothly without introducing a camera snap.
+ target.lerp(current.position,1-Math.exp(-2.4*dt));
  updateCamera();
- const rpm=flight.armed?20+flight.throttle*115:0;
+ const rpm=flight.armed?28+flight.throttle*145:0;
  rotors.forEach(r=>r.mesh.rotateY(rpm*dt*r.dir));
 }
 const loader=new GLTFLoader();
