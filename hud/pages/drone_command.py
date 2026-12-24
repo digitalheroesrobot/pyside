@@ -21,6 +21,8 @@ from hud.widgets.panels import EyebrowLabel, MetricTile, StatusRow, ValueLabel, 
 from hud.simulation.quadrotor import QuadrotorSimulator
 from hud.simulation.flight_controller import PositionHoldController
 from hud.simulation.environment import BatteryModel
+from hud.simulation.sensors import SensorSuite
+from hud.simulation.ekf import ErrorStateEKF
 
 
 class DroneCommandPage(QWidget):
@@ -30,6 +32,9 @@ class DroneCommandPage(QWidget):
         super().__init__(parent)
         self.simulator = QuadrotorSimulator()
         self.battery_model = BatteryModel(capacity_ah=5.0, initial_soc=0.86)
+        self.sensor_suite = SensorSuite(seed=17)
+        self.navigation_ekf = ErrorStateEKF()
+        self._sensor_substep = 0
         self.flight_controller = PositionHoldController(self.simulator)
         self.flight_controller.capture_home(self.simulator.state)
         self._tick = 0
@@ -451,7 +456,26 @@ class DroneCommandPage(QWidget):
 
         # Fixed 200 Hz physics; the HUD and renderer remain decoupled at ~30 Hz.
         for _ in range(7):
+            previous_velocity = tuple(self.simulator.state.velocity)
             state = self.simulator.step(0.005)
+            measured_acceleration = tuple(
+                (state.velocity[i] - previous_velocity[i]) / 0.005
+                for i in range(3))
+            observation = self.sensor_suite.sample(
+                state, measured_acceleration, dt=0.005)
+            imu = observation["imu"]
+            self.navigation_ekf.propagate(
+                imu["gyro_rad_s"], imu["accel_m_s2"], 0.005)
+            self.navigation_ekf.update_magnetometer(
+                observation["magnetometer"]["field_body"])
+            self._sensor_substep += 1
+            if self._sensor_substep % 20 == 0:
+                self.navigation_ekf.update_barometer(
+                    observation["barometer"]["altitude_m"])
+            if self._sensor_substep % 40 == 0:
+                self.navigation_ekf.update_gnss(
+                    observation["gnss"]["position_enu_m"],
+                    observation["gnss"]["velocity_enu_m_s"])
             # Educational current approximation: electronics baseline plus
             # cubic rotor-speed load. It is not a calibrated motor/ESC model.
             motor_load = sum((omega / self.simulator.p.max_rotor_speed) ** 3
@@ -469,8 +493,9 @@ class DroneCommandPage(QWidget):
         self.heading_value.setText(f"{self._heading:03.0f}")
         self.battery.set_value(str(battery))
         self.battery.set_progress(battery)
-        roll, pitch, yaw = (math.degrees(v) for v in state.euler)
-        self.attitude.setText(f"ROLL {roll:+05.1f}°    PITCH {pitch:+05.1f}°    YAW {yaw % 360:05.1f}°")
+        roll, pitch, yaw = (math.degrees(v) for v in self.navigation_ekf.euler())
+        self.attitude.setText(
+            f"EST ROLL {roll:+05.1f}°  PITCH {pitch:+05.1f}°  YAW {yaw % 360:05.1f}°")
         seconds = int(self._elapsed)
         self.clock_label.setText(f"UPTIME  {seconds // 3600:02d}:{(seconds // 60) % 60:02d}:{seconds % 60:02d}")
         self.mode_pill.setText("FLIGHT MODE / " + self._flight_mode)
