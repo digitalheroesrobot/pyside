@@ -1,7 +1,7 @@
 """Cascaded position/altitude controller for the educational quadrotor.
 
-The outer loop requests bounded ENU accelerations. These are converted to
-small-angle roll/pitch references; the simulator's inner attitude PD loop then
+The outer loop requests bounded World XYZ accelerations (X-forward, Y-right,
+Z-up). These are converted to small-angle roll/pitch references; the simulator's inner attitude PD loop then
 tracks them. This is a classroom controller, not a certified flight stack.
 """
 
