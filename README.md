@@ -26,12 +26,7 @@ Use `MissionNavigationPage` from `hud.pages.mission_navigation` or `PilotEnviron
 
 ## Local 3D drone asset
 
-The Drone Command viewport loads the model committed in this repository at `models/lod0.glb`. It does not download a model from an external website. The loader resolves the asset path relative to `hud/components.py`, so it works when the complete repository (or the package plus its adjacent `models/` directory) is copied to another project.
-
-- Repository asset: [models/lod0.glb](models/lod0.glb)
-- Runtime path: `<repository>/models/lod0.glb`
-- The model is loaded asynchronously with trimesh and rendered by the OpenGL viewport.
-- Keep the `models/` directory alongside `hud/` when reusing the page elsewhere.
+The Drone Command viewport uses the local GLB assets in `models/drone/glb/`. The viewer loads these assets through the embedded Three.js viewer; no external model download is required. Keep the repository's `models/` directory when reusing the application.
 
 
 ## Run
@@ -120,8 +115,9 @@ Core implementation:
   commands and advances the physics engine.
 - `hud/three/viewer.html` — renders the Python-computed position, attitude, velocity,
   and rotor speed; it does not generate flight motion when physics state is supplied.
-- `tests/test_quadrotor_simulation.py` — basic regression tests for motor response,
-  disarmed behavior, ground contact, and timestep validation.
+- `tests/test_quadrotor_simulation.py` — regression tests for motor response, mixer
+  force/torque reconstruction, Euler kinematics, ground contact, input validation,
+  and deterministic sensor measurements.
 
 ### Model assumptions and equations
 
@@ -135,8 +131,4 @@ Translation uses
 Rotation uses the rigid-body equation
 `I * domega/dt = tau - omega x (I*omega) - c_w*omega`.
 
-This is an educational simplified model. It does not yet model blade-element
-aerodynamics, propeller inflow, ground effect, wind turbulence, battery voltage
-sag, sensor noise/bias, or EKF state estimation. The current attitude loop is a
-PD teaching controller, not a certified autopilot. Parameters are illustrative
-and should be identified from a real airframe before using them for hardware work.
+This remains an educational simplified model. The sensor module currently adds configurable measurement noise, but it does not yet implement sensor bias random walks, vibration, magnetic-field modelling, a barometric pressure/temperature model, GPS multipath, or an EKF. Aerodynamic limitations include the absence of blade-element aerodynamics, propeller inflow, ground effect, and wind turbulence. The attitude loop is a basic PD teaching controller, not a certified autopilot. Parameters are illustrative and must be identified from a real airframe before any hardware work.
