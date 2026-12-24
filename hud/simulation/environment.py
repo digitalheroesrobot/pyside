@@ -75,8 +75,8 @@ class BatteryModel:
     def update(self, current_a, dt):
         if not math.isfinite(current_a) or current_a < 0:
             raise ValueError("current must be finite and non-negative")
-        if not math.isfinite(dt) or dt <= 0 or dt > 10:
-            raise ValueError("dt must be finite and in (0, 10] seconds")
+        if not math.isfinite(dt) or dt <= 0:
+            raise ValueError("dt must be finite and positive")
         used_fraction = current_a * dt / (self.capacity_ah * 3600.0)
         self.state_of_charge = max(0.0, self.state_of_charge - used_fraction)
         ocv = (self.empty_voltage_v + self.state_of_charge *
