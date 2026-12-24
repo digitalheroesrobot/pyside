@@ -147,7 +147,7 @@ class DroneCommandPage(QWidget):
         mission.setStyleSheet("color:#55d9ce;font-size:9px;font-weight:800;letter-spacing:.8px;")
         context.addWidget(mission)
         context.addStretch()
-        self.clock_label = QLabel("SYSTEM TIME  --:--:--")
+        self.clock_label = QLabel("UPTIME  00:00:00")
         self.clock_label.setStyleSheet("color:#6e8999;font-size:9px;font-weight:700;letter-spacing:1px;")
         context.addWidget(self.clock_label)
         outer.addLayout(context)
@@ -273,7 +273,6 @@ class DroneCommandPage(QWidget):
         right.addWidget(manual_panel)
 
         health_panel, health_box = self._panel("Subsystem health", "Status")
-        self.gps_health = self._status_row("GNSS receiver", "Nominal")[1]
         health_box.addLayout(self._status_row("GNSS receiver", "NOMINAL")[0])
         health_box.addLayout(self._status_row("IMU", "NOMINAL")[0])
         health_box.addLayout(self._status_row("Flight controller", "NOMINAL")[0])
@@ -339,4 +338,4 @@ class DroneCommandPage(QWidget):
             f"ROLL  {0.8 * math.sin(t / 4):+04.1f}°    "
             f"PITCH  {-1.2 * math.cos(t / 5):+04.1f}°    YAW  {yaw:05.1f}°"
         )
-        self.clock_label.setText(f"SYSTEM TIME  {t // 3600:02d}:{(t // 60) % 60:02d}:{t % 60:02d}")
+        self.clock_label.setText(f"UPTIME  {t // 3600:02d}:{(t // 60) % 60:02d}:{t % 60:02d}")
