@@ -59,13 +59,14 @@ class ErrorStateEKFTests(unittest.TestCase):
         variance = 0.04
 
         covariance_times_h = [
-            sum(covariance[row][column] * observation[column]
-                for column in range(ekf.DIM))
+            sum(
+                covariance[row][column] * observation[column]
+                for column in range(ekf.DIM)
+            )
             for row in range(ekf.DIM)
         ]
         innovation = variance + sum(
-            observation[index] * covariance_times_h[index]
-            for index in range(ekf.DIM)
+            observation[index] * covariance_times_h[index] for index in range(ekf.DIM)
         )
         gain = [value / innovation for value in covariance_times_h]
         transition = [
@@ -77,16 +78,16 @@ class ErrorStateEKFTests(unittest.TestCase):
         ]
         left_product = [
             [
-                sum(transition[row][k] * covariance[k][column]
-                    for k in range(ekf.DIM))
+                sum(transition[row][k] * covariance[k][column] for k in range(ekf.DIM))
                 for column in range(ekf.DIM)
             ]
             for row in range(ekf.DIM)
         ]
         expected = [
             [
-                sum(left_product[row][k] * transition[column][k]
-                    for k in range(ekf.DIM))
+                sum(
+                    left_product[row][k] * transition[column][k] for k in range(ekf.DIM)
+                )
                 + gain[row] * variance * gain[column]
                 for column in range(ekf.DIM)
             ]
