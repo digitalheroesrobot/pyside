@@ -98,7 +98,8 @@ class MissionNavigationPage(QWidget):
         self.mission_detail.setText("Mission resumed by operator")
 
     def _return_home(self):
-        if self.mission_executor.state in ("COMPLETE", "ABORTED"):
+        if (not self.simulator.armed or
+                self.mission_executor.state in ("COMPLETE", "ABORTED")):
             return
         self.mission_executor.request_return_home("Operator requested return home")
         self.flight_controller.return_home(self.simulator.state, altitude=0.0)
@@ -130,7 +131,10 @@ class MissionNavigationPage(QWidget):
             self.simulator.set_command(output.throttle, output.roll,
                                        output.pitch, output.yaw_rate)
             for _ in range(10):
-                self.simulator.step(0.005)
+                state = self.simulator.step(0.005)
+                motor_load = sum((omega / self.simulator.p.max_rotor_speed) ** 3
+                                 for omega in state.motor_omega)
+                self.battery_model.update(0.35 + 5.0 * motor_load, 0.005)
             self.position_detail.setText(
                 f"{state.position[0]:.2f}, {state.position[1]:.2f}, {state.position[2]:.2f} m")
             return
