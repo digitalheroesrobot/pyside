@@ -108,9 +108,18 @@ class DroneCommandPage(QWidget):
     def _build_ui(self):
         self.setObjectName("DroneCommandPage")
         self.setStyleSheet("""
-            QWidget#DroneCommandPage { background:#080d13; }
-            QFrame#Panel { background:#0d151e; border:1px solid #233744; border-radius:8px; }
-            QFrame#MetricTile { background:#101d28; border:1px solid #203746; border-radius:6px; }
+            QWidget#DroneCommandPage { background:#070d14; }
+            QFrame#Panel {
+                background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #101d28,stop:1 #0a141d);
+                border:1px solid #203b49;
+                border-radius:10px;
+            }
+            QFrame#MetricTile {
+                background:#101f2a;
+                border:1px solid #25404d;
+                border-radius:7px;
+            }
+            QFrame#MetricTile:hover { border-color:#397a7b; }
             QSlider:vertical { min-width:18px; }
             QSlider::groove:vertical { width:4px; background:#263946; border-radius:2px; }
             QSlider::handle:vertical { background:#4ce0d3; height:14px; margin:0 -5px; border-radius:6px; }
