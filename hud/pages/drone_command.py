@@ -241,7 +241,7 @@ class DroneCommandPage(QWidget):
         flight_box.addWidget(self.battery)
         left.addWidget(flight_panel)
 
-        position_panel, position_box = self._panel("Navigation", "GNSS")
+        position_panel, position_box = self._panel("Position & link", "GNSS FIX")
         self.lat_value = self._value_label("34.0522° N", "#dceaf0", 14)
         self.lon_value = self._value_label("118.2437° W", "#dceaf0", 14)
         position_box.addWidget(self._eyebrow("LATITUDE"))
