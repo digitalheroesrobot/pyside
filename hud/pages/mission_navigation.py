@@ -8,6 +8,7 @@ from hud.widgets.panels import HudPanel
 from hud.simulation.quadrotor import QuadrotorSimulator
 from hud.simulation.flight_controller import PositionHoldController
 from hud.simulation.mission import MissionExecutor
+from hud.simulation.mission_planner import plan_demo_mission
 
 
 class MissionMap(QWidget):
@@ -53,9 +54,9 @@ class MissionNavigationPage(QWidget):
 
     @staticmethod
     def _new_mission_executor():
+        _, waypoints = plan_demo_mission()
         return MissionExecutor(
-            [(2.0, 0.0, 2.0), (4.0, 1.0, 2.0), (4.0, 3.0, 2.0)],
-            home=(0.0, 0.0, 0.0), acceptance_radius=0.3,
+            waypoints, home=(0.0, 0.0, 0.0), acceptance_radius=0.3,
             max_arrival_speed=0.3, geofence_radius=15.0,
             min_altitude=0.0, max_altitude=15.0,
             low_battery_threshold=0.2)
@@ -65,6 +66,12 @@ class MissionNavigationPage(QWidget):
             return
         self.simulator.arm(True)
         self.mission_executor = self._new_mission_executor()
+        self.list.clear()
+        self.list.addItem("01   TAKEOFF / HOME")
+        for index, point in enumerate(self.mission_executor.waypoints, 1):
+            self.list.addItem(
+                f"{index+1:02d}   A* WAYPOINT  {point[0]:.1f}, {point[1]:.1f}, {point[2]:.1f} m")
+        self.list.addItem(f"{self.list.count()+1:02d}   LAND / HOME")
         self.flight_controller.capture_home(self.simulator.state)
         self.flight_controller.takeoff(self.simulator.state, altitude=2.0)
         self._mission_phase = "TAKEOFF"
@@ -172,8 +179,11 @@ class MissionNavigationPage(QWidget):
         right=QVBoxLayout(); row.addLayout(right)
         mission,mb=self._panel("Mission plan"); mission.setMinimumWidth(290)
         self.list=QListWidget()
-        for i,name in enumerate(("TAKEOFF / HOME","WP-01  NORTH RIDGE","WP-02  SURVEY LINE A","WP-03  SURVEY LINE B","WP-04  RETURN CORRIDOR","LAND / HOME")):
-            item=QListWidgetItem(f"{i+1:02d}   {name}"); self.list.addItem(item)
+        self.list.addItem("01   TAKEOFF / HOME")
+        for index, point in enumerate(self.mission_executor.waypoints, 1):
+            self.list.addItem(
+                f"{index+1:02d}   A* WAYPOINT  {point[0]:.1f}, {point[1]:.1f}, {point[2]:.1f} m")
+        self.list.addItem(f"{self.list.count()+1:02d}   LAND / HOME")
         self.list.setCurrentRow(2); mb.addWidget(self.list,1)
         actions=QHBoxLayout()
         self.start_button=HudButton("START MISSION","primary")
