@@ -79,7 +79,7 @@ class QuadrotorSimulator:
             yaw_rate_sp = self.command["yaw_rate"]
             kp, kd = (7.0, 1.8), (7.0, 1.8)
             tau_x = kp[0] * (roll_sp - roll) - kd[1] * s.body_rates[0]
-            tau_y = kp[1] * (pitch_sp - pitch) - kd[1] * s.body_rates[1]
+            tau_y = kp[0] * (pitch_sp - pitch) - kd[1] * s.body_rates[1]
             tau_z = 0.018 * (yaw_rate_sp - s.body_rates[2])
             # Collective command is normalized to maximum total rotor thrust.
             total_thrust = self.command["throttle"] * 4.0 * p.thrust_coefficient * p.max_rotor_speed**2
