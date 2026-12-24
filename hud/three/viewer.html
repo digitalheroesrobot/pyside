@@ -57,16 +57,16 @@ window.setDroneModels = function (models) {
 <section id="stage"><div id="modelInfo"><div id="modelType">VEHICLE PLATFORM</div><div id="modelTitle">SELECT A DRONE</div><div id="modelSub">Original GLB geometry · materials · scene hierarchy</div></div>
 <div id="toolbar"><button id="autoBtn" class="active">AUTO ROTATE</button><button id="wireBtn">WIREFRAME</button><button data-view="front">FRONT</button><button data-view="side">SIDE</button><button data-view="top">TOP</button><button id="resetBtn">RESET</button></div>
 <div id="flightHud">
-<div class="hudTitle">LOCAL WORLD / ENU</div>
-<div class="hudRow"><span>POSITION E / N / U</span><b id="posReadout">+0.00 / +0.00 / +0.00 M</b></div>
-<div class="hudRow"><span>VELOCITY E / N / U</span><b id="velReadout">+0.00 / +0.00 / +0.00 M/S</b></div>
-<div class="hudRow"><span>ACCEL E / N / U</span><b id="accReadout">+0.00 / +0.00 / +0.00 M/S²</b></div>
+<div class="hudTitle">WORLD / BODY-ALIGNED XYZ</div>
+<div class="hudRow"><span>POSITION X / Y / Z</span><b id="posReadout">+0.00 / +0.00 / +0.00 M</b></div>
+<div class="hudRow"><span>VELOCITY X / Y / Z</span><b id="velReadout">+0.00 / +0.00 / +0.00 M/S</b></div>
+<div class="hudRow"><span>ACCEL X / Y / Z</span><b id="accReadout">+0.00 / +0.00 / +0.00 M/S²</b></div>
 <div class="hudSection">FLIGHT STATE</div>
 <div class="hudRow"><span>GROUND SPEED</span><b id="groundSpeed">0.00 M/S</b></div>
-<div class="hudRow"><span>HEADING</span><b id="worldHeading">127.0°</b></div>
-<div class="hudRow"><span>REFERENCE</span><b>HOME / TAKEOFF ORIGIN</b></div>
+<div class="hudRow"><span>HEADING</span><b id="worldHeading">0.0°</b></div>
+<div class="hudRow"><span>REFERENCE</span><b>X FWD · Y RIGHT · Z UP</b></div>
 </div>
-<div id="worldLegend"><span>X / EAST</span><span>Y / UP</span><span>Z / NORTH</span></div>
+<div id="worldLegend"><span>X / FORWARD</span><span>Y / UP (VIEW)</span><span>−Z / RIGHT (VIEW)</span></div>
 <div id="hint">DRAG TO ORBIT &nbsp;·&nbsp; SCROLL TO ZOOM &nbsp;·&nbsp; RIGHT DRAG TO PAN</div><div id="loading">LOADING DRONE LIBRARY…</div></section>
 <nav id="gallery"></nav></div>
 <script type="module">
@@ -107,9 +107,9 @@ function createWorldReference(){
  const arrow=(dir,color,label)=>{
   const a=new THREE.ArrowHelper(dir,origin,1.25,color,.22,.12);worldAxes.add(a);
  };
- arrow(new THREE.Vector3(1,0,0),0xff7777,"E");
- arrow(new THREE.Vector3(0,1,0),0x65d9a7,"U");
- arrow(new THREE.Vector3(0,0,-1),0x73aaff,"N");
+ arrow(new THREE.Vector3(1,0,0),0xff7777,"X / FORWARD");
+ arrow(new THREE.Vector3(0,1,0),0x65d9a7,"Z / UP");
+ arrow(new THREE.Vector3(0,0,-1),0x73aaff,"Y / RIGHT");
  scene.add(worldAxes);
  homeMarker=new THREE.Group();
  const ring=new THREE.Mesh(new THREE.RingGeometry(.18,.23,40),new THREE.MeshBasicMaterial({color:0x70e1d5,side:THREE.DoubleSide}));
@@ -125,9 +125,9 @@ function animateFlight(dt){
  if(!current)return;
  dt=Math.min(dt,.04);
  if(flight.physics && Array.isArray(flight.position)){
-  const [east,north,up]=flight.position;
-  const [roll,pitch,yaw]=flight.euler||[0,0,0];
-  current.position.set(east,Math.max(0,up)*.42,-north);
+  const [worldX,worldY,worldZ]=flight.position;
+  const [roll,pitch,yaw]=flight.euler||[0,0,0]; // Body XYZ aligns with World XYZ at yaw = 0.
+  current.position.set(worldX,Math.max(0,worldZ)*.42,-worldY);
   current.rotation.set(pitch, yaw, -roll, 'YXZ');
   const velocity=flight.velocity||[0,0,0];
   const acceleration=[(velocity[0]-(animateFlight._vx||0))/Math.max(dt,.001),
@@ -137,7 +137,7 @@ function animateFlight(dt){
   telemetryElapsed+=dt;
   if(telemetryElapsed>=.1){
    telemetryElapsed=0;
-   readout("posReadout",fmt3(east,north,up,"M"));
+   readout("posReadout",fmt3(worldX,worldY,worldZ,"M"));
    readout("velReadout",fmt3(velocity[0],velocity[1],velocity[2],"M/S"));
    readout("accReadout",fmt3(acceleration[0],acceleration[1],acceleration[2],"M/S²"));
    readout("groundSpeed",Math.hypot(velocity[0],velocity[1]).toFixed(2)+" M/S");
@@ -197,7 +197,7 @@ function animateFlight(dt){
  current.rotation.x+=pitchRate*dt;current.rotation.z+=rollRate*dt;
  current.rotation.y=smoothYaw;
 
- // Derive telemetry in the fixed local world frame (ENU).
+ // Derive telemetry in the fixed local world frame (X forward, Y right, Z up).
  const verticalNow=smoothAltitude;
  const newVerticalVelocity=(verticalNow-(animateFlight._lastAltitude??verticalNow))/Math.max(dt,.001);
  verticalAcceleration=(newVerticalVelocity-previousVerticalVelocity)/Math.max(dt,.001);
