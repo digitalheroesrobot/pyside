@@ -352,7 +352,7 @@ class DroneCommandPage(QWidget):
         self.throttle.valueChanged.connect(self._set_throttle)
         right.addWidget(manual_panel)
 
-        health_panel, health_box = self._panel("Subsystem health", "Status")
+        health_panel, health_box = self._panel("System integrity", "HEALTH")
         health_box.addLayout(self._status_row("GNSS receiver", "NOMINAL")[0])
         health_box.addLayout(self._status_row("IMU", "NOMINAL")[0])
         health_box.addLayout(self._status_row("Flight controller", "NOMINAL")[0])
