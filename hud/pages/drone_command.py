@@ -414,14 +414,14 @@ class DroneCommandPage(QWidget):
             right = int(Qt.Key.Key_D in self._keys_down or Qt.Key.Key_Right in self._keys_down or "right" in self._buttons_down) - int(Qt.Key.Key_A in self._keys_down or Qt.Key.Key_Left in self._keys_down or "left" in self._buttons_down)
             yaw_input = int("yaw_right" in self._buttons_down) - int("yaw_left" in self._buttons_down)
             vertical = int("up" in self._buttons_down) - int("down" in self._buttons_down)
-            if self._flight_mode in ("TAKEOFF", "HOVER", "LANDING", "RETURN HOME"):
+            if self._flight_mode in ("TAKEOFF", "LANDING", "RETURN HOME"):
                 output = self.flight_controller.update(self.simulator.state, frame_dt)
                 if self._flight_mode == "TAKEOFF" and self.simulator.state.position[2] >= 1.95:
                     self.flight_controller.hold_current(self.simulator.state)
                     self._flight_mode = "HOVER"
                 if self._flight_mode == "RETURN HOME" and output.reached_home:
                     self._flight_mode = "LANDING"
-                if self._flight_mode == "LANDING" and self.simulator.state.position[2] <= 0.035 and self.simulator.state.velocity[2] <= 0.08:
+                if self._flight_mode == "LANDING" and self.simulator.state.position[2] <= 0.035 and abs(self.simulator.state.velocity[2]) <= 0.12:
                     self._flight_mode = "LANDED"
                     self._armed = False
                     self.simulator.arm(False)
