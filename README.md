@@ -154,3 +154,41 @@ Rotation uses the rigid-body equation
 
 This remains an educational simplified model. The sensor module currently adds configurable measurement noise, but it does not yet implement sensor bias random walks, vibration, magnetic-field modelling, a barometric pressure/temperature model, GPS multipath, or an EKF. Aerodynamic limitations include the absence of blade-element aerodynamics, propeller inflow, ground effect, and wind turbulence. The attitude loop is a basic PD teaching controller, and the complementary filter is a
 teaching estimator rather than a full navigation EKF; neither is a certified autopilot. Parameters are illustrative and must be identified from a real airframe before any hardware work.
+
+
+## First-principles drone engineering curriculum
+
+The structured 36-lesson course, eight integrated projects, learning outcomes,
+and assessment standard are in
+[`docs/DRONE_ENGINEERING_CURRICULUM.md`](docs/DRONE_ENGINEERING_CURRICULUM.md).
+The sequence covers mathematics and frames, attitude representations, rigid-body
+dynamics, aerodynamics, propulsion, simulation, sensor physics, estimation,
+control, 3-D navigation, mission autonomy, communications, energy, safety, and
+verification. Students derive and test algorithms before comparing them with
+turnkey libraries.
+
+The pure-Python reference exercise set is in
+[`education/drone_engineering_exercises.py`](education/drone_engineering_exercises.py),
+with automated checks in `tests/test_drone_engineering_exercises.py`. It includes
+vector and quaternion operations, frame rotations, rotor thrust and hover speed,
+motor response, PID with integral clamping, complementary angle correction,
+waypoint velocity limiting, battery endurance, geofence checks, turn radius,
+and radio link margin.
+
+### 3-D voxel route planning
+
+`hud/simulation/navigation_3d.py` implements 26-connected A* over a finite voxel
+map with Euclidean heuristic, conservative diagonal transition checks, and
+collision-checked path smoothing. Tests are in
+`tests/test_navigation_3d.py`. This is a geometric planner, not yet a
+time-parameterized, dynamically feasible trajectory or a live mission executor.
+The 2-D planner remains available in `hud/simulation/navigation.py`.
+
+### Sensor realism update
+
+`hud/simulation/sensors.py` now models deterministic gyro/accelerometer bias
+random walks and a body-frame magnetometer measurement in addition to IMU,
+barometer, and GNSS noise. Bias walk and measurement noise are configurable.
+The estimator currently present in the app is still a complementary attitude
+filter; a production-quality error-state EKF and validated sensor fusion are
+not claimed.
