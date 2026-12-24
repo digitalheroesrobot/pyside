@@ -248,3 +248,16 @@ acceleration bounds. It stops at each waypoint, intentionally avoiding hidden
 corner-cutting. Jerk limits, vehicle attitude/motor constraints, wind-aware
 replanning and continuous collision checks remain future work. Tests are in
 `tests/test_trajectory.py`.
+
+
+### 15-state error-state navigation EKF
+
+`hud/simulation/ekf.py` implements an error-state EKF with ENU position and
+velocity, a world-from-body quaternion, accelerometer and gyro bias states,
+15×15 covariance propagation, and sequential GNSS position/velocity,
+barometer-altitude, and magnetometer-heading updates. Drone Command now runs
+the synthetic IMU through this estimator and displays estimated attitude;
+GNSS and barometer corrections are applied at slower simulated sensor rates.
+This is a teaching implementation and has not been validated against flight
+logs, hardware sensors, or a reference navigation stack. Tests are in
+`tests/test_error_state_ekf.py`.
