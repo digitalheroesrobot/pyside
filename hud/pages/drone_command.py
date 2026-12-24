@@ -59,7 +59,7 @@ class DroneCommandPage(QWidget):
         return super().eventFilter(watched, event)
 
     def _panel(self, title, subtitle=None):
-        panel = HudPanel(title, subtitle, self)
+        panel = HudPanel(title, subtitle, self, margins=(13, 11, 13, 11), spacing=9)
         return panel, panel.content_layout
 
     @staticmethod
