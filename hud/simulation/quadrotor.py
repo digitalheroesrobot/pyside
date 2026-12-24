@@ -39,7 +39,15 @@ class QuadrotorSimulator:
         self.p = parameters or QuadrotorParameters()
         self.state = QuadrotorState()
         self.armed = False
+        self.wind_velocity_enu = (0.0, 0.0, 0.0)
         self.command = {"throttle": 0.0, "roll": 0.0, "pitch": 0.0, "yaw_rate": 0.0}
+
+    def set_wind_velocity(self, velocity_enu):
+        """Set wind velocity in ENU; aerodynamic drag uses air-relative velocity."""
+        values = tuple(float(v) for v in velocity_enu)
+        if len(values) != 3 or not all(math.isfinite(v) for v in values):
+            raise ValueError("wind velocity must contain three finite values")
+        self.wind_velocity_enu = values
 
     def arm(self, enabled=True):
         self.armed = bool(enabled)
@@ -154,9 +162,9 @@ class QuadrotorSimulator:
 
         rot = self._rotation(*s.euler)
         accel = [
-            rot[0][2] * thrust / p.mass - p.linear_drag * s.velocity[0] / p.mass,
-            rot[1][2] * thrust / p.mass - p.linear_drag * s.velocity[1] / p.mass,
-            rot[2][2] * thrust / p.mass - p.gravity - p.linear_drag * s.velocity[2] / p.mass,
+            rot[0][2] * thrust / p.mass - p.linear_drag * (s.velocity[0] - self.wind_velocity_enu[0]) / p.mass,
+            rot[1][2] * thrust / p.mass - p.linear_drag * (s.velocity[1] - self.wind_velocity_enu[1]) / p.mass,
+            rot[2][2] * thrust / p.mass - p.gravity - p.linear_drag * (s.velocity[2] - self.wind_velocity_enu[2]) / p.mass,
         ]
         for i in range(3):
             s.velocity[i] += accel[i] * dt
