@@ -67,10 +67,10 @@ class MissionExecutor:
         self.message = "Mission paused"
 
     def resume(self):
-        if self.state != "PAUSED":
-            raise RuntimeError("only a paused mission can be resumed")
+        if self.state not in ("PAUSED", "HOLD"):
+            raise RuntimeError("only a paused or held mission can be resumed")
         self.state = "ACTIVE"
-        self.message = "Mission resumed"
+        self.message = "Mission resumed by operator"
 
     def abort(self, reason="Operator abort"):
         if self.state in ("COMPLETE", "ABORTED"):
@@ -140,7 +140,10 @@ class MissionExecutor:
     def confirm_landed(self, altitude, vertical_speed):
         if self.state != "LANDING":
             raise RuntimeError("landing confirmation is only valid in LANDING")
-        if abs(float(altitude)) > 0.08 or abs(float(vertical_speed)) > 0.12:
+        altitude, vertical_speed = float(altitude), float(vertical_speed)
+        if not math.isfinite(altitude) or not math.isfinite(vertical_speed):
+            raise ValueError("landing measurements must be finite")
+        if abs(altitude) > 0.08 or abs(vertical_speed) > 0.12:
             return False
         self.state = "COMPLETE"
         self.message = "Mission safely completed"
