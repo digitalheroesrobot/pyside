@@ -35,6 +35,23 @@ button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f
 @media(max-width:700px){#modelTitle{font-size:15px}.model-card{min-width:115px}#toolbar{top:auto;bottom:42px;right:10px;flex-wrap:wrap;justify-content:flex-end}header{padding:0 10px}}
 </style>
 </head>
+<script>
+/* Classic-script bridge is available before the Three.js ES module finishes loading. */
+window.__aerosPendingFlightState = null;
+window.__aerosPendingModels = null;
+window.setFlightState = function (state) {
+  window.__aerosPendingFlightState = state;
+  if (typeof window.__aerosApplyFlightState === 'function') {
+    window.__aerosApplyFlightState(state);
+  }
+};
+window.setDroneModels = function (models) {
+  window.__aerosPendingModels = models;
+  if (typeof window.__aerosApplyDroneModels === 'function') {
+    window.__aerosApplyDroneModels(models);
+  }
+};
+</script>
 <body><div id="app">
 <header><span class="brand">AEROS / 3D LAB</span><span class="heading">DRONE MODEL GALLERY</span><span class="spacer"></span><span id="modelName">MODEL LIBRARY</span><span class="pill">GLB / PBR</span></header>
 <section id="stage"><div id="modelInfo"><div id="modelType">VEHICLE PLATFORM</div><div id="modelTitle">SELECT A DRONE</div><div id="modelSub">Original GLB geometry · materials · scene hierarchy</div></div>
@@ -72,7 +89,8 @@ floor.rotation.x=-Math.PI/2;floor.position.y=-1.42;floor.receiveShadow=true;scen
 const grid=new THREE.GridHelper(12,36,0x31505b,0x1a303b);grid.position.y=-1.405;grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);
 let models=[],current=null,mixer=null,clock=new THREE.Clock(),autoRotate=true,wire=false,drag=null,target=new THREE.Vector3(0,0,0),spherical=new THREE.Spherical(6,.98,.78),radius=6;
 let flight={armed:false,throttle:0,altitude:0,forward:0,lateral:0,yaw:0},rotors=[];
-window.setFlightState=s=>{flight={...flight,...s};};
+window.__aerosApplyFlightState=s=>{flight={...flight,...s};};
+if(window.__aerosPendingFlightState)window.__aerosApplyFlightState(window.__aerosPendingFlightState);
 function findRotors(root){rotors=[];root.traverse(o=>{if(o.isMesh&&/(prop|rotor|blade)/i.test(o.name))rotors.push({mesh:o,dir:rotors.length%2? -1:1})})}
 let smoothAltitude=0,smoothYaw=0,flightX=0,flightZ=0;
 let velocityX=0,velocityZ=0,accelX=0,accelZ=0;
@@ -223,7 +241,8 @@ loading.style.display='none';},undefined,error=>{loading.textContent='MODEL LOAD
 function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}renderer.render(scene,camera)}frame();
 function setModels(items){models=items;const gallery=document.getElementById('gallery');gallery.innerHTML='';items.forEach((m,i)=>{const b=document.createElement('button');b.className='model-card';b.innerHTML='<span class="num">PLATFORM '+String(i+1).padStart(2,'0')+'</span><span class="name"></span>';b.querySelector('.name').textContent=m.title;b.addEventListener('click',()=>showModel(i));gallery.appendChild(b)});loading.style.display='none';if(items.length)showModel(0);else loading.textContent='NO GLB FILES FOUND IN models/drone/glb/'}
-window.setDroneModels=setModels;
+window.__aerosApplyDroneModels=setModels;
+if(window.__aerosPendingModels)window.__aerosApplyDroneModels(window.__aerosPendingModels);
 renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,button:e.button};renderer.domElement.setPointerCapture(e.pointerId);autoRotate=false;document.getElementById('autoBtn').classList.remove('active')});
 renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(drag.button===2){const pan=new THREE.Vector3(-dx*.006,dy*.006,0);pan.applyQuaternion(camera.quaternion);target.add(pan)}else{spherical.theta-=dx*.006;spherical.phi=Math.max(.08,Math.min(Math.PI-.08,spherical.phi-dy*.006))}updateCamera()});
 renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
