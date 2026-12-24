@@ -61,6 +61,7 @@ class SensorSuite:
         if len(acceleration_enu) != 3 or not all(
                 math.isfinite(float(v)) for v in acceleration_enu):
             raise ValueError("acceleration must contain three finite values")
+        acceleration_enu = tuple(float(v) for v in acceleration_enu)
         for axis in range(3):
             self.gyro_bias[axis] += self._normal(
                 0.0, self.noise.gyro_bias_walk_std * math.sqrt(dt))
