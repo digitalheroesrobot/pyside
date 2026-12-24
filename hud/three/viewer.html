@@ -147,7 +147,15 @@ function animateFlight(dt){
     viewRotation[2][0],viewRotation[2][1],viewRotation[2][2],0,
     0,0,0,1
   );
-  current.quaternion.setFromRotationMatrix(attitudeMatrix);
+  const worldFromBody = new THREE.Quaternion().setFromRotationMatrix(attitudeMatrix);
+  // GLB assets use Y-up with +Z forward and +X right.
+  // Mount that model frame onto the simulator Body frame:
+  // model +Z -> Body +X, model +X -> Body +Y, model +Y -> Body +Z.
+  const modelToBody = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 1, 0),
+    Math.PI / 2
+  );
+  current.quaternion.copy(worldFromBody).multiply(modelToBody);
   const velocity=flight.velocity||[0,0,0];
   const acceleration=[(velocity[0]-(animateFlight._vx||0))/Math.max(dt,.001),
                       (velocity[1]-(animateFlight._vy||0))/Math.max(dt,.001),
