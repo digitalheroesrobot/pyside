@@ -152,7 +152,7 @@ Translation uses
 Rotation uses the rigid-body equation
 `I * domega/dt = tau - omega x (I*omega) - c_w*omega`.
 
-This remains an educational simplified model. The sensor suite now includes configurable measurement noise, gyro/accelerometer bias random walks, and a synthetic magnetic field; it does not yet model vibration, pressure/temperature effects, or GNSS multipath. Aerodynamic limitations include the absence of blade-element aerodynamics, propeller inflow, ground effect, and wind turbulence. The attitude loop is a basic PD teaching controller. The complementary filter supports optional tilt-compensated magnetic yaw correction, but is not a full navigation EKF; neither controller nor estimator is a certified autopilot. Parameters are illustrative and must be identified from a real airframe before any hardware work.
+This remains an educational simplified model. The sensor suite now includes configurable measurement noise, gyro/accelerometer bias random walks, and a synthetic magnetic field; it does not yet model vibration, pressure/temperature effects, or GNSS multipath. Aerodynamic limitations include the absence of blade-element aerodynamics, propeller inflow, and ground effect. Wind is represented by a simple ENU mean/gust/turbulence model and relative-airspeed drag, not CFD. The attitude loop is a basic PD teaching controller. The complementary filter supports optional tilt-compensated magnetic yaw correction, but is not a full navigation EKF; neither controller nor estimator is a certified autopilot. Parameters are illustrative and must be identified from a real airframe before any hardware work.
 
 
 ## First-principles drone engineering curriculum
@@ -227,3 +227,14 @@ The same command is run automatically by
 `.github/workflows/python-tests.yml` on pushes to `main` and pull requests.
 The GUI itself still requires a local PySide6/WebEngine runtime and a manual
 smoke test; a passing unit suite does not validate rendering or real aircraft.
+
+
+### Environment and battery integration
+
+`hud/simulation/environment.py` contains a seeded ENU wind model and a
+coulomb-counting battery model with open-circuit voltage and internal-resistance
+sag. The quadrotor physics uses air-relative velocity for linear aerodynamic
+drag through `set_wind_velocity()`. Drone Command now derives its battery
+percentage from simulated rotor-speed load plus an electronics-current
+approximation; this powertrain model is illustrative, not calibrated hardware
+telemetry. Tests are in `tests/test_environment_models.py`.
