@@ -1,5 +1,4 @@
 """Tests for complementary attitude estimation and compass correction."""
-import math
 import unittest
 
 from hud.simulation.estimation import ComplementaryAttitudeFilter
