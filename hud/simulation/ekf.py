@@ -292,4 +292,10 @@ class ErrorStateEKF:
             "position_std_m": tuple(
                 math.sqrt(max(0.0, self.P[i][i])) for i in range(3)
             ),
+            "velocity_std_m_s": tuple(
+                math.sqrt(max(0.0, self.P[3 + i][3 + i])) for i in range(3)
+            ),
+            "attitude_std_rad": tuple(
+                math.sqrt(max(0.0, self.P[6 + i][6 + i])) for i in range(3)
+            ),
         }
