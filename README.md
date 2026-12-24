@@ -119,8 +119,12 @@ Core implementation:
   force/torque reconstruction, Euler kinematics, ground contact, input validation,
   and deterministic sensor measurements.
 
+- `hud/simulation/navigation.py` — occupancy-grid A*, diagonal corner-cutting
+  prevention, and collision-checked path smoothing.
 - `hud/simulation/flight_controller.py` — cascaded ENU position/altitude hold,
   bounded tilt references, yaw hold, and return-to-home state transition.
+- `tests/test_navigation.py` — obstacle detours, unreachable goals, diagonal
+  collision prevention, and path-smoothing clearance.
 - `tests/test_flight_controller.py` — hover-throttle, bounded position correction,
   altitude response, RTL arrival, and timestep validation.
 
