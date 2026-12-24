@@ -430,6 +430,7 @@ class DroneCommandPage(QWidget):
                 self.simulator.set_command(output.throttle, roll=output.roll,
                                            pitch=output.pitch, yaw_rate=output.yaw_rate)
             elif forward or right or yaw_input or vertical:
+                self._flight_mode = "MANUAL"
                 self.flight_controller.mode = "MANUAL"
                 throttle = self.throttle.value() / 100.0
                 if vertical:
