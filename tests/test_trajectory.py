@@ -42,6 +42,25 @@ class TrajectoryTests(unittest.TestCase):
         self.assertEqual(samples[-1].position, (1.0, 2.0, 0.0))
         self.assertEqual(samples[-1].velocity, (0.0, 0.0, 0.0))
 
+    def test_s_curve_respects_speed_acceleration_and_jerk(self):
+        from hud.simulation.trajectory import generate_scurve_segment
+        dt=0.002
+        samples=generate_scurve_segment((0,0,0),(3,0,0),2.0,1.0,2.0,dt)
+        self.assertEqual(samples[0].position,(0.0,0.0,0.0))
+        self.assertEqual(samples[-1].position,(3.0,0.0,0.0))
+        self.assertEqual(samples[-1].velocity,(0.0,0.0,0.0))
+        speeds=[math.sqrt(sum(v*v for v in s.velocity)) for s in samples]
+        accels=[math.sqrt(sum(v*v for v in s.acceleration)) for s in samples]
+        self.assertLessEqual(max(speeds),2.0+1e-6)
+        self.assertLessEqual(max(accels),1.0+1e-6)
+        jerks=[abs(accels[i]-accels[i-1])/dt for i in range(1,len(accels))]
+        self.assertLessEqual(max(jerks),2.0+0.05)
+
+    def test_s_curve_rejects_invalid_jerk(self):
+        from hud.simulation.trajectory import generate_scurve_segment
+        with self.assertRaises(ValueError):
+            generate_scurve_segment((0,0,0),(1,0,0),1,1,0)
+
     def test_invalid_input_is_rejected(self):
         with self.assertRaises(ValueError):
             generate_segment_trajectory((0, 0), (1, 0), 1, 1)
