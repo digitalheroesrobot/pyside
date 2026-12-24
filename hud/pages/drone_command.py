@@ -716,6 +716,8 @@ class DroneCommandPage(QWidget):
             observation = self.sensor_suite.sample(
                 state, measured_acceleration, dt=0.005
             )
+            self._latest_observation = observation
+            self._latest_acceleration_enu = measured_acceleration
             imu = observation["imu"]
             self.navigation_ekf.propagate(imu["gyro_rad_s"], imu["accel_m_s2"], 0.005)
             self.navigation_ekf.update_magnetometer(
@@ -738,7 +740,7 @@ class DroneCommandPage(QWidget):
                 for omega in state.motor_omega
             )
             current_a = 0.35 + 5.0 * motor_load
-            self.battery_model.update(current_a, 0.005)
+            self._battery_state = self.battery_model.update(current_a, 0.005)
         self._altitude = state.position[2]
         self._heading = math.degrees(state.euler[2]) % 360
         self._forward, self._lateral, self._vertical_speed = state.velocity
@@ -748,6 +750,8 @@ class DroneCommandPage(QWidget):
         self.speed_value.setText(f"{speed:04.2f}")
         self.vspeed_value.setText(f"{self._vertical_speed:+04.2f}")
         self.heading_value.setText(f"{self._heading:03.0f}")
+        for axis, value in zip(("x", "y", "z"), state.position):
+            self.position_labels[axis].setText(f"{value:+.3f} m")
         self.battery.set_value(str(battery))
         self.battery.set_progress(battery)
         roll, pitch, yaw = (math.degrees(v) for v in self.navigation_ekf.euler())
@@ -759,4 +763,5 @@ class DroneCommandPage(QWidget):
             f"UPTIME  {seconds // 3600:02d}:{(seconds // 60) % 60:02d}:{seconds % 60:02d}"
         )
         self.mode_pill.setText("FLIGHT MODE / " + self._flight_mode)
+        self._update_engineering_telemetry(state, observation, self._battery_state)
         self._sync_viewer()
