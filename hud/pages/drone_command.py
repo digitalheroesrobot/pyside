@@ -344,18 +344,21 @@ class DroneCommandPage(QWidget):
         self._flight_mode = "TAKEOFF"
         self._vertical_speed = 1.2
         self._set_notice("TAKEOFF / CLIMBING TO 2.0 M")
+        self._sync_viewer()
 
     def _land(self):
         if self._armed:
             self._flight_mode = "LANDING"
             self._vertical_speed = -0.7
             self._set_notice("LANDING / SIMULATED DESCENT")
+            self._sync_viewer()
 
     def _return_home(self):
         if self._armed:
             self._flight_mode = "RETURN HOME"
             self._forward, self._lateral = -0.5, 0.0
             self._set_notice("RETURNING TO HOME")
+            self._sync_viewer()
 
     def _move(self, action):
         if action == "hover":
@@ -381,6 +384,7 @@ class DroneCommandPage(QWidget):
         elif action == "down": self._vertical_speed = -.8*power
         self._flight_mode = "MANUAL"
         self._set_notice("SIMULATION / "+action.upper())
+        self._sync_viewer()
 
     def _sync_viewer(self):
         if hasattr(self, "viewer") and hasattr(self.viewer, "set_flight_state"):
