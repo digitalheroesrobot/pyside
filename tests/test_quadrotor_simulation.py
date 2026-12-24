@@ -3,6 +3,7 @@ import math
 import unittest
 
 from hud.simulation.quadrotor import QuadrotorSimulator
+from hud.simulation.sensors import SensorSuite, SensorNoise
 
 
 class QuadrotorPhysicsTests(unittest.TestCase):
@@ -76,6 +77,29 @@ class QuadrotorPhysicsTests(unittest.TestCase):
         sim.arm(True)
         with self.assertRaises(ValueError):
             sim.set_command(float("nan"))
+
+    def test_sensor_suite_is_reproducible_with_same_seed(self):
+        sim = QuadrotorSimulator()
+        a = SensorSuite(seed=42).sample(sim.state, (0.0, 0.0, 0.0))
+        b = SensorSuite(seed=42).sample(sim.state, (0.0, 0.0, 0.0))
+        self.assertEqual(a, b)
+
+    def test_stationary_imu_reads_gravity_on_body_z(self):
+        sim = QuadrotorSimulator()
+        sensors = SensorSuite(noise=SensorNoise(0, 0, 0, 0, 0))
+        sample = sensors.sample(sim.state, (0.0, 0.0, 0.0))
+        ax, ay, az = sample["imu"]["accel_m_s2"]
+        self.assertAlmostEqual(ax, 0.0, places=12)
+        self.assertAlmostEqual(ay, 0.0, places=12)
+        self.assertAlmostEqual(az, sim.p.gravity, places=12)
+
+    def test_sensor_outputs_are_separated_by_type_and_units(self):
+        sim = QuadrotorSimulator()
+        sample = SensorSuite(seed=3).sample(sim.state, (0.0, 0.0, 0.0))
+        self.assertEqual(set(sample), {"imu", "barometer", "gnss"})
+        self.assertEqual(set(sample["imu"]), {"gyro_rad_s", "accel_m_s2"})
+        self.assertIn("altitude_m", sample["barometer"])
+        self.assertIn("position_enu_m", sample["gnss"])
 
 
 if __name__ == "__main__":
