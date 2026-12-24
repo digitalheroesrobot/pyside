@@ -1,5 +1,4 @@
 """Tests for wind and battery energy models."""
-import math
 import unittest
 
 from hud.simulation.environment import BatteryModel, WindModel
