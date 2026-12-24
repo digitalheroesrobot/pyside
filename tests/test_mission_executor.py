@@ -51,6 +51,13 @@ class MissionExecutorTests(unittest.TestCase):
         status = mission.update((8, 0, 2), (0, 0, 0))
         self.assertEqual(status.state, "RETURN_HOME")
 
+    def test_return_home_is_horizontal_before_landing(self):
+        mission = self.make_mission()
+        mission.start()
+        mission.request_return_home()
+        status = mission.update((0, 0, 2), (0, 0, 0))
+        self.assertEqual(status.state, "LANDING")
+
     def test_return_home_and_landing_confirmation(self):
         mission = self.make_mission()
         mission.start()
