@@ -35,6 +35,7 @@ class MissionFlightSimulationTests(unittest.TestCase):
             status=sim.step()
             if status["phase"]=="ACTIVE":
                 break
+        sim.simulator.state.position[0]=2.0
         status=sim.step(link_ok=False)
         self.assertEqual(status["phase"],"RETURN_HOME")
 
