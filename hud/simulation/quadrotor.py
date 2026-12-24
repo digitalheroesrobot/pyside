@@ -113,7 +113,6 @@ class QuadrotorSimulator:
             total_thrust / 4.0 - tau_x / (4.0 * arm) + tau_y / (4.0 * arm) - tau_z / (4.0 * yaw_thrust_equivalent),
             total_thrust / 4.0 - tau_x / (4.0 * arm) - tau_y / (4.0 * arm) + tau_z / (4.0 * yaw_thrust_equivalent),
         )
-        max_thrust = p.thrust_coefficient * p.max_rotor_speed ** 2
         return [max(0.0, min(p.max_rotor_speed ** 2, thrust / p.thrust_coefficient))
                 for thrust in rotor_thrust]
 
