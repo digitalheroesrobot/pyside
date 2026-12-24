@@ -238,3 +238,13 @@ drag through `set_wind_velocity()`. Drone Command now derives its battery
 percentage from simulated rotor-speed load plus an electronics-current
 approximation; this powertrain model is illustrative, not calibrated hardware
 telemetry. Tests are in `tests/test_environment_models.py`.
+
+
+### Time-parameterized trajectory generation
+
+`hud/simulation/trajectory.py` converts 3-D waypoint segments into sampled
+rest-to-rest triangular or trapezoidal speed profiles with scalar speed and
+acceleration bounds. It stops at each waypoint, intentionally avoiding hidden
+corner-cutting. Jerk limits, vehicle attitude/motor constraints, wind-aware
+replanning and continuous collision checks remain future work. Tests are in
+`tests/test_trajectory.py`.
