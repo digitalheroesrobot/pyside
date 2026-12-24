@@ -47,7 +47,7 @@ class QuadrotorPhysicsTests(unittest.TestCase):
     def test_mixer_reconstructs_requested_torques_without_saturation(self):
         sim = QuadrotorSimulator()
         requested = (0.08, -0.05, 0.0008)
-        omega_sq = sim._allocate_rotors(18.0, *requested)
+        omega_sq = sim._allocate_rotors(17.0, *requested)
         thrusts = [sim.p.thrust_coefficient * value for value in omega_sq]
         arm = sim.p.arm_length / math.sqrt(2.0)
         ratio = sim.p.torque_coefficient / sim.p.thrust_coefficient
@@ -87,7 +87,7 @@ class QuadrotorPhysicsTests(unittest.TestCase):
 
     def test_stationary_imu_reads_gravity_on_body_z(self):
         sim = QuadrotorSimulator()
-        sensors = SensorSuite(noise=SensorNoise(0, 0, 0, 0, 0))
+        sensors = SensorSuite(noise=SensorNoise(0, 0, 0, 0, 0, 0, 0, 0))
         sample = sensors.sample(sim.state, (0.0, 0.0, 0.0))
         ax, ay, az = sample["imu"]["accel_m_s2"]
         self.assertAlmostEqual(ax, 0.0, places=12)
@@ -97,7 +97,7 @@ class QuadrotorPhysicsTests(unittest.TestCase):
     def test_sensor_outputs_are_separated_by_type_and_units(self):
         sim = QuadrotorSimulator()
         sample = SensorSuite(seed=3).sample(sim.state, (0.0, 0.0, 0.0))
-        self.assertEqual(set(sample), {"imu", "barometer", "gnss"})
+        self.assertEqual(set(sample), {"imu", "barometer", "gnss", "magnetometer"})
         self.assertEqual(set(sample["imu"]), {"gyro_rad_s", "accel_m_s2"})
         self.assertIn("altitude_m", sample["barometer"])
         self.assertIn("position_enu_m", sample["gnss"])
