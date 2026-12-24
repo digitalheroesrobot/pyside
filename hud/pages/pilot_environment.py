@@ -2,7 +2,7 @@
 import math
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen, QBrush
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 from hud.components import StatusPill, TelemetryCard
 from hud.widgets.panels import HudPanel
 
