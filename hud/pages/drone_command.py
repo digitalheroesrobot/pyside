@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from hud.components import Drone3DView, HudButton, StatusPill, TelemetryCard
+from hud.widgets.panels import EyebrowLabel, MetricTile, StatusRow, ValueLabel, HudPanel
 
 
 class DroneCommandPage(QWidget):
@@ -58,73 +59,27 @@ class DroneCommandPage(QWidget):
         return super().eventFilter(watched, event)
 
     def _panel(self, title, subtitle=None):
-        frame = QFrame()
-        frame.setObjectName("Panel")
-        box = QVBoxLayout(frame)
-        box.setContentsMargins(13, 11, 13, 11)
-        box.setSpacing(9)
-
-        heading = QHBoxLayout()
-        label = QLabel(title.upper())
-        label.setObjectName("PanelTitle")
-        heading.addWidget(label)
-        heading.addStretch()
-        if subtitle:
-            meta = QLabel(subtitle.upper())
-            meta.setStyleSheet("color:#557384;font-size:8px;font-weight:800;letter-spacing:1px;")
-            heading.addWidget(meta)
-        box.addLayout(heading)
-        return frame, box
+        panel = HudPanel(title, subtitle, self)
+        return panel, panel.content_layout
 
     @staticmethod
     def _eyebrow(text):
-        label = QLabel(text.upper())
-        label.setObjectName("Eyebrow")
-        return label
+        return EyebrowLabel(text)
 
     @staticmethod
     def _value_label(text, color="#eaf4f7", size=17):
-        label = QLabel(text)
-        label.setStyleSheet(
-            f"color:{color};font-size:{size}px;font-weight:800;"
-            "font-family:'Inter','Segoe UI',sans-serif;"
-        )
-        return label
+        return ValueLabel(text, color, size)
 
     def _metric(self, title, value, unit, accent="#eaf4f7"):
-        frame = QFrame()
-        frame.setObjectName("MetricTile")
-        frame.setStyleSheet(
-            "QFrame#MetricTile{background:#101d28;border:1px solid #203746;border-radius:6px;}"
-        )
-        box = QVBoxLayout(frame)
-        box.setContentsMargins(10, 8, 10, 8)
-        box.setSpacing(3)
-        name = QLabel(title.upper())
-        name.setStyleSheet("color:#718b9b;font-size:8px;font-weight:800;letter-spacing:1.2px;")
-        row = QHBoxLayout()
-        number = self._value_label(value, accent, 20)
-        suffix = QLabel(unit)
-        suffix.setStyleSheet("color:#7893a5;font-size:9px;font-weight:700;")
-        row.addWidget(number)
-        row.addWidget(suffix)
-        row.addStretch()
-        box.addWidget(name)
-        box.addLayout(row)
-        return frame, number
+        tile = MetricTile(title, value, unit, accent, self)
+        return tile, tile.value_label
 
-    def _status_row(self, name, value, state="good"):
+    @staticmethod
+    def _status_row(name, value, state="good"):
         row = QHBoxLayout()
-        label = QLabel(name.upper())
-        label.setStyleSheet("color:#8ba1ae;font-size:9px;font-weight:700;letter-spacing:.6px;")
-        color = {"good": "#55dfc7", "warn": "#f0c56b", "bad": "#f17d8d"}.get(state, "#8ba1ae")
-        result = QLabel(value.upper())
-        result.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        result.setStyleSheet(f"color:{color};font-size:9px;font-weight:800;")
-        row.addWidget(label)
-        row.addStretch()
-        row.addWidget(result)
-        return row, result
+        status = StatusRow(name, value, state)
+        row.addWidget(status)
+        return row, status.value_label
 
     def _build_ui(self):
         self.setObjectName("DroneCommandPage")
