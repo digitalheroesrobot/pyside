@@ -5,7 +5,7 @@ values and command responses are simulated until a vehicle adapter is connected.
 """
 import math
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -46,11 +46,11 @@ class DroneCommandPage(QWidget):
         self.timer.start(33)  # ~30 Hz simulation
 
     def eventFilter(self, watched, event):
-        if event.type() in (event.Type.KeyPress, event.Type.KeyRelease):
+        if event.type() in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
             key = event.key()
             keys = {Qt.Key.Key_W, Qt.Key.Key_A, Qt.Key.Key_S, Qt.Key.Key_D, Qt.Key.Key_Up, Qt.Key.Key_Left, Qt.Key.Key_Down, Qt.Key.Key_Right}
             if key in keys:
-                if event.type() == event.Type.KeyPress: self._keys_down.add(key)
+                if event.type() == QEvent.Type.KeyPress: self._keys_down.add(key)
                 else: self._keys_down.discard(key)
                 event.accept()
                 return True
