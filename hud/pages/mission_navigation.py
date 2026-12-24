@@ -5,6 +5,9 @@ from PySide6.QtGui import QColor, QPainter, QPen, QBrush
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget, QListWidget, QListWidgetItem
 from hud.components import HudButton, StatusPill, TelemetryCard
 from hud.widgets.panels import HudPanel
+from hud.simulation.quadrotor import QuadrotorSimulator
+from hud.simulation.flight_controller import PositionHoldController
+from hud.simulation.mission import MissionExecutor
 
 
 class MissionMap(QWidget):
@@ -38,7 +41,120 @@ class MissionMap(QWidget):
 
 class MissionNavigationPage(QWidget):
     def __init__(self, parent=None):
-        super().__init__(parent); self._build_ui()
+        super().__init__(parent)
+        self.simulator = QuadrotorSimulator()
+        self.flight_controller = PositionHoldController(self.simulator)
+        self.mission_executor = self._new_mission_executor()
+        self._mission_phase = "IDLE"
+        self._build_ui()
+        self.mission_timer = QTimer(self)
+        self.mission_timer.timeout.connect(self._mission_tick)
+        self.mission_timer.start(50)
+
+    @staticmethod
+    def _new_mission_executor():
+        return MissionExecutor(
+            [(2.0, 0.0, 2.0), (4.0, 1.0, 2.0), (4.0, 3.0, 2.0)],
+            home=(0.0, 0.0, 0.0), acceptance_radius=0.3,
+            max_arrival_speed=0.3, geofence_radius=15.0,
+            min_altitude=0.0, max_altitude=15.0,
+            low_battery_threshold=0.2)
+
+    def _start_mission(self):
+        if self._mission_phase not in ("IDLE", "COMPLETE", "ABORTED"):
+            return
+        self.simulator.arm(True)
+        self.mission_executor = self._new_mission_executor()
+        self.flight_controller.capture_home(self.simulator.state)
+        self.flight_controller.takeoff(self.simulator.state, altitude=2.0)
+        self._mission_phase = "TAKEOFF"
+        self.mission_pill.setText("MISSION / TAKEOFF")
+        self.mission_detail.setText("Automatic takeoff to 2.0 m")
+
+    def _pause_mission(self):
+        if self.mission_executor.state != "ACTIVE":
+            return
+        self.mission_executor.pause()
+        self.flight_controller.hold_current(self.simulator.state)
+        self._mission_phase = "PAUSED"
+        self.mission_pill.setText("MISSION / PAUSED")
+        self.mission_detail.setText("Mission paused; position hold active")
+
+    def _resume_mission(self):
+        if self.mission_executor.state not in ("PAUSED", "HOLD"):
+            return
+        self.mission_executor.resume()
+        self._mission_phase = "ACTIVE"
+        self.mission_pill.setText("MISSION / ACTIVE")
+        self.mission_detail.setText("Mission resumed by operator")
+
+    def _return_home(self):
+        if self.mission_executor.state in ("COMPLETE", "ABORTED", "IDLE"):
+            return
+        self.mission_executor.request_return_home("Operator requested return home")
+        self.flight_controller.return_home(self.simulator.state, altitude=0.0)
+        self._mission_phase = "RETURN_HOME"
+        self.mission_pill.setText("MISSION / RETURN HOME")
+        self.mission_detail.setText("Returning to home before landing")
+
+    def _abort_mission(self):
+        if self.mission_executor.state in ("COMPLETE", "ABORTED"):
+            return
+        self.mission_executor.abort("Operator abort")
+        self.simulator.arm(False)
+        self._mission_phase = "ABORTED"
+        self.mission_pill.setText("MISSION / ABORTED")
+        self.mission_detail.setText("Mission aborted; simulated motors disarmed")
+
+    def _mission_tick(self):
+        if self._mission_phase in ("IDLE", "PAUSED", "COMPLETE", "ABORTED"):
+            return
+        state = self.simulator.state
+        output = None
+        if self._mission_phase == "TAKEOFF":
+            output = self.flight_controller.update(state, 0.05)
+            if state.position[2] >= 1.9:
+                self.mission_executor.start()
+                self._mission_phase = "ACTIVE"
+                self.mission_pill.setText("MISSION / ACTIVE")
+                self.mission_detail.setText("Following guarded waypoint sequence")
+        if self._mission_phase in ("ACTIVE", "RETURN_HOME"):
+            status = self.mission_executor.update(
+                state.position, state.velocity, battery_fraction=1.0)
+            if status.state == "ACTIVE":
+                self.flight_controller.position_target = list(status.target[:2])
+                self.flight_controller.altitude_target = status.target[2]
+                self.flight_controller.mode = "HOLD"
+                self._mission_phase = "ACTIVE"
+            elif status.state == "RETURN_HOME":
+                self.flight_controller.return_home(state, altitude=0.0)
+                self._mission_phase = "RETURN_HOME"
+                self.mission_pill.setText("MISSION / RETURN HOME")
+            elif status.state == "LANDING":
+                self.flight_controller.land(state)
+                self._mission_phase = "LANDING"
+                self.mission_pill.setText("MISSION / LANDING")
+            output = self.flight_controller.update(state, 0.05)
+        elif self._mission_phase == "LANDING":
+            output = self.flight_controller.update(state, 0.05)
+            if state.position[2] <= 0.05 and abs(state.velocity[2]) <= 0.12:
+                self.mission_executor.confirm_landed(
+                    state.position[2], state.velocity[2])
+                self.simulator.arm(False)
+                self._mission_phase = "COMPLETE"
+                self.mission_pill.setText("MISSION / COMPLETE")
+                self.mission_detail.setText("All waypoints completed and landed")
+        if output is not None and self.simulator.armed:
+            self.simulator.set_command(output.throttle, output.roll,
+                                       output.pitch, output.yaw_rate)
+        for _ in range(10):
+            self.simulator.step(0.005)
+        self.mission_detail.setText(
+            f"{self.mission_executor.message}  |  ALT {state.position[2]:.2f} m")
+        self.position_detail.setText(
+            f"{state.position[0]:.2f}, {state.position[1]:.2f}, {state.position[2]:.2f} m")
+        self.list.setCurrentRow(min(self.mission_executor.waypoint_index + 1,
+                                    self.list.count() - 1))
     def _panel(self, title):
         panel = HudPanel(title, parent=self)
         return panel, panel.content_layout
@@ -46,7 +162,7 @@ class MissionNavigationPage(QWidget):
     def _build_ui(self):
         outer=QVBoxLayout(self); outer.setContentsMargins(18,14,18,14); outer.setSpacing(12)
         head=QHBoxLayout(); title=QLabel("AEROS  /  MISSION & NAVIGATION"); title.setStyleSheet("font-size:20px;font-weight:800;letter-spacing:3px;color:#e7f3f7")
-        head.addWidget(title); head.addStretch(); head.addWidget(StatusPill("MISSION ACTIVE","online")); head.addWidget(StatusPill("GPS 3D FIX","online")); outer.addLayout(head)
+        head.addWidget(title); head.addStretch(); self.mission_pill=StatusPill("MISSION / IDLE","offline"); head.addWidget(self.mission_pill); head.addWidget(StatusPill("GPS 3D FIX","online")); outer.addLayout(head)
         row=QHBoxLayout(); row.setSpacing(12); outer.addLayout(row,1)
         left=QVBoxLayout(); row.addLayout(left,1)
         map_panel,map_box=self._panel("Tactical navigation map"); self.map=MissionMap(); map_box.addWidget(self.map,1); left.addWidget(map_panel,1)
@@ -59,9 +175,29 @@ class MissionNavigationPage(QWidget):
         for i,name in enumerate(("TAKEOFF / HOME","WP-01  NORTH RIDGE","WP-02  SURVEY LINE A","WP-03  SURVEY LINE B","WP-04  RETURN CORRIDOR","LAND / HOME")):
             item=QListWidgetItem(f"{i+1:02d}   {name}"); self.list.addItem(item)
         self.list.setCurrentRow(2); mb.addWidget(self.list,1)
-        actions=QHBoxLayout(); actions.addWidget(HudButton("EDIT ROUTE")); actions.addWidget(HudButton("SAVE PLAN","primary")); mb.addLayout(actions); right.addWidget(mission,1)
+        actions=QHBoxLayout()
+        self.start_button=HudButton("START MISSION","primary")
+        self.pause_button=HudButton("PAUSE")
+        self.resume_button=HudButton("RESUME")
+        self.start_button.clicked.connect(self._start_mission)
+        self.pause_button.clicked.connect(self._pause_mission)
+        self.resume_button.clicked.connect(self._resume_mission)
+        actions.addWidget(self.start_button); actions.addWidget(self.pause_button)
+        actions.addWidget(self.resume_button); mb.addLayout(actions)
+        safety_actions=QHBoxLayout()
+        self.rtl_button=HudButton("RETURN HOME")
+        self.abort_button=HudButton("ABORT")
+        self.rtl_button.clicked.connect(self._return_home)
+        self.abort_button.clicked.connect(self._abort_mission)
+        safety_actions.addWidget(self.rtl_button); safety_actions.addWidget(self.abort_button)
+        mb.addLayout(safety_actions); right.addWidget(mission,1)
         status,sb=self._panel("Mission status")
-        for line in ("ACTIVE LEG                 WP-02 → WP-03","CROSS TRACK ERROR             1.8 m","ALTITUDE TARGET              80 m","FLIGHT PROFILE             SURVEY"):
-            sb.addWidget(QLabel(line))
+        self.mission_detail=QLabel("Mission idle — start to begin simulated flight")
+        self.mission_detail.setWordWrap(True)
+        self.mission_detail.setStyleSheet("color:#9db8c5;font-size:11px;")
+        sb.addWidget(self.mission_detail)
+        sb.addWidget(QLabel("POSITION / ENU"))
+        self.position_detail=QLabel("0.00, 0.00, 0.00 m")
+        sb.addWidget(self.position_detail)
         right.addWidget(status)
         alert=QLabel("ROUTE DISPLAY IS A SIMULATED HUD LAYER — NO FLIGHT PLAN IS SENT"); alert.setObjectName("Muted"); outer.addWidget(alert)
