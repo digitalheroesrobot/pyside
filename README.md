@@ -273,3 +273,15 @@ requests RTL; Abort disarms the simulated vehicle. The page reports mission
 state and ENU position. This remains a local simulation only and does not send
 commands to any aircraft. The return-home arrival test checks horizontal
 arrival before the landing phase.
+
+
+### Obstacle-aware mission route integration
+
+`hud/simulation/mission_planner.py` builds a 3-D voxel map containing a
+full-height obstacle wall and a constrained corridor, then plans and smooths
+a route with 26-connected A*. The Mission & Navigation page now creates its
+waypoint list from that planned route and flies it in the local position-hold
+simulation before RTL and landing. The map and dynamics remain synthetic;
+the planner does not yet account for continuous vehicle footprint, wind,
+stopping distance, or moving obstacles. Tests are in
+`tests/test_mission_planner.py`.
