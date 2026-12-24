@@ -75,7 +75,10 @@ class ErrorStateEKF:
         self.velocity=[float(v) for v in initial_velocity]
         if len(self.position)!=3 or len(self.velocity)!=3 or not all(math.isfinite(v) for v in self.position+self.velocity):
             raise ValueError("initial position and velocity must be finite 3-vectors")
-        self.quaternion=_qnormalize(tuple(float(v) for v in initial_quaternion))
+        quaternion=tuple(float(v) for v in initial_quaternion)
+        if len(quaternion)!=4 or not all(math.isfinite(v) for v in quaternion):
+            raise ValueError("initial quaternion must contain four finite values")
+        self.quaternion=_qnormalize(quaternion)
         self.accel_bias=[0.0]*3
         self.gyro_bias=[0.0]*3
         self.accel_noise=float(accel_noise)
@@ -100,7 +103,9 @@ class ErrorStateEKF:
         if angle>1e-12:
             half=0.5*angle
             dq=(math.cos(half),*(math.sin(half)*v/angle for v in dtheta))
-            self.quaternion=_qnormalize(_qmul(dq,self.quaternion))
+            # Right-multiplication keeps the error angle in body coordinates,
+            # matching F_theta=-skew(gyro) and F_v_theta=-R*skew(f).
+            self.quaternion=_qnormalize(_qmul(self.quaternion,dq))
 
     def _scalar_update(self, h, residual, variance):
         if not math.isfinite(residual) or not math.isfinite(variance) or variance<=0:
@@ -178,6 +183,12 @@ class ErrorStateEKF:
                [self.accel_bias_walk**2*dt]*3+
                [self.gyro_bias_walk**2*dt]*3)
         for i,q in enumerate(qdiag): self.P[i][i]+=q
+        # Correlated position/velocity process noise from integrated white
+        # acceleration noise (per ENU axis).
+        for i in range(3):
+            cross=self.accel_noise**2*dt**2/2.0
+            self.P[i][3+i]+=cross
+            self.P[3+i][i]+=cross
 
     def update_gnss(self, position_enu, velocity_enu,
                     position_std=1.2, velocity_std=0.08):
