@@ -115,7 +115,7 @@ class MissionFlightSimulation:
         if output is not None and self.simulator.armed:
             self.simulator.set_command(output.throttle, output.roll,
                                        output.pitch, output.yaw_rate)
-        substeps = max(1, round(dt / 0.005))
+        substeps = max(1, math.ceil(dt / 0.005))
         sub_dt = dt / substeps
         for _ in range(substeps):
             state = self.simulator.step(sub_dt)
