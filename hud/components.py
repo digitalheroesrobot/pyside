@@ -1,5 +1,6 @@
 """Reusable, project-independent PySide6 HUD widgets."""
 from pathlib import Path
+import traceback
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QVector3D
 from PySide6.QtWidgets import QFrame, QLabel, QProgressBar, QPushButton, QVBoxLayout, QHBoxLayout
@@ -94,8 +95,8 @@ class _ModelLoader(QThread):
                 colors = None
 
             self.loaded.emit([(vertices, faces, colors)])
-        except Exception as exc:
-            self.failed.emit(f"{type(exc).__name__}: {exc}")
+        except Exception:
+            self.failed.emit(traceback.format_exc())
 
 class Drone3DView(QFrame):
     """Interactive viewport loading the repository-local models/lod0.glb asset."""
@@ -133,7 +134,8 @@ class Drone3DView(QFrame):
         self.model_status.setStyleSheet("color:#64e0d2;background:#102923;padding:6px;border-radius:4px;font-size:9px;font-weight:700;")
 
     def _model_failed(self, reason):
-        self.model_status.setText(f"3D MODEL LOAD FAILED: {reason}")
+        self.model_status.setText("3D MODEL LOAD FAILED — FULL TRACEBACK IN TOOLTIP")
         self.model_status.setWordWrap(True)
         self.model_status.setToolTip(reason)
         self.model_status.setStyleSheet("color:#f1c76b;background:#332b1c;padding:6px;border-radius:4px;font-size:9px;font-weight:700;")
+        print("\n[Drone3DView] GLB model loading failed:\n" + reason, flush=True)
