@@ -128,11 +128,13 @@ class Drone3DView(QFrame):
         self.web.load(QUrl.fromLocalFile(str(VIEWER_HTML)))
 
     def set_flight_state(self, state):
-        """Send the latest simulated flight state to the embedded Three.js viewer."""
+        """Queue the latest flight state; the page bridge is safe before module startup."""
         self._flight_state.update(state)
         if WEBENGINE_AVAILABLE and hasattr(self, "web"):
             payload = json.dumps(self._flight_state, ensure_ascii=True)
-            self.web.page().runJavaScript(f"window.setFlightState({payload});")
+            self.web.page().runJavaScript(
+                f"window.setFlightState && window.setFlightState({payload});"
+            )
 
     def _discover_models(self):
         DRONE_GLB_DIR.mkdir(parents=True, exist_ok=True)
