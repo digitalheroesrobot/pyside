@@ -17,15 +17,18 @@ educational UAV simulator.
 
 ## Automated quality gates
 
-Ruff is the CI static-analysis tool. The initial enforced rules cover
-critical syntax/style errors and Pyflakes correctness diagnostics:
-- E4, E7, E9: critical pycodestyle errors.
-- F: undefined names, unused imports/variables, and related Pyflakes checks.
+Ruff formatting and linting are enforced in CI:
+- `ruff format --check` verifies consistent Python formatting at 88 columns.
+- E4, E7, E9 cover pycodestyle import, statement, and syntax errors.
+- F covers undefined names, unused imports/variables, and related Pyflakes checks.
+- No project-wide lint suppressions are configured. The single E402 exception
+  in `app.py` is intentional: Qt WebEngine environment flags must be set before
+  importing Qt.
 
-The CI pipeline also compiles application and education modules and runs the
-pure-Python regression suite. New rules should be enabled incrementally after
-existing findings are reviewed and corrected; do not suppress findings
-globally merely to make CI green.
+On pushes to `main`, CI applies Ruff formatting and commits formatting-only
+changes when needed. Pull requests are checked without being modified. The
+pipeline then compiles application and education modules and runs the complete
+pure-Python regression suite.
 
 ## Numerical and simulation code
 
