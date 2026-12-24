@@ -424,7 +424,9 @@ class DroneCommandPage(QWidget):
                 ("baro_alt", "BAROMETER ALTITUDE", "m"),
                 ("ekf_pos", "EKF POSITION ENU", "m"),
                 ("ekf_vel", "EKF VELOCITY ENU", "m/s"),
-                ("ekf_pos_std", "EKF POSITION 1σ", "m"),
+                ("ekf_pos_std", "EKF POSITION 1σ XYZ", "m"),
+                ("ekf_vel_std", "EKF VELOCITY 1σ XYZ", "m/s"),
+                ("ekf_att_std", "EKF ATTITUDE 1σ XYZ", "rad"),
                 ("accel_bias", "ESTIMATED ACCEL BIAS XYZ", "m/s²"),
                 ("gyro_bias", "ESTIMATED GYRO BIAS XYZ", "rad/s"),
             ]),
@@ -472,7 +474,9 @@ class DroneCommandPage(QWidget):
 
     def _update_engineering_telemetry(self, state, observation, battery_state):
         """Publish the latest sensor samples, estimator state and plant outputs."""
-        fmt3 = lambda values, precision=3: "  ".join(f"{v:+.{precision}f}" for v in values)
+        def fmt3(values, precision=3):
+            return "  ".join(f"{v:+.{precision}f}" for v in values)
+
         snapshot = self.navigation_ekf.snapshot()
         imu = observation["imu"]
         self._set_telemetry("gyro", fmt3(imu["gyro_rad_s"], 4))
@@ -488,6 +492,8 @@ class DroneCommandPage(QWidget):
         self._set_telemetry("ekf_pos", fmt3(snapshot["position_enu_m"], 3))
         self._set_telemetry("ekf_vel", fmt3(snapshot["velocity_enu_m_s"], 3))
         self._set_telemetry("ekf_pos_std", fmt3(snapshot["position_std_m"], 3))
+        self._set_telemetry("ekf_vel_std", fmt3(snapshot["velocity_std_m_s"], 3))
+        self._set_telemetry("ekf_att_std", fmt3(snapshot["attitude_std_rad"], 4))
         self._set_telemetry("accel_bias", fmt3(snapshot["accel_bias_m_s2"], 4))
         self._set_telemetry("gyro_bias", fmt3(snapshot["gyro_bias_rad_s"], 5))
         rpm = tuple(omega * 60.0 / (2.0 * math.pi) for omega in state.motor_omega)
