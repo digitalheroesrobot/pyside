@@ -9,7 +9,7 @@ header{display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #2
 .brand{font-size:10px;letter-spacing:2.4px;font-weight:800;color:#72e3d8}.heading{font-size:11px;letter-spacing:1.6px;font-weight:700;color:#dceaf0}.spacer{flex:1}
 #modelName{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#f0f7fa}
 .pill{border:1px solid #28544f;color:#75e4d7;background:#102b2a;border-radius:20px;padding:6px 10px;font-size:9px;font-weight:800;letter-spacing:1px}
-#stage{position:relative;min-height:0}canvas{display:block;width:100%;height:100%;outline:none}
+#stage{position:relative;min-height:0;overflow:hidden}#stage>canvas{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;outline:none}#modelInfo,#toolbar,#hint{z-index:2}#loading{z-index:5}
 #overlay{position:absolute;inset:0;pointer-events:none}
 #modelInfo{position:absolute;left:20px;top:18px;text-shadow:0 2px 12px #0008}
 #modelType{font-size:9px;color:#70dcd1;letter-spacing:2px;font-weight:800;margin-bottom:7px}
@@ -43,7 +43,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreferenc
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-stage.insertBefore(renderer.domElement,document.getElementById('overlay'));
+stage.insertBefore(renderer.domElement,stage.firstChild);
 const hemi=new THREE.HemisphereLight(0xb9e7ff,0x17232d,2.0);scene.add(hemi);
 const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(4,7,5);key.castShadow=true;scene.add(key);
 const rim=new THREE.DirectionalLight(0x54d9d0,2.0);rim.position.set(-5,2,-4);scene.add(rim);
