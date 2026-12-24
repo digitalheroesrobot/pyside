@@ -9,6 +9,7 @@ from hud.simulation.quadrotor import QuadrotorSimulator
 from hud.simulation.flight_controller import PositionHoldController
 from hud.simulation.mission import MissionExecutor
 from hud.simulation.mission_planner import plan_demo_mission
+from hud.simulation.environment import BatteryModel
 
 
 class MissionMap(QWidget):
@@ -45,6 +46,7 @@ class MissionNavigationPage(QWidget):
         super().__init__(parent)
         self.simulator = QuadrotorSimulator()
         self.flight_controller = PositionHoldController(self.simulator)
+        self.battery_model = BatteryModel(capacity_ah=5.0, initial_soc=0.86)
         self.mission_executor = self._new_mission_executor()
         self._mission_phase = "IDLE"
         self._build_ui()
@@ -96,7 +98,7 @@ class MissionNavigationPage(QWidget):
         self.mission_detail.setText("Mission resumed by operator")
 
     def _return_home(self):
-        if self.mission_executor.state in ("COMPLETE", "ABORTED", "IDLE"):
+        if self.mission_executor.state in ("COMPLETE", "ABORTED"):
             return
         self.mission_executor.request_return_home("Operator requested return home")
         self.flight_controller.return_home(self.simulator.state, altitude=0.0)
@@ -108,16 +110,30 @@ class MissionNavigationPage(QWidget):
         if self.mission_executor.state in ("COMPLETE", "ABORTED"):
             return
         self.mission_executor.abort("Operator abort")
-        self.simulator.arm(False)
-        self._mission_phase = "ABORTED"
-        self.mission_pill.setText("MISSION / ABORTED")
-        self.mission_detail.setText("Mission aborted; simulated motors disarmed")
+        if self.simulator.armed:
+            self.flight_controller.land(self.simulator.state)
+            self._mission_phase = "ABORT_LANDING"
+            self.mission_pill.setText("MISSION / ABORT LANDING")
+            self.mission_detail.setText("Mission aborted; performing controlled simulated landing")
+        else:
+            self._mission_phase = "ABORTED"
+            self.mission_pill.setText("MISSION / ABORTED")
+            self.mission_detail.setText("Mission aborted; vehicle already disarmed")
 
     def _mission_tick(self):
-        if self._mission_phase in ("IDLE", "PAUSED", "COMPLETE", "ABORTED"):
+        if self._mission_phase in ("IDLE", "COMPLETE", "ABORTED"):
             return
         state = self.simulator.state
         output = None
+        if self._mission_phase == "PAUSED":
+            output = self.flight_controller.update(state, 0.05)
+            self.simulator.set_command(output.throttle, output.roll,
+                                       output.pitch, output.yaw_rate)
+            for _ in range(10):
+                self.simulator.step(0.005)
+            self.position_detail.setText(
+                f"{state.position[0]:.2f}, {state.position[1]:.2f}, {state.position[2]:.2f} m")
+            return
         if self._mission_phase == "TAKEOFF":
             output = self.flight_controller.update(state, 0.05)
             if state.position[2] >= 1.9:
@@ -127,7 +143,8 @@ class MissionNavigationPage(QWidget):
                 self.mission_detail.setText("Following guarded waypoint sequence")
         if self._mission_phase in ("ACTIVE", "RETURN_HOME"):
             status = self.mission_executor.update(
-                state.position, state.velocity, battery_fraction=1.0)
+                state.position, state.velocity,
+                battery_fraction=self.battery_model.state_of_charge)
             if status.state == "ACTIVE":
                 self.flight_controller.position_target = list(status.target[:2])
                 self.flight_controller.altitude_target = status.target[2]
@@ -142,20 +159,28 @@ class MissionNavigationPage(QWidget):
                 self._mission_phase = "LANDING"
                 self.mission_pill.setText("MISSION / LANDING")
             output = self.flight_controller.update(state, 0.05)
-        elif self._mission_phase == "LANDING":
+        elif self._mission_phase in ("LANDING", "ABORT_LANDING"):
             output = self.flight_controller.update(state, 0.05)
             if state.position[2] <= 0.05 and abs(state.velocity[2]) <= 0.12:
-                self.mission_executor.confirm_landed(
-                    state.position[2], state.velocity[2])
+                if self._mission_phase == "LANDING":
+                    self.mission_executor.confirm_landed(
+                        state.position[2], state.velocity[2])
+                    self._mission_phase = "COMPLETE"
+                    self.mission_pill.setText("MISSION / COMPLETE")
+                    self.mission_detail.setText("All waypoints completed and landed")
+                else:
+                    self._mission_phase = "ABORTED"
+                    self.mission_pill.setText("MISSION / ABORTED")
+                    self.mission_detail.setText("Controlled abort landing complete")
                 self.simulator.arm(False)
-                self._mission_phase = "COMPLETE"
-                self.mission_pill.setText("MISSION / COMPLETE")
-                self.mission_detail.setText("All waypoints completed and landed")
         if output is not None and self.simulator.armed:
             self.simulator.set_command(output.throttle, output.roll,
                                        output.pitch, output.yaw_rate)
         for _ in range(10):
-            self.simulator.step(0.005)
+            state = self.simulator.step(0.005)
+            motor_load = sum((omega / self.simulator.p.max_rotor_speed) ** 3
+                             for omega in state.motor_omega)
+            self.battery_model.update(0.35 + 5.0 * motor_load, 0.005)
         self.mission_detail.setText(
             f"{self.mission_executor.message}  |  ALT {state.position[2]:.2f} m")
         self.position_detail.setText(
