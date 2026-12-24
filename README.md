@@ -203,3 +203,13 @@ magnetometer and a locally valid magnetic reference; magnetic interference and
 accelerometer linear-acceleration errors still require gating and validation.
 The filter remains a complementary filter, not an EKF or a complete navigation
 solution. Regression tests are in `tests/test_attitude_filter.py`.
+
+
+### Guarded waypoint mission execution
+
+`hud/simulation/mission.py` provides a simulation-only mission state machine
+with guarded waypoint acceptance (position and speed), pause/resume, operator
+abort, GNSS-degraded hold, low-battery/link-loss/geofence return-home requests,
+and landing confirmation. It selects targets and reports state; it does not yet
+generate dynamically feasible trajectories or connect to a vehicle. Tests are
+in `tests/test_mission_executor.py`.
