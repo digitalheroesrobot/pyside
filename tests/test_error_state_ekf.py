@@ -48,6 +48,12 @@ class ErrorStateEKFTests(unittest.TestCase):
             for j in range(15):
                 self.assertAlmostEqual(ekf.P[i][j],ekf.P[j][i],places=10)
 
+    def test_rejects_invalid_initial_quaternion(self):
+        with self.assertRaises(ValueError):
+            ErrorStateEKF(initial_quaternion=(1, 0, 0))
+        with self.assertRaises(ValueError):
+            ErrorStateEKF(initial_quaternion=(1, 0, float("nan"), 0))
+
     def test_rejects_invalid_inputs(self):
         ekf=ErrorStateEKF()
         with self.assertRaises(ValueError): ekf.propagate((0,0,0),(0,0,9.8),0)
