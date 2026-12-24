@@ -116,6 +116,17 @@ class ErrorStateEKFTests(unittest.TestCase):
                     ekf.P[row][column], ekf.P[column][row], places=10
                 )
 
+    def test_snapshot_exposes_navigation_uncertainty(self):
+        snapshot = ErrorStateEKF().snapshot()
+        for key in (
+            "position_std_m",
+            "velocity_std_m_s",
+            "attitude_std_rad",
+        ):
+            self.assertEqual(len(snapshot[key]), 3)
+            self.assertTrue(all(math.isfinite(value) for value in snapshot[key]))
+            self.assertTrue(all(value >= 0.0 for value in snapshot[key]))
+
     def test_rejects_invalid_initial_quaternion(self):
         with self.assertRaises(ValueError):
             ErrorStateEKF(initial_quaternion=(1, 0, 0))
