@@ -129,8 +129,9 @@ class MissionExecutor:
                 target = self.waypoints[self.index]
         elif self.state == "RETURN_HOME":
             target = self.home
-            if (math.dist(position, self.home) <= self.acceptance_radius and
-                    math.sqrt(sum(v*v for v in velocity)) <= self.max_arrival_speed):
+            if (math.hypot(position[0]-self.home[0],
+                            position[1]-self.home[1]) <= self.acceptance_radius and
+                    math.hypot(velocity[0], velocity[1]) <= self.max_arrival_speed):
                 self.state = "LANDING"
                 self.message = "Home reached: landing required"
         else:
