@@ -119,6 +119,23 @@ Core implementation:
   force/torque reconstruction, Euler kinematics, ground contact, input validation,
   and deterministic sensor measurements.
 
+- `hud/simulation/flight_controller.py` — cascaded ENU position/altitude hold,
+  bounded tilt references, yaw hold, and return-to-home state transition.
+- `tests/test_flight_controller.py` — hover-throttle, bounded position correction,
+  altitude response, RTL arrival, and timestep validation.
+
+### Closed-loop flight modes
+
+The Drone Command page uses the position controller for takeoff, hover/position
+hold, landing, and return-to-home. The controller captures a home position when
+the simulated vehicle is armed. Horizontal position error and velocity feedback
+produce bounded ENU acceleration requests, which are rotated into the current
+heading-aligned body frame and converted into roll/pitch references. Altitude
+feedback requests vertical acceleration and compensates collective thrust for
+the commanded tilt. RTL first returns to the captured horizontal home point,
+then transitions to landing. Manual stick/key inputs remain direct attitude and
+throttle commands; releasing them returns the vehicle to position hold.
+
 ### Model assumptions and equations
 
 The world frame is ENU: +X east, +Y north, +Z up. The body frame uses +X forward,
