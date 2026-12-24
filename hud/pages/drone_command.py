@@ -303,7 +303,10 @@ class DroneCommandPage(QWidget):
     def _toggle_arm(self):
         self._armed = not self._armed
         self.simulator.arm(self._armed)
+        if self._armed:
+            self.flight_controller.capture_home(self.simulator.state)
         if not self._armed:
+            self.flight_controller.mode = 'IDLE'
             self._keys_down.clear()
             self._buttons_down.clear()
             self._altitude = 0.0
@@ -327,22 +330,25 @@ class DroneCommandPage(QWidget):
         if not self._armed:
             self._set_notice("ARM MOTORS FIRST")
             return
+        self.flight_controller.takeoff(self.simulator.state, 2.0)
         self._flight_mode = "TAKEOFF"
-        self._vertical_speed = 0.9
+        self._vertical_speed = 0.0
         self._set_notice("TAKEOFF / CLIMBING TO 2.0 M")
         self._sync_viewer()
 
     def _land(self):
         if self._armed:
+            self.flight_controller.land(self.simulator.state)
             self._flight_mode = "LANDING"
-            self._vertical_speed = -0.65
+            self._vertical_speed = 0.0
             self._set_notice("LANDING / SIMULATED DESCENT")
             self._sync_viewer()
 
     def _return_home(self):
         if self._armed:
+            self.flight_controller.return_home(self.simulator.state, 2.0)
             self._flight_mode = "RETURN HOME"
-            self._forward, self._lateral = -0.5, 0.0
+            self._forward, self._lateral = 0.0, 0.0
             self._set_notice("RETURNING TO HOME")
             self._sync_viewer()
 
@@ -351,6 +357,7 @@ class DroneCommandPage(QWidget):
             self._keys_down.clear()
             self._buttons_down.clear()
             self._forward = self._lateral = self._yaw_rate = self._vertical_speed = 0.0
+            self.flight_controller.hold_current(self.simulator.state)
             self._flight_mode = "HOVER"
             self._set_notice("HOVER / POSITION HOLD")
             return
