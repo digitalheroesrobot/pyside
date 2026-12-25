@@ -137,7 +137,7 @@ class PrimaryFlightDisplay(QWidget):
         bottom = h - 96
         center_y = (top + bottom) * 0.5
         tape_w = max(68.0, min(82.0, w * 0.17))
-        gap = 10.0
+        gap = 18.0
         left_x = 11.0
         right_x = w - tape_w - 9.0
         attitude_left = left_x + tape_w + gap
@@ -240,7 +240,7 @@ class PrimaryFlightDisplay(QWidget):
         )
 
         # Vertical speed scale sits immediately inside the altitude tape edge.
-        vsi_x = right_x - 4
+        vsi_x = right_x - 9
         vsi_top = top + 28
         vsi_bottom = bottom - 10
         vsi_mid = (vsi_top + vsi_bottom) * 0.5
@@ -258,74 +258,84 @@ class PrimaryFlightDisplay(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.drawEllipse(QPointF(vsi_x - 1, vsi_tip), 3, 3)
 
-        # Heading ribbon: compass convention, increasing clockwise.
-        heading_rect = QRectF(11, h - 78, w - 22, 38)
-        self._rounded_panel(p, heading_rect, "#102b38", "#3b6270", 6)
-        self._text(
-            p,
-            heading_rect.left() + 9,
-            heading_rect.top() + 15,
-            "HDG",
-            7,
-            self.MUTED,
-            True,
-        )
-        heading_center = w * 0.5
-        p.setPen(QPen(QColor("#6e8994"), 1))
-        p.drawLine(
-            QPointF(heading_rect.left() + 34, heading_rect.top() + 21),
-            QPointF(heading_rect.right() - 7, heading_rect.top() + 21),
-        )
-        pixels_per_degree = min(1.35, (w - 76) / 120.0)
-        for delta in range(-60, 61, 5):
-            x = heading_center + delta * pixels_per_degree
-            if x < heading_rect.left() + 34 or x > heading_rect.right() - 5:
-                continue
-            major = delta % 15 == 0
+        # HSI: rotating compass rose with a fixed lubber line and heading readout.
+        hsi_size = 72.0
+        hsi_cx = w * 0.5
+        hsi_cy = h - 53.0
+        hsi_radius = hsi_size * 0.5
+        p.setPen(QPen(QColor("#426372"), 1.2))
+        p.setBrush(QColor("#091923"))
+        p.drawEllipse(QPointF(hsi_cx, hsi_cy), hsi_radius, hsi_radius)
+        p.save()
+        p.translate(hsi_cx, hsi_cy)
+        p.rotate(-self._heading)
+        p.setPen(QPen(QColor("#b9cbd1"), 1))
+        for degree in range(0, 360, 5):
+            major = degree % 30 == 0
+            medium = degree % 10 == 0
+            outer = hsi_radius - 4
+            inner = outer - (10 if major else 6 if medium else 3)
+            angle = math.radians(degree)
             p.drawLine(
-                QPointF(x, heading_rect.top() + 21),
-                QPointF(x, heading_rect.top() + (7 if major else 13)),
+                QPointF(math.sin(angle) * inner, -math.cos(angle) * inner),
+                QPointF(math.sin(angle) * outer, -math.cos(angle) * outer),
             )
             if major:
-                hdg = int(round((self._heading + delta) / 5.0) * 5) % 360
-                label = {0: "N", 90: "E", 180: "S", 270: "W"}.get(hdg, f"{hdg:03d}")
-                self._text(p, x - 13, heading_rect.top() + 1, label, 7, self.TEXT)
+                label = {0: "N", 90: "E", 180: "S", 270: "W"}.get(
+                    degree, f"{degree // 10:02d}"
+                )
+                self._text(
+                    p,
+                    math.sin(angle) * (hsi_radius - 21) - 8,
+                    -math.cos(angle) * (hsi_radius - 21) + 3,
+                    label,
+                    7,
+                    self.CYAN if degree == 0 else self.TEXT,
+                    True,
+                )
+        p.restore()
+        # Fixed aircraft heading reference.
         p.setPen(QPen(QColor(self.YELLOW), 2))
         p.drawLine(
-            QPointF(heading_center, heading_rect.top() + 3),
-            QPointF(heading_center, heading_rect.bottom() - 1),
+            QPointF(hsi_cx, hsi_cy - hsi_radius - 2),
+            QPointF(hsi_cx, hsi_cy - hsi_radius + 9),
         )
-        # Bottom data strip provides exact values without crowding the heading ribbon.
-        footer_y = h - 13
+        p.setBrush(QColor(self.YELLOW))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawPolygon(
+            QPolygonF([
+                QPointF(hsi_cx - 5, hsi_cy - hsi_radius + 8),
+                QPointF(hsi_cx + 5, hsi_cy - hsi_radius + 8),
+                QPointF(hsi_cx, hsi_cy - hsi_radius + 15),
+            ])
+        )
+        heading_box = QRectF(hsi_cx - 26, hsi_cy - 12, 52, 24)
+        p.setPen(QPen(QColor(self.CYAN), 1))
+        p.setBrush(QColor("#102b38"))
+        p.drawRoundedRect(heading_box, 4, 4)
         self._text(
-            p,
-            12,
-            footer_y,
-            f"↻ R {self._roll:+.1f}°   P {self._pitch:+.1f}°",
-            8,
-            self.TEXT,
-            True,
+            p, heading_box.left() + 5, heading_box.top() + 16,
+            f"{self._heading:03.0f}°", 9, self.CYAN, True
+        )
+
+        # Compact numeric attitude and vertical-speed readouts flank the HSI.
+        footer_y = h - 43
+        self._text(
+            p, 13, footer_y - 4,
+            f"ROLL  {self._roll:+.1f}°", 8, self.TEXT, True
         )
         self._text(
-            p,
-            heading_center - 28,
-            footer_y,
-            f"⌖ {self._heading:03.0f}°",
-            8,
-            self.CYAN,
-            True,
+            p, 13, footer_y + 12,
+            f"PITCH {self._pitch:+.1f}°", 8, self.TEXT, True
         )
         self._text(
-            p,
-            w - 145,
-            footer_y,
-            f"↕ V/S {self._vertical_speed:+.2f} m/s",
-            8,
-            self.CYAN,
-            True,
+            p, w - 126, footer_y - 4,
+            f"V/S {self._vertical_speed:+.2f}", 8, self.CYAN, True
         )
-        self._rounded_panel(p, QRectF(w - 53, 50, 42, 18), "#332d1d", "#8d7842", 8)
-        self._text(p, w - 45, 63, "SIM", 7, self.YELLOW, True)
+        self._text(
+            p, w - 126, footer_y + 12,
+            "m/s  ·  SIM", 7, self.MUTED, True
+        )
 
     def _draw_tape(
         self, p, rect, title, value, scale, minimum, unit, decimals=1, direction=1
