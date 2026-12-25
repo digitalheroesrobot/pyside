@@ -9,38 +9,9 @@ header{display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #2
 .brand{font-size:10px;letter-spacing:2.4px;font-weight:800;color:#72e3d8}.heading{font-size:11px;letter-spacing:1.6px;font-weight:700;color:#dceaf0}.spacer{flex:1}
 #modelName{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#f0f7fa}
 .pill{border:1px solid #28544f;color:#75e4d7;background:#102b2a;border-radius:20px;padding:6px 10px;font-size:9px;font-weight:800;letter-spacing:1px}
-#stage{position:relative;min-height:0;overflow:hidden}#stage>canvas{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;outline:none}#modelInfo,#toolbar,#hint{z-index:2}#loading{z-index:5}
+#stage{position:relative;min-height:0;overflow:hidden}#stage>canvas{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;outline:none}#toolbar{display:flex;align-items:center;gap:5px;pointer-events:auto}#loading{z-index:5}
 #overlay{position:absolute;inset:0;pointer-events:none}
-#modelInfo{position:absolute;left:20px;top:18px;text-shadow:0 2px 12px #0008}
-#droneTrackingHud{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;font-family:Inter,'Segoe UI',sans-serif;color:#e2f4cf}
-#trackFrame{position:absolute;display:none;border:1px solid rgba(174,205,112,.28);background:linear-gradient(135deg,rgba(42,61,28,.06),transparent 28%,transparent 72%,rgba(42,61,28,.06));filter:drop-shadow(0 0 5px rgba(155,197,83,.24))}
-.trackCorner{position:absolute;width:21px;height:21px;border-color:#c7e879;border-style:solid;filter:drop-shadow(0 0 4px rgba(183,230,95,.55))}
-.trackCorner.tl{left:-1px;top:-1px;border-width:2px 0 0 2px}.trackCorner.tr{right:-1px;top:-1px;border-width:2px 2px 0 0}
-.trackCorner.bl{left:-1px;bottom:-1px;border-width:0 0 2px 2px}.trackCorner.br{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
-#trackReticle{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%);display:block;filter:drop-shadow(0 0 5px rgba(190,235,111,.65))}
-.reticleRing{position:absolute;inset:8px;border:1px solid rgba(201,235,131,.88);border-radius:50%}
-.reticleRing:before{content:'';position:absolute;inset:6px;border:1px dashed rgba(201,235,131,.65);border-radius:50%}
-.reticleDiamond{position:absolute;left:22px;top:22px;width:10px;height:10px;border:1.5px solid #f0d477;transform:rotate(45deg);background:rgba(190,211,104,.16)}
-.reticleTick{position:absolute;background:#c9e982;opacity:.95}
-.reticleTick.top,.reticleTick.bottom{width:1px;height:9px;left:26px}
-.reticleTick.top{top:0}.reticleTick.bottom{bottom:0}
-.reticleTick.left,.reticleTick.right{height:1px;width:9px;top:26px}
-.reticleTick.left{left:0}.reticleTick.right{right:0}
-#trackData{position:absolute;display:block;left:17px;top:14px;right:17px;pointer-events:none;text-shadow:0 1px 4px rgba(0,12,5,.95),0 0 9px rgba(0,12,5,.9)}
-.trackTag{font-size:8px;letter-spacing:2px;font-weight:900;color:#d3ed83;margin-bottom:8px}
-.trackGroup{margin-top:6px}
-.trackLabel{font-size:8px;letter-spacing:1.35px;color:#a9c77b;font-weight:900}
-.trackValue{font-size:11px;line-height:1.5;font-weight:900;letter-spacing:.25px;color:#f0f7df;font-variant-numeric:tabular-nums;white-space:nowrap}
-.trackValue em{font-style:normal;color:#e6ca70;font-size:8px;margin-left:3px}
 #worldLegend{display:none}
-#worldLegend{position:absolute;left:18px;bottom:15px;z-index:3;display:flex;gap:10px;padding:6px 9px;background:#071018c9;border:1px solid #203744;border-radius:4px;font-size:8px;font-weight:800;letter-spacing:.8px}
-#worldLegend span:nth-child(1){color:#ff7777}#worldLegend span:nth-child(2){color:#65d9a7}#worldLegend span:nth-child(3){color:#73aaff}
-#hint{position:absolute;right:18px;bottom:15px;color:#7893a3;font-size:9px;letter-spacing:1px}
-#modelType{font-size:9px;color:#70dcd1;letter-spacing:2px;font-weight:800;margin-bottom:7px}
-#modelTitle{font-size:19px;font-weight:800;letter-spacing:1.2px}
-#modelSub{font-size:10px;color:#7f9aaa;margin-top:6px}
-#hint{position:absolute;right:18px;bottom:15px;color:#7893a3;font-size:9px;letter-spacing:1px}
-#toolbar{position:absolute;right:16px;top:16px;display:flex;gap:6px;pointer-events:auto}
 button{border:1px solid #294353;background:rgba(12,28,39,.88);color:#c9dbe3;border-radius:5px;padding:8px 10px;font-size:9px;font-weight:800;letter-spacing:.7px;cursor:pointer}
 button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f}
 #gallery{display:flex;align-items:stretch;gap:8px;padding:10px 14px 12px;overflow-x:auto;border-top:1px solid #203746;background:rgba(5,13,20,.92)}
@@ -48,7 +19,7 @@ button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f
 .model-card .num{font-size:9px;color:#5d9d9a;letter-spacing:1.5px}.model-card .name{font-size:10px;line-height:1.35;color:#c9d9e1;font-weight:800;letter-spacing:.4px}
 .model-card.selected{border-color:#57d8ce;background:linear-gradient(145deg,#173a3b,#10232d);box-shadow:inset 0 0 0 1px #57d8ce33}
 #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#071018cc;color:#75e4d7;font-size:10px;letter-spacing:2px;font-weight:800;pointer-events:none}
-@media(max-width:700px){#modelTitle{font-size:15px}.model-card{min-width:115px}#toolbar{top:auto;bottom:42px;right:10px;flex-wrap:wrap;justify-content:flex-end}header{padding:0 10px}}
+@media(max-width:900px){header{gap:7px;padding:0 9px}.brand{font-size:9px;letter-spacing:1.2px}.heading{font-size:9px;letter-spacing:.8px}#toolbar{gap:3px}button{padding:7px 6px;font-size:8px}.pill{display:none}}@media(max-width:620px){header{flex-wrap:wrap;height:auto;min-height:54px;justify-content:center}.brand,.heading{display:none}#toolbar{order:0}#modelName{display:none}}
 </style>
 </head>
 <script>
@@ -76,10 +47,8 @@ window.setDroneModels = function (models) {
 };
 </script>
 <body><div id="app">
-<header><span class="brand">AEROS / 3D LAB</span><span class="heading">DRONE MODEL GALLERY</span><span class="spacer"></span><span id="modelName">MODEL LIBRARY</span><span class="pill">GLB / PBR</span></header>
-<section id="stage"><div id="modelInfo"><div id="modelType">VEHICLE PLATFORM</div><div id="modelTitle">SELECT A DRONE</div><div id="modelSub">Original GLB geometry · materials · scene hierarchy</div></div>
-<div id="toolbar"><button id="autoBtn" class="active">AUTO ROTATE</button><button id="wireBtn">WIREFRAME</button><button data-view="front">FRONT</button><button data-view="side">SIDE</button><button data-view="top">TOP</button><button id="resetBtn">RESET</button></div>
-<div id="droneTrackingHud" aria-hidden="true">
+<header><span class="brand">AEROS / 3D LAB</span><span class="heading">DRONE MODEL GALLERY</span><span class="spacer"></span><div id="toolbar"><button id="autoBtn" class="active">AUTO ROTATE</button><button id="wireBtn">WIREFRAME</button><button data-view="front">FRONT</button><button data-view="side">SIDE</button><button data-view="top">TOP</button><button id="resetBtn">RESET</button></div><span id="modelName">MODEL LIBRARY</span><span class="pill">GLB / PBR</span></header>
+<section id="stage">
 <div id="trackFrame">
 <i class="trackCorner tl"></i><i class="trackCorner tr"></i><i class="trackCorner bl"></i><i class="trackCorner br"></i>
 <div id="trackReticle"><i class="reticleRing"></i><i class="reticleDiamond"></i><i class="reticleTick top"></i><i class="reticleTick right"></i><i class="reticleTick bottom"></i><i class="reticleTick left"></i></div>
@@ -89,8 +58,7 @@ window.setDroneModels = function (models) {
 <div class="trackGroup"><div class="trackLabel">VELOCITY · X / Y / Z</div><div class="trackValue" id="velReadout">+0.00 / +0.00 / +0.00 <em>M/S</em></div></div>
 <div class="trackGroup"><div class="trackLabel">ATTITUDE · R / P / Y</div><div class="trackValue" id="attReadout">+0.0° / +0.0° / +0.0°</div></div>
 </div>
-</div>
-<div id="hint">DRAG TO ORBIT &nbsp;·&nbsp; SCROLL TO ZOOM &nbsp;·&nbsp; RIGHT DRAG TO PAN</div><div id="loading">LOADING DRONE LIBRARY…</div></section>
+<div id="loading">LOADING DRONE LIBRARY…</div></section>
 <nav id="gallery"></nav></div>
 <script type="module">
 import * as THREE from './three.module.min.js';
