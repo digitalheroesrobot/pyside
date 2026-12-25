@@ -262,6 +262,40 @@ function animateFlight(dt){
  rotorRpm=THREE.MathUtils.damp(rotorRpm,rpmTarget,3.0,dt);
  rotors.forEach(r=>r.mesh.rotateY(rotorRpm*dt*r.dir));
 }
+
+const fpvCanvas=document.createElement('canvas');
+fpvCanvas.width=640;fpvCanvas.height=400;
+const fpvRenderer=new THREE.WebGLRenderer({canvas:fpvCanvas,antialias:true,alpha:false,powerPreference:'low-power',preserveDrawingBuffer:true});
+fpvRenderer.setPixelRatio(1);fpvRenderer.outputColorSpace=THREE.SRGBColorSpace;
+fpvRenderer.toneMapping=THREE.ACESFilmicToneMapping;fpvRenderer.toneMappingExposure=1.15;
+const fpvCamera=new THREE.PerspectiveCamera(78,fpvCanvas.width/fpvCanvas.height,.03,10000);
+const fpvForwardFix=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
+let fpvMount=null;
+function resolveFpvMount(){
+ if(!current)return null;
+ let named=null;
+ current.traverse(o=>{if(!named&&/(fpv.?camera|camera.?mount|gimbal.?camera|camera|lens)/i.test(o.name||''))named=o;});
+ return named||current;
+}
+window.captureFpvFrame=function(){
+ if(!current)return null;
+ fpvMount=fpvMount&&fpvMount.parent?fpvMount:resolveFpvMount();
+ if(!fpvMount)return null;
+ current.updateMatrixWorld(true);
+ const position=fpvMount.getWorldPosition(new THREE.Vector3());
+ const rotation=fpvMount.getWorldQuaternion(new THREE.Quaternion());
+ if(fpvMount===current){
+   const forward=new THREE.Vector3(0,0,1).applyQuaternion(rotation);
+   position.addScaledVector(forward,Math.max(.08,droneDimensions.z*.48));
+ }else{
+   position.add(new THREE.Vector3(0,0,.025).applyQuaternion(rotation));
+ }
+ fpvCamera.position.copy(position);
+ fpvCamera.quaternion.copy(rotation).multiply(fpvForwardFix);
+ fpvRenderer.render(scene,fpvCamera);
+ return fpvCanvas.toDataURL('image/jpeg',.72);
+};
+
 const loader=new GLTFLoader();
 let terrainRoots=[],terrainLoadToken=0;
 window.__aerosApplyTerrainModels=function(items){
@@ -350,7 +384,7 @@ function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSiz
 function setCamera(view){if(!current)return;const d=radius*1.12;if(view==='front')spherical.set(d,Math.PI/2,Math.PI/2);else if(view==='side')spherical.set(d,Math.PI/2,0.001);else if(view==='top')spherical.set(d,.001,0);else spherical.set(d,.98,.78);updateCamera()}
 function updateCamera(){camera.position.setFromSpherical(spherical).add(target);camera.lookAt(target)}
 function clearModel(){if(current){scene.remove(current);current.traverse(o=>{if(o.geometry)o.geometry.dispose()})}current=null;mixer=null}
-function showModel(i){if(!models[i])return;const entry=models[i];loading.style.display='flex';loading.textContent='LOADING / '+entry.title.toUpperCase();clearModel();
+function showModel(i){if(!models[i])return;const entry=models[i];fpvMount=null;loading.style.display='flex';loading.textContent='LOADING / '+entry.title.toUpperCase();clearModel();
 loader.load(entry.url,gltf=>{current=gltf.scene;current.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.side=THREE.DoubleSide})}}});
 const box=new THREE.Box3().setFromObject(current),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());current.position.sub(center);
 current.scale.setScalar(1.0); // glTF linear units are meters; preserve the authored physical scale.
