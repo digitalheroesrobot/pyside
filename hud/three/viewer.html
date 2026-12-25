@@ -12,27 +12,28 @@ header{display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #2
 #stage{position:relative;min-height:0;overflow:hidden}#stage>canvas{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;outline:none}#toolbar{display:flex;align-items:center;gap:5px;pointer-events:auto}#loading{z-index:5}
 #overlay{position:absolute;inset:0;pointer-events:none}
 #droneTrackingHud{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;font-family:Inter,'Segoe UI',sans-serif;color:#e2f4cf}
-#trackFrame{position:absolute;display:none;border:1px solid rgba(174,205,112,.28);background:linear-gradient(135deg,rgba(42,61,28,.05),transparent 30%,transparent 70%,rgba(42,61,28,.05));filter:drop-shadow(0 0 5px rgba(155,197,83,.24))}
-.trackCorner{position:absolute;width:21px;height:21px;border-color:#c7e879;border-style:solid;filter:drop-shadow(0 0 4px rgba(183,230,95,.55))}
+#trackFrame{position:absolute;display:none;border:1px solid rgba(76,225,245,.20);background:linear-gradient(135deg,rgba(28,219,255,.035),transparent 24%,transparent 76%,rgba(28,219,255,.035));filter:drop-shadow(0 0 7px rgba(36,220,255,.20))}
+.trackCorner{position:absolute;width:25px;height:25px;border-color:#54edff;border-style:solid;filter:drop-shadow(0 0 5px rgba(65,231,255,.9))}
 .trackCorner.tl{left:-1px;top:-1px;border-width:2px 0 0 2px}.trackCorner.tr{right:-1px;top:-1px;border-width:2px 2px 0 0}
 .trackCorner.bl{left:-1px;bottom:-1px;border-width:0 0 2px 2px}.trackCorner.br{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
-#trackReticle{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%);display:block;filter:drop-shadow(0 0 5px rgba(190,235,111,.65))}
-.reticleRing{position:absolute;inset:8px;border:1px solid rgba(201,235,131,.88);border-radius:50%}
-.reticleRing:before{content:'';position:absolute;inset:6px;border:1px dashed rgba(201,235,131,.65);border-radius:50%}
-.reticleDiamond{position:absolute;left:22px;top:22px;width:10px;height:10px;border:1.5px solid #f0d477;transform:rotate(45deg);background:rgba(190,211,104,.16)}
-.reticleTick{position:absolute;background:#c9e982;opacity:.95}
-.reticleTick.top,.reticleTick.bottom{width:1px;height:9px;left:26px}.reticleTick.top{top:0}.reticleTick.bottom{bottom:0}
-.reticleTick.left,.reticleTick.right{height:1px;width:9px;top:26px}.reticleTick.left{left:0}.reticleTick.right{right:0}
-#trackData{position:absolute;left:9px;right:9px;bottom:9px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;pointer-events:none;text-shadow:0 1px 3px rgba(0,8,14,.9)}
-.trackTag{position:absolute;left:10px;top:9px;font-size:8px;letter-spacing:2px;font-weight:900;color:rgba(191,231,239,.88);padding:4px 7px;border:1px solid rgba(117,207,218,.28);background:rgba(5,19,27,.34);border-radius:2px}
-.trackGroup{min-width:0;margin:0;padding:7px 7px 6px;border:1px solid rgba(139,190,198,.22);border-top:2px solid var(--hud-accent);background:linear-gradient(145deg,rgba(7,24,33,.78),rgba(9,24,31,.48));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);box-shadow:inset 0 0 12px rgba(75,180,190,.045)}
-.trackGroup:nth-of-type(2){--hud-accent:#58d9e8;border-color:rgba(88,217,232,.27)}
-.trackGroup:nth-of-type(3){--hud-accent:#8cdda0;border-color:rgba(140,221,160,.25)}
-.trackGroup:nth-of-type(4){--hud-accent:#f0c66e;border-color:rgba(240,198,110,.26)}
-.trackLabel{font-size:7px;letter-spacing:1.15px;color:var(--hud-accent);font-weight:900;white-space:nowrap;margin-bottom:5px}
-.trackValue{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(8px,1.05vw,10px);line-height:1.35;font-weight:800;letter-spacing:-.25px;color:#edf8fa;font-variant-numeric:tabular-nums;white-space:nowrap}
-.trackValue em{font-style:normal;color:var(--hud-accent);font-size:7px;margin-left:2px}
-@media(max-width:520px){#trackData{left:5px;right:5px;bottom:5px;gap:3px}.trackGroup{padding:5px 4px}.trackLabel{font-size:6px;letter-spacing:.55px}.trackValue{font-size:7px}.trackTag{font-size:7px;top:6px;left:6px}}
+#trackReticle{position:absolute;left:50%;top:50%;width:62px;height:62px;transform:translate(-50%,-50%);display:block;filter:drop-shadow(0 0 7px rgba(65,239,255,.8))}
+.reticleRing{position:absolute;inset:9px;border:1px solid rgba(83,239,255,.95);border-radius:50%}
+.reticleRing:before{content:'';position:absolute;inset:7px;border:1px dashed rgba(83,239,255,.72);border-radius:50%}
+.reticleDiamond{position:absolute;left:25px;top:25px;width:12px;height:12px;border:1.5px solid #f7fbff;transform:rotate(45deg);background:rgba(61,235,255,.22);box-shadow:0 0 9px rgba(65,239,255,.9)}
+.reticleTick{position:absolute;background:#64f2ff;opacity:1;box-shadow:0 0 5px rgba(65,239,255,.9)}
+.reticleTick.top,.reticleTick.bottom{width:1px;height:10px;left:30px}.reticleTick.top{top:0}.reticleTick.bottom{bottom:0}
+.reticleTick.left,.reticleTick.right{height:1px;width:10px;top:30px}.reticleTick.left{left:0}.reticleTick.right{right:0}
+#trackData{position:absolute;left:14px;right:14px;bottom:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;pointer-events:none;text-shadow:0 0 8px rgba(0,0,0,.95),0 1px 3px #000}
+.trackGroup{--hud-accent:#53eaff;position:relative;min-width:0;margin:0;padding:5px 8px 5px 12px;border:0;border-left:2px solid var(--hud-accent);background:linear-gradient(90deg,rgba(20,210,240,.10),transparent 78%);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.trackGroup:before{content:'';position:absolute;left:-2px;top:0;width:31px;height:1px;background:var(--hud-accent);box-shadow:0 0 8px var(--hud-accent)}
+.trackGroup:after{content:'············';position:absolute;right:5px;top:5px;color:var(--hud-accent);font:700 8px/1 ui-monospace,monospace;letter-spacing:2px;opacity:.7}
+.trackGroup:nth-of-type(2){--hud-accent:#55eaff}
+.trackGroup:nth-of-type(3){--hud-accent:#a7ff54}
+.trackGroup:nth-of-type(4){--hud-accent:#ffbd58}
+.trackLabel{font-size:9px;letter-spacing:2px;color:var(--hud-accent);font-weight:900;white-space:nowrap;margin-bottom:7px;text-shadow:0 0 9px rgba(83,234,255,.65)}
+.trackValue{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(11px,1.35vw,15px);line-height:1.3;font-weight:800;letter-spacing:-.35px;color:var(--hud-accent);font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 7px rgba(83,234,255,.65),0 0 16px rgba(83,234,255,.35)}
+.trackValue em{font-style:normal;color:#f5fbff;font-size:9px;margin-left:3px;letter-spacing:1px}
+@media(max-width:620px){#trackData{left:6px;right:6px;bottom:6px;gap:5px}.trackGroup{padding:4px 3px 4px 7px}.trackGroup:after{display:none}.trackLabel{font-size:7px;letter-spacing:.8px;margin-bottom:5px}.trackValue{font-size:clamp(7px,1.7vw,10px)}.trackValue em{font-size:6px}.trackCorner{width:17px;height:17px}}
 #worldLegend{display:none}
 button{border:1px solid #294353;background:rgba(12,28,39,.88);color:#c9dbe3;border-radius:5px;padding:8px 10px;font-size:9px;font-weight:800;letter-spacing:.7px;cursor:pointer}
 button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f}
@@ -182,8 +183,8 @@ function animateFlight(dt){
   telemetryElapsed+=dt;
   if(telemetryElapsed>=.1){
    telemetryElapsed=0;
-   readout("posReadout",fmt3(worldX,worldY,worldZ,""));
-   readout("velReadout",fmt3(velocity[0],velocity[1],velocity[2],""));
+   readout("posReadout",fmt3(worldX,worldY,worldZ,"M"));
+   readout("velReadout",fmt3(velocity[0],velocity[1],velocity[2],"M/S"));
    readout("attReadout",fmt3(roll*180/Math.PI,pitch*180/Math.PI,yaw*180/Math.PI,"°"));
   }
   target.lerp(current.position,1-Math.exp(-2.4*dt));updateCamera();
@@ -253,8 +254,8 @@ function animateFlight(dt){
  telemetryElapsed+=dt;
  if(telemetryElapsed>=.1){
   telemetryElapsed=0;
-  readout("posReadout",fmt3(flightX,-flightZ,verticalNow,""));
-  readout("velReadout",fmt3(velocityX,-velocityZ,verticalVelocity,""));
+  readout("posReadout",fmt3(flightX,-flightZ,verticalNow,"M"));
+  readout("velReadout",fmt3(velocityX,-velocityZ,verticalVelocity,"M/S"));
   readout("attReadout",fmt3(current.rotation.z*180/Math.PI,current.rotation.x*180/Math.PI,smoothYaw*180/Math.PI,"°"));
  }
  // Follow the vehicle smoothly without introducing a camera snap.
