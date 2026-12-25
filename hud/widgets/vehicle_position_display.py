@@ -168,24 +168,7 @@ class _WorldTrajectoryView(QWidget):
             dz = point[2] - current[2]
             return QPointF(cx + (dx - dy) * sx, ground_y + (dx + dy) * sy - dz * sz)
 
-        # Subtle technical scan lines and world XY ground grid.
-        p.setPen(QPen(QColor(50, 133, 158, 24), 1))
-        for y in range(8, h, 8):
-            p.drawLine(0, y, w, y)
-
-        grid_extent = 12
-        for offset in range(-grid_extent, grid_extent + 1, 2):
-            major = offset % 4 == 0
-            color = QColor(67, 193, 218, 78 if major else 38)
-            p.setPen(QPen(color, 1.0 if major else 0.65))
-            p.drawLine(
-                project((current[0] + offset, current[1] - grid_extent, 0)),
-                project((current[0] + offset, current[1] + grid_extent, 0)),
-            )
-            p.drawLine(
-                project((current[0] - grid_extent, current[1] + offset, 0)),
-                project((current[0] + grid_extent, current[1] + offset, 0)),
-            )
+        # Keep the scene clean: no ground-plane grid or scan-line overlay.
 
         # Highlight the world axes through the current ground projection.
         origin_ground = project((current[0], current[1], 0))
