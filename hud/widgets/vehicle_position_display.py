@@ -5,8 +5,14 @@ import os
 
 from PySide6.QtCore import QSize, QUrl
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
-    QVBoxLayout, QWidget,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
 )
 
 try:
@@ -128,7 +134,9 @@ class VehiclePositionDisplay(QWidget):
         layout.addLayout(toolbar)
 
         self.status = QLabel("MAP INITIALIZING · ENTER GPS HOME COORDINATES")
-        self.status.setStyleSheet("color:#f0c56b;font:700 8px monospace;letter-spacing:1px;")
+        self.status.setStyleSheet(
+            "color:#f0c56b;font:700 8px monospace;letter-spacing:1px;"
+        )
         layout.addWidget(self.status)
 
         self.web = None
@@ -171,14 +179,22 @@ class VehiclePositionDisplay(QWidget):
         try:
             lat = float(self.lat_input.text().strip())
             lon = float(self.lon_input.text().strip())
-            if not (math.isfinite(lat) and math.isfinite(lon)
-                    and -90 <= lat <= 90 and -180 <= lon <= 180):
+            if not (
+                math.isfinite(lat)
+                and math.isfinite(lon)
+                and -90 <= lat <= 90
+                and -180 <= lon <= 180
+            ):
                 raise ValueError
         except ValueError:
-            self.status.setText("ENTER VALID HOME LATITUDE (-90..90) AND LONGITUDE (-180..180)")
+            self.status.setText(
+                "ENTER VALID HOME LATITUDE (-90..90) AND LONGITUDE (-180..180)"
+            )
             return
         self._home = (lat, lon)
-        self.status.setText(f"GPS HOME SET · {lat:.6f}, {lon:.6f} · SIMULATED ENU TRACK")
+        self.status.setText(
+            f"GPS HOME SET · {lat:.6f}, {lon:.6f} · SIMULATED ENU TRACK"
+        )
         self._publish_home()
         self._publish_position()
 
