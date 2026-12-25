@@ -71,7 +71,9 @@ class DroneCommandPage(QWidget):
         self._fpv_request_pending = False
         self._fpv_timer = QTimer(self)
         self._fpv_timer.timeout.connect(self._request_fpv_frame)
-        self._fpv_timer.start(66)  # ~15 FPS FPV preview; flight simulation remains 30 Hz
+        self._fpv_timer.start(
+            66
+        )  # ~15 FPS FPV preview; flight simulation remains 30 Hz
 
     def eventFilter(self, watched, event):
         if event.type() in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
