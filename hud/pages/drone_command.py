@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from hud.components import Drone3DView, HudButton, StatusPill, TelemetryCard
 from hud.widgets.panels import EyebrowLabel, MetricTile, StatusRow, ValueLabel, HudPanel
 from hud.widgets.primary_flight_display import PrimaryFlightDisplay
+from hud.widgets.vehicle_position_display import VehiclePositionDisplay
 from hud.simulation.quadrotor import QuadrotorSimulator
 from hud.simulation.flight_controller import PositionHoldController
 from hud.simulation.environment import BatteryModel
@@ -245,18 +246,10 @@ class DroneCommandPage(QWidget):
         left.addWidget(flight_panel)
 
         position_panel, position_box = self._panel(
-            "Vehicle position", "WORLD XYZ / FORWARD · RIGHT · UP"
+            "Vehicle position", "WORLD FRAME / X FORWARD · Y RIGHT · Z UP"
         )
-        self.position_labels = {}
-        for axis, title in (
-            ("x", "EAST  /  X"),
-            ("y", "NORTH  /  Y"),
-            ("z", "UP  /  Z"),
-        ):
-            position_box.addWidget(self._eyebrow(title))
-            value = self._value_label("+0.000 m", "#dceaf0", 13)
-            position_box.addWidget(value)
-            self.position_labels[axis] = value
+        self.position_display = VehiclePositionDisplay()
+        position_box.addWidget(self.position_display)
         left.addWidget(position_panel)
         left.addStretch(1)
 
@@ -800,8 +793,7 @@ class DroneCommandPage(QWidget):
             armed=self._armed,
             flight_mode=self._flight_mode,
         )
-        for axis, value in zip(("x", "y", "z"), state.position):
-            self.position_labels[axis].setText(f"{value:+.3f} m")
+        self.position_display.set_position(state.position, self._heading)
         self.battery.set_value(str(battery))
         self.battery.set_progress(battery)
         self.attitude.setText(
