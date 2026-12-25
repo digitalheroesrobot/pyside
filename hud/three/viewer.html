@@ -39,6 +39,13 @@ button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f
 /* Classic-script bridge is available before the Three.js ES module finishes loading. */
 window.__aerosPendingFlightState = null;
 window.__aerosPendingModels = null;
+window.__aerosPendingTerrainModels = null;
+window.setTerrainModels = function (items) {
+  window.__aerosPendingTerrainModels = items || [];
+  if (typeof window.__aerosApplyTerrainModels === 'function') {
+    window.__aerosApplyTerrainModels(window.__aerosPendingTerrainModels);
+  }
+};
 window.setFlightState = function (state) {
   window.__aerosPendingFlightState = state;
   if (typeof window.__aerosApplyFlightState === 'function') {
@@ -74,7 +81,7 @@ import * as THREE from './three.module.min.js';
 import {GLTFLoader} from './GLTFLoader.js';
 const stage=document.getElementById('stage'), loading=document.getElementById('loading');
 const scene=new THREE.Scene(); scene.background=null;
-const camera=new THREE.PerspectiveCamera(34,1,.01,1000); camera.position.set(4.4,3.0,5.2);
+const camera=new THREE.PerspectiveCamera(34,1,.01,1000000); camera.position.set(4.4,3.0,5.2);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
@@ -251,7 +258,7 @@ function animateFlight(dt){
 }
 const loader=new GLTFLoader();
 let terrainRoots=[],terrainLoadToken=0;
-window.setTerrainModels=function(items){
+window.__aerosApplyTerrainModels=function(items){
  const token=++terrainLoadToken;
  terrainRoots.forEach(root=>{scene.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose()})});
  terrainRoots=[];
@@ -279,19 +286,48 @@ window.setTerrainModels=function(items){
   const worldBox=new THREE.Box3().setFromObject(terrain);
   const center=worldBox.getCenter(new THREE.Vector3());
   const p=entry.position||[0,-1.42,0];
-  terrain.position.set(
-   (Number(p[0])||0)-center.x,
-   (Number(p[1])||-1.42)-worldBox.min.y,
-   (Number(p[2])||0)-center.z
+  terrain.position.x=(Number(p[0])||0)-center.x;
+  terrain.position.z=(Number(p[2])||0)-center.z;
+  terrain.position.y=0;
+  terrain.updateMatrixWorld(true);
+
+  // Align the terrain surface directly beneath the UAV world origin.
+  // Aligning the lowest mesh vertex would bury the UAV on elevated terrain.
+  const alignedBox=new THREE.Box3().setFromObject(terrain);
+  const raycaster=new THREE.Raycaster(
+    new THREE.Vector3(0,alignedBox.max.y+Math.max(100,alignedBox.getSize(new THREE.Vector3()).y),0),
+    new THREE.Vector3(0,-1,0),0,Infinity
   );
-  terrain.traverse(o=>{if(o.isMesh){o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.side=THREE.DoubleSide})}}});
-  terrainRoots.push(terrain);scene.add(terrain);
+  const terrainMeshes=[];
+  terrain.traverse(o=>{
+    if(o.isMesh){
+      o.receiveShadow=true;
+      terrainMeshes.push(o);
+      if(o.material){
+        const mats=Array.isArray(o.material)?o.material:[o.material];
+        mats.forEach(m=>{m.side=THREE.DoubleSide});
+      }
+    }
+  });
+  const groundHit=raycaster.intersectObjects(terrainMeshes,true)[0];
+  const groundHeight=groundHit?groundHit.point.y:alignedBox.min.y;
+  terrain.position.y=(Number(p[1])||-1.42)-groundHeight;
+  terrain.updateMatrixWorld(true);
+  const finalBox=new THREE.Box3().setFromObject(terrain);
+  terrainRoots.push(terrain);
+  scene.add(terrain);
+  camera.far=Math.max(1000000,finalBox.getSize(new THREE.Vector3()).length()*2);
+  camera.updateProjectionMatrix();
   loading.style.display='none';
+  const finalSize=finalBox.getSize(new THREE.Vector3());
   document.getElementById('modelSub').textContent=
-    'TERRAIN ENVIRONMENT · '+(worldBox.getSize(new THREE.Vector3()).x/1000).toFixed(2)+
-    ' KM × '+(worldBox.getSize(new THREE.Vector3()).z/1000).toFixed(2)+' KM · '+entry.source_format;
+    'TERRAIN ENVIRONMENT · '+(finalSize.x/1000).toFixed(2)+
+    ' KM × '+(finalSize.z/1000).toFixed(2)+' KM · GROUND DATUM ALIGNED · '+entry.source_format;
  },undefined,error=>{if(token!==terrainLoadToken)return;loading.textContent='TERRAIN LOAD ERROR / '+entry.title.toUpperCase();console.error('Terrain model load failed:',entry.title,error)});
 };
+if(window.__aerosPendingTerrainModels){
+  window.__aerosApplyTerrainModels(window.__aerosPendingTerrainModels);
+}
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
 function setCamera(view){if(!current)return;const d=radius*1.12;if(view==='front')spherical.set(d,Math.PI/2,Math.PI/2);else if(view==='side')spherical.set(d,Math.PI/2,0.001);else if(view==='top')spherical.set(d,.001,0);else spherical.set(d,.98,.78);updateCamera()}
 function updateCamera(){camera.position.setFromSpherical(spherical).add(target);camera.lookAt(target)}
