@@ -111,10 +111,14 @@ class PrimaryFlightDisplay(QWidget):
         p.setPen(QPen(QColor(self.YELLOW), 2.2))
         p.drawLine(QPointF(17, 22), QPointF(27, 22))
         self._text(p, 43, 20, "AEROS  /  PRIMARY FLIGHT", 10, self.TEXT, True)
-        self._text(p, 43, 33, "ATTITUDE  ·  NAVIGATION  ·  FLIGHT STATE", 7, self.MUTED, True)
+        self._text(
+            p, 43, 33, "ATTITUDE  ·  NAVIGATION  ·  FLIGHT STATE", 7, self.MUTED, True
+        )
         status_color = self.YELLOW if self._armed else self.MUTED
         status_fill = "#3a3020" if self._armed else "#172c36"
-        self._rounded_panel(p, QRectF(w - 180, 9, 169, 28), status_fill, status_color, 13)
+        self._rounded_panel(
+            p, QRectF(w - 180, 9, 169, 28), status_fill, status_color, 13
+        )
         self._text(
             p,
             w - 171,
@@ -257,7 +261,15 @@ class PrimaryFlightDisplay(QWidget):
         # Heading ribbon: compass convention, increasing clockwise.
         heading_rect = QRectF(11, h - 78, w - 22, 38)
         self._rounded_panel(p, heading_rect, "#102b38", "#3b6270", 6)
-        self._text(p, heading_rect.left() + 9, heading_rect.top() + 15, "HDG", 7, self.MUTED, True)
+        self._text(
+            p,
+            heading_rect.left() + 9,
+            heading_rect.top() + 15,
+            "HDG",
+            7,
+            self.MUTED,
+            True,
+        )
         heading_center = w * 0.5
         p.setPen(QPen(QColor("#6e8994"), 1))
         p.drawLine(
@@ -304,7 +316,13 @@ class PrimaryFlightDisplay(QWidget):
             True,
         )
         self._text(
-            p, w - 145, footer_y, f"↕ V/S {self._vertical_speed:+.2f} m/s", 8, self.CYAN, True
+            p,
+            w - 145,
+            footer_y,
+            f"↕ V/S {self._vertical_speed:+.2f} m/s",
+            8,
+            self.CYAN,
+            True,
         )
         self._rounded_panel(p, QRectF(w - 53, 50, 42, 18), "#332d1d", "#8d7842", 8)
         self._text(p, w - 45, 63, "SIM", 7, self.YELLOW, True)
@@ -317,7 +335,9 @@ class PrimaryFlightDisplay(QWidget):
         p.setBrush(QColor(self.CYAN))
         p.drawEllipse(QPointF(rect.left() + 8, rect.top() + 10), 2.3, 2.3)
         self._text(p, rect.left() + 14, rect.top() + 13, title, 8, self.TEXT, True)
-        self._text(p, rect.left() + 6, rect.top() + 27, unit.upper(), 7, self.MUTED, True)
+        self._text(
+            p, rect.left() + 6, rect.top() + 27, unit.upper(), 7, self.MUTED, True
+        )
         center_y = rect.center().y()
         spacing = 24.0
         step = 1.0 if "GS" in title else 0.5
