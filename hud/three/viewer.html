@@ -12,20 +12,26 @@ header{display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #2
 #stage{position:relative;min-height:0;overflow:hidden}#stage>canvas{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;outline:none}#modelInfo,#toolbar,#hint{z-index:2}#loading{z-index:5}
 #overlay{position:absolute;inset:0;pointer-events:none}
 #modelInfo{position:absolute;left:20px;top:18px;text-shadow:0 2px 12px #0008}
-#droneTrackingHud{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;font-family:Inter,'Segoe UI',sans-serif;color:#d9fff9}
-#trackFrame{position:absolute;display:none;border:1px solid rgba(92,238,220,.2);filter:drop-shadow(0 0 5px rgba(34,230,207,.42))}
-.trackCorner{position:absolute;width:17px;height:17px;border-color:#78f5e4;border-style:solid;filter:drop-shadow(0 0 4px #35d9c5)}
+#droneTrackingHud{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;font-family:Inter,'Segoe UI',sans-serif;color:#e2f4cf}
+#trackFrame{position:absolute;display:none;border:1px solid rgba(174,205,112,.28);background:linear-gradient(135deg,rgba(42,61,28,.06),transparent 28%,transparent 72%,rgba(42,61,28,.06));filter:drop-shadow(0 0 5px rgba(155,197,83,.24))}
+.trackCorner{position:absolute;width:21px;height:21px;border-color:#c7e879;border-style:solid;filter:drop-shadow(0 0 4px rgba(183,230,95,.55))}
 .trackCorner.tl{left:-1px;top:-1px;border-width:2px 0 0 2px}.trackCorner.tr{right:-1px;top:-1px;border-width:2px 2px 0 0}
 .trackCorner.bl{left:-1px;bottom:-1px;border-width:0 0 2px 2px}.trackCorner.br{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
-#trackReticle{position:absolute;width:24px;height:24px;border:1px solid rgba(112,245,225,.82);border-radius:50%;transform:translate(-50%,-50%);display:none;filter:drop-shadow(0 0 4px #35d9c5)}
-#trackReticle:before,#trackReticle:after{content:'';position:absolute;background:#8affeb;opacity:.9}
-#trackReticle:before{width:34px;height:1px;left:-6px;top:11px}#trackReticle:after{height:34px;width:1px;left:11px;top:-6px}
-#trackData{position:absolute;display:none;left:15px;top:13px;right:15px;pointer-events:none;text-shadow:0 1px 4px rgba(0,18,25,.95),0 0 8px rgba(0,18,25,.85)}
-.trackTag{font-size:8px;letter-spacing:1.8px;font-weight:900;color:#75f0dc;margin-bottom:7px}
+#trackReticle{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%);display:block;filter:drop-shadow(0 0 5px rgba(190,235,111,.65))}
+.reticleRing{position:absolute;inset:8px;border:1px solid rgba(201,235,131,.88);border-radius:50%}
+.reticleRing:before{content:'';position:absolute;inset:6px;border:1px dashed rgba(201,235,131,.65);border-radius:50%}
+.reticleDiamond{position:absolute;left:22px;top:22px;width:10px;height:10px;border:1.5px solid #f0d477;transform:rotate(45deg);background:rgba(190,211,104,.16)}
+.reticleTick{position:absolute;background:#c9e982;opacity:.95}
+.reticleTick.top,.reticleTick.bottom{width:1px;height:9px;left:26px}
+.reticleTick.top{top:0}.reticleTick.bottom{bottom:0}
+.reticleTick.left,.reticleTick.right{height:1px;width:9px;top:26px}
+.reticleTick.left{left:0}.reticleTick.right{right:0}
+#trackData{position:absolute;display:block;left:17px;top:14px;right:17px;pointer-events:none;text-shadow:0 1px 4px rgba(0,12,5,.95),0 0 9px rgba(0,12,5,.9)}
+.trackTag{font-size:8px;letter-spacing:2px;font-weight:900;color:#d3ed83;margin-bottom:8px}
 .trackGroup{margin-top:6px}
-.trackLabel{font-size:8px;letter-spacing:1.2px;color:#79cfc9;font-weight:900}
-.trackValue{font-size:11px;line-height:1.5;font-weight:900;letter-spacing:.25px;color:#eafffc;font-variant-numeric:tabular-nums;white-space:nowrap}
-.trackValue em{font-style:normal;color:#65f5dc;font-size:8px;margin-left:3px}
+.trackLabel{font-size:8px;letter-spacing:1.35px;color:#a9c77b;font-weight:900}
+.trackValue{font-size:11px;line-height:1.5;font-weight:900;letter-spacing:.25px;color:#f0f7df;font-variant-numeric:tabular-nums;white-space:nowrap}
+.trackValue em{font-style:normal;color:#e6ca70;font-size:8px;margin-left:3px}
 #worldLegend{display:none}
 #worldLegend{position:absolute;left:18px;bottom:15px;z-index:3;display:flex;gap:10px;padding:6px 9px;background:#071018c9;border:1px solid #203744;border-radius:4px;font-size:8px;font-weight:800;letter-spacing:.8px}
 #worldLegend span:nth-child(1){color:#ff7777}#worldLegend span:nth-child(2){color:#65d9a7}#worldLegend span:nth-child(3){color:#73aaff}
@@ -74,14 +80,16 @@ window.setDroneModels = function (models) {
 <section id="stage"><div id="modelInfo"><div id="modelType">VEHICLE PLATFORM</div><div id="modelTitle">SELECT A DRONE</div><div id="modelSub">Original GLB geometry · materials · scene hierarchy</div></div>
 <div id="toolbar"><button id="autoBtn" class="active">AUTO ROTATE</button><button id="wireBtn">WIREFRAME</button><button data-view="front">FRONT</button><button data-view="side">SIDE</button><button data-view="top">TOP</button><button id="resetBtn">RESET</button></div>
 <div id="droneTrackingHud" aria-hidden="true">
-<div id="trackFrame"><i class="trackCorner tl"></i><i class="trackCorner tr"></i><i class="trackCorner bl"></i><i class="trackCorner br"></i></div>
-<div id="trackReticle"></div>
+<div id="trackFrame">
+<i class="trackCorner tl"></i><i class="trackCorner tr"></i><i class="trackCorner bl"></i><i class="trackCorner br"></i>
+<div id="trackReticle"><i class="reticleRing"></i><i class="reticleDiamond"></i><i class="reticleTick top"></i><i class="reticleTick right"></i><i class="reticleTick bottom"></i><i class="reticleTick left"></i></div>
 <div id="trackData">
 <div class="trackTag">UAV / LIVE TRACK</div>
 <div class="trackGroup"><div class="trackLabel">POSITION · X / Y / Z</div><div class="trackValue" id="posReadout">+0.00 / +0.00 / +0.00 <em>M</em></div></div>
 <div class="trackGroup"><div class="trackLabel">VELOCITY · X / Y / Z</div><div class="trackValue" id="velReadout">+0.00 / +0.00 / +0.00 <em>M/S</em></div></div>
 <div class="trackGroup"><div class="trackLabel">ATTITUDE · R / P / Y</div><div class="trackValue" id="attReadout">+0.0° / +0.0° / +0.0°</div></div>
-</div></div>
+</div>
+</div>
 <div id="hint">DRAG TO ORBIT &nbsp;·&nbsp; SCROLL TO ZOOM &nbsp;·&nbsp; RIGHT DRAG TO PAN</div><div id="loading">LOADING DRONE LIBRARY…</div></section>
 <nav id="gallery"></nav></div>
 <script type="module">
@@ -372,35 +380,33 @@ loading.style.display='none';},undefined,error=>{loading.textContent='MODEL LOAD
 let droneTrackFilter=null;
 function updateDroneTracking(dt){
  const frame=document.getElementById('trackFrame');
- const reticle=document.getElementById('trackReticle');
  const data=document.getElementById('trackData');
- if(!current){frame.style.display=reticle.style.display=data.style.display='none';droneTrackFilter=null;return;}
+ if(!current){frame.style.display='none';droneTrackFilter=null;return;}
  const rect=stage.getBoundingClientRect(),w=rect.width,h=rect.height;
  const bounds=new THREE.Box3().setFromObject(current);
  const sphere=bounds.getBoundingSphere(new THREE.Sphere());
  const worldCenter=sphere.center;
  const projected=worldCenter.clone().project(camera);
- if(projected.z>=1||projected.z<=-1){frame.style.display=reticle.style.display=data.style.display='none';droneTrackFilter=null;return;}
+ if(projected.z>=1||projected.z<=-1){frame.style.display='none';droneTrackFilter=null;return;}
  const cameraCenter=camera.worldToLocal(worldCenter.clone());
  const depth=Math.max(.01,-cameraCenter.z);
  const radiusPx=camera.isPerspectiveCamera
   ? sphere.radius*h/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*depth)
   : sphere.radius*h/(camera.top-camera.bottom);
  const cx=(projected.x*.5+.5)*w,cy=(-projected.y*.5+.5)*h;
- const target={cx,cy,width:Math.max(230,Math.min(w*.72,radiusPx*2.5)),height:Math.max(150,Math.min(h*.62,radiusPx*1.85))};
+ const target={cx,cy,width:Math.max(310,Math.min(w*.78,radiusPx*2.7)),height:Math.max(174,Math.min(h*.72,radiusPx*2.05))};
  if(!droneTrackFilter)droneTrackFilter={...target};
  else{
-  const alpha=1-Math.exp(-Math.max(0,Math.min(dt,.05))/0.22);
+  const alpha=1-Math.exp(-Math.max(0,Math.min(dt,.05))/.28);
   for(const key of ['cx','cy','width','height'])droneTrackFilter[key]+=(target[key]-droneTrackFilter[key])*alpha;
  }
  const q=droneTrackFilter;
- const boxWidth=Math.min(w-10,q.width),boxHeight=Math.min(h-10,q.height);
- const left=Math.max(5,Math.min(w-boxWidth-5,q.cx-boxWidth*.5));
- const top=Math.max(5,Math.min(h-boxHeight-5,q.cy-boxHeight*.5));
- frame.style.display=reticle.style.display=data.style.display='block';
+ const boxWidth=Math.min(w-12,q.width),boxHeight=Math.min(h-12,q.height);
+ const left=Math.max(6,Math.min(w-boxWidth-6,q.cx-boxWidth*.5));
+ const top=Math.max(6,Math.min(h-boxHeight-6,q.cy-boxHeight*.5));
+ frame.style.display='block';
  frame.style.left=left+'px';frame.style.top=top+'px';
  frame.style.width=boxWidth+'px';frame.style.height=boxHeight+'px';
- reticle.style.left=q.cx+'px';reticle.style.top=q.cy+'px';
 }
 function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}updateDroneTracking(dt);renderer.render(scene,camera)}frame();
