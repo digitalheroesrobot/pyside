@@ -18,7 +18,7 @@ class PrimaryFlightDisplay(QWidget):
     CYAN = "#54f4ff"
     YELLOW = "#ffd66b"
     RED = "#ff547d"
-    GREEN = "#72ffcf""
+    GREEN = "#72ffcf"
 
     def __init__(self, parent=None):
         super().__init__(parent)
