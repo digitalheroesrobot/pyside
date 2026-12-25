@@ -44,11 +44,12 @@ const camera=new THREE.PerspectiveCamera(42,1,.01,100000);camera.position.set(12
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;stage.insertBefore(renderer.domElement,stage.firstChild);
 scene.add(new THREE.HemisphereLight(0xc7eaff,0x1a2831,2.1));const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(5,10,7);scene.add(key);
-const grid=new THREE.GridHelper(100,50,0x31505b,0x1a303b);grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);
-const loader=new GLTFLoader();let entries=[],active=null,wire=false,theta=.78,phi=.92,radius=35,target=new THREE.Vector3(),drag=null;
+let grid=null;
+const ambient=new THREE.AmbientLight(0xffffff,.42);scene.add(ambient);
+const loader=new GLTFLoader();let entries=[],active=null,wire=false,theta=.78,phi=.92,radius=1,target=new THREE.Vector3(),drag=null,activeExtent=1;
 function updateCamera(){camera.position.set(target.x+radius*Math.sin(phi)*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*Math.sin(phi)*Math.cos(theta));camera.lookAt(target)}
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();updateCamera()}new ResizeObserver(resize).observe(stage);
-function clearActive(){if(active){scene.remove(active);active.traverse(o=>{if(o.geometry)o.geometry.dispose()})}active=null}
+function clearActive(){if(active){scene.remove(active);active.traverse(o=>{if(o.geometry)o.geometry.dispose()})}active=null;if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.dispose();grid=null}}
 function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
 function selectModel(i){const entry=entries[i];if(!entry)return;clearActive();document.getElementById('status').textContent='LOADING LOCAL TERRAIN MODEL…';
 loader.load(entry.url,gltf=>{active=gltf.scene;
@@ -56,17 +57,18 @@ const p=entry.position||[0,0,0];active.position.set(Number(p[0])||0,Number(p[1])
 active.scale.setScalar(Number(entry.scale)||1);active.rotation.y=Number(entry.rotation_y)||0;
 active.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.side=THREE.DoubleSide)}});scene.add(active);
 const box=new THREE.Box3().setFromObject(active),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());target.copy(center);
-const max=Math.max(size.x,size.y,size.z,1);radius=max*1.45;camera.far=Math.max(100000,max*20);camera.updateProjectionMatrix();theta=.78;phi=.92;updateCamera();
+const max=Math.max(size.x,size.y,size.z,1e-5);activeExtent=max;radius=max*1.65;camera.near=Math.max(max/10000,1e-6);camera.far=Math.max(100000,max*80);camera.updateProjectionMatrix();if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.dispose()}grid=new THREE.GridHelper(Math.max(max*2.4,1e-4),24,0x54717b,0x29434e);grid.position.y=box.min.y-max*.004;grid.material.transparent=true;grid.material.opacity=.22;scene.add(grid);theta=.78;phi=.92;updateCamera();
 document.getElementById('name').textContent=entry.title.toUpperCase();document.getElementById('meta').textContent='SOURCE '+entry.source_format+' · '+size.x.toFixed(1)+' × '+size.y.toFixed(1)+' × '+size.z.toFixed(1)+' MODEL UNITS · '+countMeshes(active)+' MESHES';
 document.getElementById('empty').style.display='none';document.getElementById('status').textContent='TERRAIN PREVIEW READY / LOCAL GLB';[...document.querySelectorAll('.card')].forEach((b,n)=>b.classList.toggle('selected',n===i));
 },undefined,error=>{document.getElementById('status').textContent='MODEL LOAD FAILED';console.error(error)})}
-window.setTerrainModels=function(items){entries=items||[];const nav=document.getElementById('library');nav.innerHTML='';entries.forEach((entry,i)=>{const b=document.createElement('button');b.className='card';b.innerHTML='<span class="small"></span><span class="label"></span>';b.querySelector('.small').textContent='TERRAIN '+String(i+1).padStart(2,'0')+' / '+entry.source_format;b.querySelector('.label').textContent=entry.title;b.addEventListener('click',()=>selectModel(i));nav.appendChild(b)});if(entries.length){document.getElementById('empty').style.display='none';selectModel(entries.length-1)}else document.getElementById('empty').style.display='flex'};
+window.selectTerrainModel=selectModel;
+window.setTerrainModels=function(items,selectedIndex=0){entries=items||[];const nav=document.getElementById('library');nav.innerHTML='';entries.forEach((entry,i)=>{const b=document.createElement('button');b.className='card';b.innerHTML='<span class="small"></span><span class="label"></span>';b.querySelector('.small').textContent='TERRAIN '+String(i+1).padStart(2,'0')+' / '+entry.source_format;b.querySelector('.label').textContent=entry.title;b.addEventListener('click',()=>{window.location.href='aeros-terrain://select/'+i});nav.appendChild(b)});if(entries.length){document.getElementById('empty').style.display='none';selectModel(Math.max(0,Math.min(selectedIndex,entries.length-1)))}else document.getElementById('empty').style.display='flex'};
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.view==='top')phi=.08;else{phi=Math.PI/2;theta=0}updateCamera()}));
-document.getElementById('reset').onclick=()=>{if(active){const box=new THREE.Box3().setFromObject(active),size=box.getSize(new THREE.Vector3());radius=Math.max(size.x,size.y,size.z,1)*1.45;target.copy(box.getCenter(new THREE.Vector3()))}theta=.78;phi=.92;updateCamera()};
+document.getElementById('reset').onclick=()=>{if(active){const box=new THREE.Box3().setFromObject(active),size=box.getSize(new THREE.Vector3());radius=Math.max(size.x,size.y,size.z,1e-5)*1.65;activeExtent=radius/1.65;target.copy(box.getCenter(new THREE.Vector3()))}theta=.78;phi=.92;updateCamera()};
 document.getElementById('wire').onclick=()=>{wire=!wire;document.getElementById('wire').classList.toggle('active',wire);if(active)active.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.wireframe=wire)}})};
 renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,button:e.button};renderer.domElement.setPointerCapture(e.pointerId)});
 renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(drag.button===2){target.x-=dx*radius*.001;target.z+=dy*radius*.001}else{theta-=dx*.006;phi=Math.max(.06,Math.min(Math.PI-.06,phi+dy*.006))}updateCamera()});
 renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-renderer.domElement.addEventListener('wheel',e=>{radius=Math.max(.5,Math.min(100000,radius*Math.exp(e.deltaY*.001)));updateCamera();e.preventDefault()},{passive:false});
+renderer.domElement.addEventListener('wheel',e=>{radius=Math.max(activeExtent*.025,Math.min(1000000,radius*Math.exp(e.deltaY*.001)));updateCamera();e.preventDefault()},{passive:false});
 function frame(){requestAnimationFrame(frame);renderer.render(scene,camera)}resize();frame();
 </script></body></html>
