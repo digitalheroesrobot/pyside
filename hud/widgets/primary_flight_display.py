@@ -3,7 +3,15 @@
 import math
 
 from PySide6.QtCore import Qt, QRectF, QSize, QPointF
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF, QImage, QLinearGradient
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QPainter,
+    QPen,
+    QPolygonF,
+    QImage,
+    QLinearGradient,
+)
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 
@@ -184,11 +192,17 @@ class PrimaryFlightDisplay(QWidget):
         p.setPen(QPen(QColor(100, 245, 255, 205), 1))
         p.drawRoundedRect(attitude_rect, 3, 3)
         bracket = 13
-        p.setPen(QPen(QColor(self.CYAN), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap))
-        for x, y, sx, sy in ((attitude_rect.left(), attitude_rect.top(), 1, 1),
-                             (attitude_rect.right(), attitude_rect.top(), -1, 1),
-                             (attitude_rect.left(), attitude_rect.bottom(), 1, -1),
-                             (attitude_rect.right(), attitude_rect.bottom(), -1, -1)):
+        p.setPen(
+            QPen(
+                QColor(self.CYAN), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap
+            )
+        )
+        for x, y, sx, sy in (
+            (attitude_rect.left(), attitude_rect.top(), 1, 1),
+            (attitude_rect.right(), attitude_rect.top(), -1, 1),
+            (attitude_rect.left(), attitude_rect.bottom(), 1, -1),
+            (attitude_rect.right(), attitude_rect.bottom(), -1, -1),
+        ):
             p.drawLine(QPointF(x, y), QPointF(x + sx * bracket, y))
             p.drawLine(QPointF(x, y), QPointF(x, y + sy * bracket))
 
@@ -300,7 +314,9 @@ class PrimaryFlightDisplay(QWidget):
         )
         p.setBrush(QColor(5, 30, 43, 245))
         p.setPen(QPen(QColor(72, 241, 255, 210), 1.2))
-        p.drawRoundedRect(QRectF(heading_center - 27, heading_rect.top() + 1, 54, 18), 3, 3)
+        p.drawRoundedRect(
+            QRectF(heading_center - 27, heading_rect.top() + 1, 54, 18), 3, 3
+        )
         self._text(
             p,
             heading_center - 20,
