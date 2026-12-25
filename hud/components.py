@@ -228,7 +228,10 @@ class Drone3DView(QFrame):
             self._show_error("Unable to load the local 3D viewer.")
             return
         payload = json.dumps(self._drone_models, ensure_ascii=True)
-        self.web.page().runJavaScript(f"window.setDroneModels({payload});")
+        self.web.page().runJavaScript(
+            f"window.selectDroneModel && window.selectDroneModel({self._selected_drone_index});"
+            f"window.setDroneModels({payload});"
+        )
         self.droneModelsReady.emit(self.drone_models)
         self.set_flight_state(self._flight_state)
         self._publish_terrain_models()
