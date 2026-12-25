@@ -68,11 +68,10 @@ class DroneCommandPage(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._update_demo)
         self.timer.start(33)  # ~30 Hz simulation
+        self._fpv_request_pending = False
         self._fpv_timer = QTimer(self)
         self._fpv_timer.timeout.connect(self._request_fpv_frame)
-        self._fpv_timer.start(
-            200
-        )  # 5 Hz camera preview; flight simulation remains 30 Hz
+        self._fpv_timer.start(66)  # ~15 FPS FPV preview; flight simulation remains 30 Hz
 
     def eventFilter(self, watched, event):
         if event.type() in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
@@ -97,14 +96,18 @@ class DroneCommandPage(QWidget):
         return super().eventFilter(watched, event)
 
     def _request_fpv_frame(self):
-        """Fetch a low-rate frame rendered from the selected GLB's camera mount."""
+        """Fetch one FPV frame at a time to prevent JavaScript callback backlog."""
+        if self._fpv_request_pending:
+            return
         if hasattr(self, "viewer") and hasattr(self.viewer, "web"):
+            self._fpv_request_pending = True
             self.viewer.web.page().runJavaScript(
                 "window.captureFpvFrame ? window.captureFpvFrame() : null",
                 self._apply_fpv_frame,
             )
 
     def _apply_fpv_frame(self, data_url):
+        self._fpv_request_pending = False
         if not isinstance(data_url, str) or not data_url.startswith("data:image/"):
             return
         try:
