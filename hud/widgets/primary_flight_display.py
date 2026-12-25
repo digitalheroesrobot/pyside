@@ -175,7 +175,7 @@ class PrimaryFlightDisplay(QWidget):
         self._draw_tape(
             p, QRectF(right_x, top + 13, tape_w, bottom - top - 8),
             "ALT", self._altitude, 1.0, 0.0, "m", decimals=2,
-            direction=1
+            direction=-1
         )
 
         # Vertical speed scale sits immediately inside the altitude tape edge.
