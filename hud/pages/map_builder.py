@@ -165,7 +165,9 @@ class MapBuilderPage(QWidget):
                     "bounds": item.get("bounds", {}),
                     "source_format": item.get("source_format", "GLB"),
                     "position": item.get("position", [0.0, -1.42, 0.0]),
-                    "base_position": item.get("base_position", item.get("position", [0.0, -1.42, 0.0])),
+                    "base_position": item.get(
+                        "base_position", item.get("position", [0.0, -1.42, 0.0])
+                    ),
                     "world_offset": item.get("world_offset", [0.0, 0.0, 0.0]),
                     "yaw_deg": item.get("yaw_deg", 0.0),
                     "scale": item.get("scale", 1.0),
@@ -318,8 +320,11 @@ class MapBuilderPage(QWidget):
         item = self._models[selected]
         offset = item.get("world_offset", [0.0, 0.0, 0.0])
         values = {
-            "x": offset[0], "y": offset[1], "z": offset[2],
-            "scale": item.get("scale", 1.0), "yaw": item.get("yaw_deg", 0.0),
+            "x": offset[0],
+            "y": offset[1],
+            "z": offset[2],
+            "scale": item.get("scale", 1.0),
+            "yaw": item.get("yaw_deg", 0.0),
         }
         for key, field in self.transform_fields.items():
             field.blockSignals(True)
