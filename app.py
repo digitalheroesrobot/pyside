@@ -33,9 +33,7 @@ class AerosHudWindow(QMainWindow):
         self.map_builder_page.terrainModelsChanged.connect(
             self.drone_page.viewer.set_terrain_models
         )
-        self.drone_page.viewer.set_terrain_models(
-            self.map_builder_page.terrain_models
-        )
+        self.drone_page.viewer.set_terrain_models(self.map_builder_page.terrain_models)
 
         tabs.addTab(self.drone_page, "01  FLIGHT DECK")
         tabs.addTab(MissionNavigationPage(), "02  MISSION MAP")

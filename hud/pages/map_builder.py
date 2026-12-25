@@ -1,10 +1,18 @@
 """Offline 3D terrain model importer and Flight Deck handoff."""
+
 import json
 import re
 from pathlib import Path
 
 from PySide6.QtCore import QUrl, Qt, Signal
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 try:
     import trimesh
@@ -41,7 +49,9 @@ class MapBuilderPage(QWidget):
         layout.setSpacing(8)
         toolbar = QHBoxLayout()
         title = QLabel("3D TERRAIN MODEL IMPORTER")
-        title.setStyleSheet("color:#70e1d5;font-size:12px;font-weight:900;letter-spacing:1.5px;")
+        title.setStyleSheet(
+            "color:#70e1d5;font-size:12px;font-weight:900;letter-spacing:1.5px;"
+        )
         toolbar.addWidget(title)
         toolbar.addStretch(1)
         self.status = QLabel("OFFLINE / LOCAL MODEL LIBRARY")
@@ -61,21 +71,29 @@ class MapBuilderPage(QWidget):
         if QWebEngineView is None:
             message = QLabel("3D TERRAIN PREVIEW REQUIRES PySide6 QtWebEngine.")
             message.setWordWrap(True)
-            message.setStyleSheet("color:#f1c76b;background:#071018;padding:32px;font-weight:700;")
+            message.setStyleSheet(
+                "color:#f1c76b;background:#071018;padding:32px;font-weight:700;"
+            )
             layout.addWidget(message, 1)
             return
         if not MAP_BUILDER_HTML.is_file():
             message = QLabel(f"3D Map Builder page not found: {MAP_BUILDER_HTML}")
             message.setWordWrap(True)
-            message.setStyleSheet("color:#f1c76b;background:#071018;padding:32px;font-weight:700;")
+            message.setStyleSheet(
+                "color:#f1c76b;background:#071018;padding:32px;font-weight:700;"
+            )
             layout.addWidget(message, 1)
             return
 
         self.web = QWebEngineView(self)
         self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         settings = self.web.settings()
-        settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
-        settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
+        settings.setAttribute(
+            QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
+        )
+        settings.setAttribute(
+            QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False
+        )
         settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
         self.web.setStyleSheet("background:#071018;border:0;")
         self.web.loadFinished.connect(self._on_page_ready)
@@ -92,20 +110,28 @@ class MapBuilderPage(QWidget):
             manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             manifest = []
-        by_file = {item.get("file"): item for item in manifest if isinstance(item, dict) and item.get("file")}
+        by_file = {
+            item.get("file"): item
+            for item in manifest
+            if isinstance(item, dict) and item.get("file")
+        }
         models = []
         for path in sorted(TERRAIN_DIR.glob("*.glb"), key=lambda p: p.name.lower()):
             item = by_file.get(path.name, {})
-            models.append({
-                "title": item.get("title", path.stem.replace("_", " ").replace("-", " ").title()),
-                "file": path.name,
-                "url": QUrl.fromLocalFile(str(path.resolve())).toString(),
-                "bounds": item.get("bounds", {}),
-                "source_format": item.get("source_format", "GLB"),
-                "position": item.get("position", [0.0, -1.42, 0.0]),
-                "scale": item.get("scale", 1.0),
-                "rotation_y": item.get("rotation_y", 0.0),
-            })
+            models.append(
+                {
+                    "title": item.get(
+                        "title", path.stem.replace("_", " ").replace("-", " ").title()
+                    ),
+                    "file": path.name,
+                    "url": QUrl.fromLocalFile(str(path.resolve())).toString(),
+                    "bounds": item.get("bounds", {}),
+                    "source_format": item.get("source_format", "GLB"),
+                    "position": item.get("position", [0.0, -1.42, 0.0]),
+                    "scale": item.get("scale", 1.0),
+                    "rotation_y": item.get("rotation_y", 0.0),
+                }
+            )
         return models
 
     def _on_page_ready(self, ok):
@@ -124,8 +150,10 @@ class MapBuilderPage(QWidget):
             self.status.setText("TRIMESH IS REQUIRED — CHECK PROJECT REQUIREMENTS")
             return
         selected, _ = QFileDialog.getOpenFileName(
-            self, "Import 3D terrain model", str(Path.home()),
-            "3D models (*.glb *.gltf *.obj *.fbx *.stl);;All files (*)"
+            self,
+            "Import 3D terrain model",
+            str(Path.home()),
+            "3D models (*.glb *.gltf *.obj *.fbx *.stl);;All files (*)",
         )
         if not selected:
             return
@@ -149,7 +177,10 @@ class MapBuilderPage(QWidget):
             maximum = [float(v) for v in bounds[1]]
             center = [(minimum[i] + maximum[i]) * 0.5 for i in range(3)]
             dimensions = [maximum[i] - minimum[i] for i in range(3)]
-            safe_stem = re.sub(r"[^A-Za-z0-9_-]+", "_", source.stem).strip("_")[:64] or "terrain"
+            safe_stem = (
+                re.sub(r"[^A-Za-z0-9_-]+", "_", source.stem).strip("_")[:64]
+                or "terrain"
+            )
             destination = TERRAIN_DIR / f"{safe_stem}.glb"
             suffix_index = 2
             while destination.exists():
@@ -163,7 +194,12 @@ class MapBuilderPage(QWidget):
                 "title": source.stem.replace("_", " ").replace("-", " ").title(),
                 "file": destination.name,
                 "source_format": suffix.lstrip(".").upper(),
-                "bounds": {"minimum": minimum, "maximum": maximum, "dimensions": dimensions, "center": center},
+                "bounds": {
+                    "minimum": minimum,
+                    "maximum": maximum,
+                    "dimensions": dimensions,
+                    "center": center,
+                },
                 "position": [-center[0], -1.42 - minimum[1], -center[2]],
                 "scale": 1.0,
                 "rotation_y": 0.0,
@@ -187,5 +223,8 @@ class MapBuilderPage(QWidget):
 
     def _write_manifest(self):
         TERRAIN_DIR.mkdir(parents=True, exist_ok=True)
-        persistent = [{key: value for key, value in item.items() if key != "url"} for item in self._models]
+        persistent = [
+            {key: value for key, value in item.items() if key != "url"}
+            for item in self._models
+        ]
         MANIFEST_PATH.write_text(json.dumps(persistent, indent=2), encoding="utf-8")
