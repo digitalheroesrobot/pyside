@@ -96,13 +96,15 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.
 scene.add(new THREE.HemisphereLight(0xc7eaff,0x1a2831,2.0));
 const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(5,10,7);scene.add(key);
 const grid=new THREE.GridHelper(30,30,0x31505b,0x1a303b);grid.position.y=-.035;grid.material.transparent=true;grid.material.opacity=.42;scene.add(grid);
-let mapMesh=null,mapTexture=null,mapImage=null,mapTitle='',wire=false,relief=0,drag=null;
+let mapMesh=null,mapTexture=null,mapImage=null,mapTitle='',wire=false,drag=null,activeObjectUrl=null;
 let target=new THREE.Vector3(0,0,0),radius=18,theta=.78,phi=.92;
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();updateCamera()}
 new ResizeObserver(resize).observe(stage);
 function updateCamera(){camera.position.set(target.x+radius*Math.sin(phi)*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*Math.sin(phi)*Math.cos(theta));camera.lookAt(target)}
 function disposeMap(){if(mapMesh){scene.remove(mapMesh);mapMesh.geometry.dispose();mapMesh.material.dispose();mapMesh=null}if(mapTexture){mapTexture.dispose();mapTexture=null}}
 function readImage(src,title,fromFile=false){
+ if(activeObjectUrl){URL.revokeObjectURL(activeObjectUrl);activeObjectUrl=null;}
+ if(fromFile)activeObjectUrl=src;
  const img=new Image();img.onload=()=>{mapImage=img;mapTitle=title;document.getElementById('mapName').textContent=title.toUpperCase();document.getElementById('mapMeta').textContent=img.naturalWidth+' × '+img.naturalHeight+' PX  /  IMAGE READY';document.getElementById('generate').disabled=false;empty.style.display='none';document.getElementById('status').textContent='IMAGE READY / '+img.naturalWidth+' × '+img.naturalHeight+' PX';if(mapMesh)buildMap()};img.onerror=()=>{document.getElementById('status').textContent='IMAGE LOAD FAILED / CHECK LOCAL FILE';};img.src=src;
 }
 document.querySelectorAll('.sample').forEach((b,i)=>b.addEventListener('click',()=>readImage(b.dataset.src,'MAP SAMPLE 0'+(i+1))));
@@ -139,7 +141,8 @@ function buildMap(){
  finally{busy.style.display='none';document.getElementById('generate').disabled=false}});
 }
 document.getElementById('generate').addEventListener('click',buildMap);
-document.getElementById('relief').addEventListener('input',e=>{relief=Number(e.target.value)/100*1.8;document.getElementById('reliefValue').textContent=relief.toFixed(1)+' m';if(mapImage&&mapMesh)buildMap()});
+document.getElementById('relief').addEventListener('input',e=>{document.getElementById('reliefValue').textContent=(Number(e.target.value)/100*1.8).toFixed(1)+' m'});
+document.getElementById('relief').addEventListener('change',()=>{if(mapImage&&mapMesh)buildMap()});
 document.getElementById('wire').addEventListener('click',()=>{wire=!wire;document.getElementById('wire').classList.toggle('active',wire);if(mapMesh)mapMesh.material.wireframe=wire});
 document.getElementById('fit').addEventListener('click',()=>{radius=18;theta=.78;phi=.92;target.set(0,0,0);updateCamera()});
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.view==='top'){phi=.08;theta=0}else if(b.dataset.view==='front'){phi=Math.PI/2;theta=0}else{phi=.92;theta=.78}updateCamera()}));
