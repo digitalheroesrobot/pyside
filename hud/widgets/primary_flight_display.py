@@ -86,7 +86,7 @@ class PrimaryFlightDisplay(QWidget):
         p.fillRect(QRectF(2, 2, w - 4, 34), QColor("#102633"))
         self._text(p, 13, 23, "PRIMARY FLIGHT DISPLAY", 10, self.TEXT, True)
         status_color = self.YELLOW if self._armed else self.MUTED
-        self._text(p, w - 116, 22, "ARMED" if self._armed else "DISARMED", 8, status_color, True)
+        self._text(p, w - 190, 22, ("ARMED / " if self._armed else "DISARMED / ") + self._flight_mode, 8, status_color, True)
         p.setPen(QPen(QColor(self.GRID), 1))
         p.drawLine(10, 37, w - 10, 37)
 
@@ -168,7 +168,7 @@ class PrimaryFlightDisplay(QWidget):
         self._draw_tape(
             p, QRectF(left_x, top + 13, tape_w, bottom - top - 8),
             "GS", self._ground_speed, 1.0, 0.0, "m/s", decimals=1,
-            direction=1
+            direction=-1
         )
 
         # Right tape: geometric height above the local simulation origin.
