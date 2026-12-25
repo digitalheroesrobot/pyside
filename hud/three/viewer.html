@@ -12,11 +12,21 @@ header{display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #2
 #stage{position:relative;min-height:0;overflow:hidden}#stage>canvas{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;outline:none}#modelInfo,#toolbar,#hint{z-index:2}#loading{z-index:5}
 #overlay{position:absolute;inset:0;pointer-events:none}
 #modelInfo{position:absolute;left:20px;top:18px;text-shadow:0 2px 12px #0008}
-#flightHud{position:absolute;left:18px;top:112px;z-index:3;min-width:230px;padding:10px 12px;border:1px solid #2a4b59;border-radius:6px;background:rgba(5,15,23,.86);backdrop-filter:blur(8px);font:9px/1.55 'Inter','Segoe UI',sans-serif;letter-spacing:.5px;color:#a9c0cb}
-#flightHud .hudTitle{color:#70e1d5;font-weight:900;letter-spacing:1.5px;margin-bottom:5px}
-#flightHud .hudRow{display:flex;justify-content:space-between;gap:16px;white-space:nowrap}
-#flightHud b{color:#e7f4f7;font-variant-numeric:tabular-nums;font-weight:800}
-#flightHud .hudSection{margin-top:5px;padding-top:5px;border-top:1px solid #203744;color:#6f9aaa;font-size:8px;font-weight:800;letter-spacing:1.1px}
+#droneTrackingHud{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;font-family:Inter,'Segoe UI',sans-serif;color:#d9fff9}
+#trackFrame{position:absolute;display:none;border:1px solid rgba(92,238,220,.2);filter:drop-shadow(0 0 5px rgba(34,230,207,.42))}
+.trackCorner{position:absolute;width:17px;height:17px;border-color:#78f5e4;border-style:solid;filter:drop-shadow(0 0 4px #35d9c5)}
+.trackCorner.tl{left:-1px;top:-1px;border-width:2px 0 0 2px}.trackCorner.tr{right:-1px;top:-1px;border-width:2px 2px 0 0}
+.trackCorner.bl{left:-1px;bottom:-1px;border-width:0 0 2px 2px}.trackCorner.br{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
+#trackReticle{position:absolute;width:24px;height:24px;border:1px solid rgba(112,245,225,.82);border-radius:50%;transform:translate(-50%,-50%);display:none;filter:drop-shadow(0 0 4px #35d9c5)}
+#trackReticle:before,#trackReticle:after{content:'';position:absolute;background:#8affeb;opacity:.9}
+#trackReticle:before{width:34px;height:1px;left:-6px;top:11px}#trackReticle:after{height:34px;width:1px;left:11px;top:-6px}
+#trackData{position:absolute;display:none;min-width:190px;text-shadow:0 1px 5px #001b20,0 0 10px #001b20}
+.trackTag{font-size:8px;letter-spacing:1.8px;font-weight:900;color:#75f0dc;margin-bottom:4px}
+.trackGroup{margin-top:5px}
+.trackLabel{font-size:8px;letter-spacing:1.2px;color:#9bcac6;font-weight:800}
+.trackValue{font-size:11px;line-height:1.55;font-weight:800;letter-spacing:.25px;color:#f0fffc;font-variant-numeric:tabular-nums;white-space:nowrap}
+.trackValue em{font-style:normal;color:#76e9d7;font-size:8px;margin-left:3px}
+#worldLegend{display:none}
 #worldLegend{position:absolute;left:18px;bottom:15px;z-index:3;display:flex;gap:10px;padding:6px 9px;background:#071018c9;border:1px solid #203744;border-radius:4px;font-size:8px;font-weight:800;letter-spacing:.8px}
 #worldLegend span:nth-child(1){color:#ff7777}#worldLegend span:nth-child(2){color:#65d9a7}#worldLegend span:nth-child(3){color:#73aaff}
 #hint{position:absolute;right:18px;bottom:15px;color:#7893a3;font-size:9px;letter-spacing:1px}
@@ -63,17 +73,15 @@ window.setDroneModels = function (models) {
 <header><span class="brand">AEROS / 3D LAB</span><span class="heading">DRONE MODEL GALLERY</span><span class="spacer"></span><span id="modelName">MODEL LIBRARY</span><span class="pill">GLB / PBR</span></header>
 <section id="stage"><div id="modelInfo"><div id="modelType">VEHICLE PLATFORM</div><div id="modelTitle">SELECT A DRONE</div><div id="modelSub">Original GLB geometry · materials · scene hierarchy</div></div>
 <div id="toolbar"><button id="autoBtn" class="active">AUTO ROTATE</button><button id="wireBtn">WIREFRAME</button><button data-view="front">FRONT</button><button data-view="side">SIDE</button><button data-view="top">TOP</button><button id="resetBtn">RESET</button></div>
-<div id="flightHud">
-<div class="hudTitle">WORLD / BODY-ALIGNED XYZ</div>
-<div class="hudRow"><span>POSITION X / Y / Z</span><b id="posReadout">+0.00 / +0.00 / +0.00 M</b></div>
-<div class="hudRow"><span>VELOCITY X / Y / Z</span><b id="velReadout">+0.00 / +0.00 / +0.00 M/S</b></div>
-<div class="hudRow"><span>ACCEL X / Y / Z</span><b id="accReadout">+0.00 / +0.00 / +0.00 M/S²</b></div>
-<div class="hudSection">FLIGHT STATE</div>
-<div class="hudRow"><span>GROUND SPEED</span><b id="groundSpeed">0.00 M/S</b></div>
-<div class="hudRow"><span>HEADING</span><b id="worldHeading">0.0°</b></div>
-<div class="hudRow"><span>REFERENCE</span><b>X FWD · Y RIGHT · Z UP</b></div>
-</div>
-<div id="worldLegend"><span>WORLD X / FORWARD</span><span>WORLD Z / UP</span><span>WORLD Y / RIGHT</span></div>
+<div id="droneTrackingHud" aria-hidden="true">
+<div id="trackFrame"><i class="trackCorner tl"></i><i class="trackCorner tr"></i><i class="trackCorner bl"></i><i class="trackCorner br"></i></div>
+<div id="trackReticle"></div>
+<div id="trackData">
+<div class="trackTag">UAV / LIVE TRACK</div>
+<div class="trackGroup"><div class="trackLabel">POSITION · X / Y / Z</div><div class="trackValue" id="posReadout">+0.00 / +0.00 / +0.00 <em>M</em></div></div>
+<div class="trackGroup"><div class="trackLabel">VELOCITY · X / Y / Z</div><div class="trackValue" id="velReadout">+0.00 / +0.00 / +0.00 <em>M/S</em></div></div>
+<div class="trackGroup"><div class="trackLabel">ATTITUDE · R / P / Y</div><div class="trackValue" id="attReadout">+0.0° / +0.0° / +0.0°</div></div>
+</div></div>
 <div id="hint">DRAG TO ORBIT &nbsp;·&nbsp; SCROLL TO ZOOM &nbsp;·&nbsp; RIGHT DRAG TO PAN</div><div id="loading">LOADING DRONE LIBRARY…</div></section>
 <nav id="gallery"></nav></div>
 <script type="module">
@@ -176,11 +184,9 @@ function animateFlight(dt){
   telemetryElapsed+=dt;
   if(telemetryElapsed>=.1){
    telemetryElapsed=0;
-   readout("posReadout",fmt3(worldX,worldY,worldZ,"M"));
-   readout("velReadout",fmt3(velocity[0],velocity[1],velocity[2],"M/S"));
-   readout("accReadout",fmt3(acceleration[0],acceleration[1],acceleration[2],"M/S²"));
-   readout("groundSpeed",Math.hypot(velocity[0],velocity[1]).toFixed(2)+" M/S");
-   readout("worldHeading",((yaw*180/Math.PI+360)%360).toFixed(1)+"°");
+   readout("posReadout",fmt3(worldX,worldY,worldZ,""));
+   readout("velReadout",fmt3(velocity[0],velocity[1],velocity[2],""));
+   readout("attReadout",fmt3(roll*180/Math.PI,pitch*180/Math.PI,yaw*180/Math.PI,"°"));
   }
   target.lerp(current.position,1-Math.exp(-2.4*dt));updateCamera();
   const motors=flight.motor_omega||[];
@@ -249,11 +255,9 @@ function animateFlight(dt){
  telemetryElapsed+=dt;
  if(telemetryElapsed>=.1){
   telemetryElapsed=0;
-  readout("posReadout",fmt3(flightX,-flightZ,verticalNow,"M"));
-  readout("velReadout",fmt3(velocityX,-velocityZ,verticalVelocity,"M/S"));
-  readout("accReadout",fmt3(measuredAccelX,-measuredAccelZ,verticalAcceleration,"M/S²"));
-  readout("groundSpeed",Math.hypot(velocityX,velocityZ).toFixed(2)+" M/S");
-  readout("worldHeading",((smoothYaw*180/Math.PI+360)%360).toFixed(1)+"°");
+  readout("posReadout",fmt3(flightX,-flightZ,verticalNow,""));
+  readout("velReadout",fmt3(velocityX,-velocityZ,verticalVelocity,""));
+  readout("attReadout",fmt3(current.rotation.z*180/Math.PI,current.rotation.x*180/Math.PI,smoothYaw*180/Math.PI,"°"));
  }
  // Follow the vehicle smoothly without introducing a camera snap.
  target.lerp(current.position,1-Math.exp(-2.4*dt));
@@ -365,8 +369,35 @@ document.getElementById('modelSub').textContent=(gltf.animations?.length||0)+' A
 document.getElementById('modelName').textContent=entry.title.toUpperCase();
 [...document.querySelectorAll('.model-card')].forEach((el,n)=>el.classList.toggle('selected',n===i));
 loading.style.display='none';},undefined,error=>{loading.textContent='MODEL LOAD ERROR / '+entry.title.toUpperCase();console.error(error)})}
+function updateDroneTracking(){
+ const frame=document.getElementById('trackFrame');
+ const reticle=document.getElementById('trackReticle');
+ const data=document.getElementById('trackData');
+ if(!current){frame.style.display=reticle.style.display=data.style.display='none';return;}
+ const rect=stage.getBoundingClientRect(),w=rect.width,h=rect.height;
+ const bounds=new THREE.Box3().setFromObject(current);
+ const center=bounds.getCenter(new THREE.Vector3()).project(camera);
+ const corners=[];
+ for(let x=0;x<2;x++)for(let y=0;y<2;y++)for(let z=0;z<2;z++){
+  const p=new THREE.Vector3(x?bounds.max.x:bounds.min.x,y?bounds.max.y:bounds.min.y,z?bounds.max.z:bounds.min.z).project(camera);
+  if(p.z<1)corners.push({x:(p.x*.5+.5)*w,y:(-p.y*.5+.5)*h});
+ }
+ if(center.z>=1||!corners.length){frame.style.display=reticle.style.display=data.style.display='none';return;}
+ const cx=(center.x*.5+.5)*w,cy=(-center.y*.5+.5)*h;
+ const minX=Math.max(5,Math.min(...corners.map(p=>p.x))),maxX=Math.min(w-5,Math.max(...corners.map(p=>p.x)));
+ const minY=Math.max(5,Math.min(...corners.map(p=>p.y))),maxY=Math.min(h-5,Math.max(...corners.map(p=>p.y)));
+ const bw=Math.max(44,Math.min(w-10,maxX-minX)),bh=Math.max(44,Math.min(h-10,maxY-minY));
+ frame.style.display=reticle.style.display=data.style.display='block';
+ frame.style.left=Math.max(5,Math.min(w-bw-5,minX))+'px';
+ frame.style.top=Math.max(5,Math.min(h-bh-5,minY))+'px';
+ frame.style.width=bw+'px';frame.style.height=bh+'px';
+ reticle.style.left=cx+'px';reticle.style.top=cy+'px';
+ const dataLeft=Math.min(w-205,Math.max(12,maxX+22));
+ const dataTop=Math.max(12,Math.min(h-116,minY-4));
+ data.style.left=dataLeft+'px';data.style.top=dataTop+'px';
+}
 function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}renderer.render(scene,camera)}frame();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}updateDroneTracking();renderer.render(scene,camera)}frame();
 function setModels(items){models=items;const gallery=document.getElementById('gallery');gallery.innerHTML='';items.forEach((m,i)=>{const b=document.createElement('button');b.className='model-card';b.innerHTML='<span class="num">PLATFORM '+String(i+1).padStart(2,'0')+'</span><span class="name"></span>';b.querySelector('.name').textContent=m.title;b.addEventListener('click',()=>showModel(i));gallery.appendChild(b)});loading.style.display='none';if(items.length)showModel(0);else loading.textContent='NO GLB FILES FOUND IN models/drone/glb/'}
 window.__aerosApplyDroneModels=setModels;
 if(window.__aerosPendingModels)window.__aerosApplyDroneModels(window.__aerosPendingModels);
