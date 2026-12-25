@@ -100,6 +100,22 @@ window.__aerosApplyFlightState=s=>{flight={...flight,...s};};
 if(window.__aerosPendingFlightState)window.__aerosApplyFlightState(window.__aerosPendingFlightState);
 function findRotors(root){rotors=[];root.traverse(o=>{if(o.isMesh&&/(prop|rotor|blade)/i.test(o.name))rotors.push({mesh:o,dir:rotors.length%2? -1:1})})}
 let smoothAltitude=0,smoothYaw=0,flightX=0,flightZ=0;
+let droneGroundOffset=0,terrainMeshes=[],terrainBounds=null,terrainGroundY=-1.42,terrainGroundSampleElapsed=0;
+const terrainRaycaster=new THREE.Raycaster();
+function sampleTerrainGround(x,z,dt){
+ if(!terrainMeshes.length||!terrainBounds)return -1.42;
+ terrainGroundSampleElapsed+=dt;
+ if(terrainGroundSampleElapsed>=.12){
+  terrainGroundSampleElapsed=0;
+  terrainRaycaster.set(
+   new THREE.Vector3(x,terrainBounds.max.y+Math.max(100,terrainBounds.getSize(new THREE.Vector3()).y),z),
+   new THREE.Vector3(0,-1,0)
+  );
+  const hit=terrainRaycaster.intersectObjects(terrainMeshes,false)[0];
+  if(hit)terrainGroundY=hit.point.y;
+ }
+ return terrainGroundY;
+}
 let velocityX=0,velocityZ=0,accelX=0,accelZ=0;
 let pitchRate=0,rollRate=0,yawRate=0,rotorRpm=0;
 let verticalVelocity=0,verticalAcceleration=0,previousVerticalVelocity=0,previousVelocityX=0,previousVelocityZ=0,measuredAccelX=0,measuredAccelZ=0,telemetryElapsed=0;
@@ -134,7 +150,9 @@ function animateFlight(dt){
  if(flight.physics && Array.isArray(flight.position)){
   const [worldX,worldY,worldZ]=flight.position;
   const [roll,pitch,yaw]=flight.euler||[0,0,0]; // Body XYZ aligns with World XYZ at yaw = 0.
-  current.position.set(worldX,Math.max(0,worldZ)*.42,-worldY);
+  const worldViewZ=-worldY;
+  const groundY=sampleTerrainGround(worldX,worldViewZ,dt);
+  current.position.set(worldX,groundY+droneGroundOffset+Math.max(0,worldZ),worldViewZ);
   // Convert the simulator's World XYZ attitude into Three.js Y-up coordinates.
   // Three.js view coordinates are (world X, world Z, -world Y).
   const cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch);
@@ -218,7 +236,8 @@ function animateFlight(dt){
    velocityX=velocityZ=accelX=accelZ=0;
  }
  flightX+=velocityX*dt;flightZ+=velocityZ*dt;
- current.position.set(flightX,THREE.MathUtils.damp(current.position.y,Math.min(2.0,smoothAltitude*.42),3.2,dt),flightZ);
+ const groundY=sampleTerrainGround(flightX,flightZ,dt);
+ current.position.set(flightX,groundY+droneGroundOffset+Math.min(2.0,smoothAltitude),flightZ);
 
  // Lean follows measured acceleration; a damped angular response avoids robotic snapping.
  const localForward=accelX*sn-accelZ*c;
@@ -314,6 +333,9 @@ window.__aerosApplyTerrainModels=function(items){
   terrain.position.y=(Number(p[1])||-1.42)-groundHeight;
   terrain.updateMatrixWorld(true);
   const finalBox=new THREE.Box3().setFromObject(terrain);
+  terrainBounds=finalBox;
+  terrainGroundY=groundHit?groundHit.point.y+(terrain.position.y):((Number(p[1])||-1.42));
+  terrainGroundSampleElapsed=.12;
   terrainRoots.push(terrain);
   scene.add(terrain);
   camera.far=Math.max(1000000,finalBox.getSize(new THREE.Vector3()).length()*2);
@@ -335,8 +357,10 @@ function clearModel(){if(current){scene.remove(current);current.traverse(o=>{if(
 function showModel(i){if(!models[i])return;const entry=models[i];loading.style.display='flex';loading.textContent='LOADING / '+entry.title.toUpperCase();clearModel();
 loader.load(entry.url,gltf=>{current=gltf.scene;current.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.side=THREE.DoubleSide})}}});
 const box=new THREE.Box3().setFromObject(current),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());current.position.sub(center);
-const max=Math.max(size.x,size.y,size.z)||1;current.scale.setScalar(3.0/max);scene.add(current);findRotors(current);
-flightX=flightZ=velocityX=velocityZ=accelX=accelZ=0;verticalVelocity=verticalAcceleration=previousVerticalVelocity=previousVelocityX=previousVelocityZ=measuredAccelX=measuredAccelZ=0;animateFlight._lastAltitude=0;createWorldReference();const scaled=box.getSize(new THREE.Vector3()).multiplyScalar(3.0/max);radius=Math.max(4.3,Math.max(scaled.x,scaled.y,scaled.z)*2.15);target.set(0,0,0);setCamera('reset');
+current.scale.setScalar(1.0); // glTF linear units are meters; preserve the authored physical scale.
+droneGroundOffset=Math.max(0,size.y*.5);
+scene.add(current);findRotors(current);
+flightX=flightZ=velocityX=velocityZ=accelX=accelZ=0;verticalVelocity=verticalAcceleration=previousVerticalVelocity=previousVelocityX=previousVelocityZ=measuredAccelX=measuredAccelZ=0;animateFlight._lastAltitude=0;createWorldReference();radius=Math.max(.8,Math.max(size.x,size.y,size.z)*3.0);target.set(0,-1.42+droneGroundOffset,0);setCamera('reset');
 if(gltf.animations&&gltf.animations.length){mixer=new THREE.AnimationMixer(current);gltf.animations.forEach(a=>mixer.clipAction(a).play())}
 document.getElementById('modelTitle').textContent=entry.title.toUpperCase();document.getElementById('modelType').textContent=entry.category.toUpperCase();
 document.getElementById('modelSub').textContent=(gltf.animations?.length||0)+' ANIMATIONS  ·  '+countMeshes(current)+' MESHES  ·  ORIGINAL GLB MATERIALS';
