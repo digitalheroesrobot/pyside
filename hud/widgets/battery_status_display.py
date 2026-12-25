@@ -74,7 +74,7 @@ class BatteryStatusWidget(QWidget):
             )
             painter.setPen(QColor("#7895a3"))
             painter.setFont(QFont("DejaVu Sans", 7, QFont.Weight.Bold))
-            painter.drawText(55, 39, "BATTERY  /  SIM")
+            painter.drawText(55, 39, "BATTERY")
             painter.setPen(accent)
             painter.drawEllipse(QRectF(133, 34, 5, 5))
             painter.setPen(accent)
