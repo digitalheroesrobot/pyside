@@ -1,155 +1,69 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AEROS / 3D Map Builder</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AEROS / Terrain Model Importer</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071018;color:#e7f2f7;font-family:Inter,"Segoe UI",sans-serif}
-#app{height:100%;display:grid;grid-template-rows:58px 1fr;background:#071018}
-header{display:flex;align-items:center;gap:14px;padding:0 20px;border-bottom:1px solid #203746;background:#0a1721}
-.brand{font-size:10px;letter-spacing:2.4px;font-weight:900;color:#72e3d8}.title{font-size:12px;letter-spacing:1.7px;font-weight:800;color:#e7f2f7}.spacer{flex:1}
+#app{height:100%;display:grid;grid-template-rows:52px 1fr 78px}
+header{display:flex;align-items:center;gap:12px;padding:0 18px;border-bottom:1px solid #203746;background:#0a1721}
+.brand{font-size:10px;letter-spacing:2px;font-weight:900;color:#72e3d8}.heading{font-size:11px;letter-spacing:1.4px;font-weight:800}.spacer{flex:1}
 .pill{border:1px solid #28544f;color:#75e4d7;background:#102b2a;border-radius:3px;padding:6px 9px;font-size:8px;font-weight:900;letter-spacing:1px}
-main{display:grid;grid-template-columns:310px minmax(0,1fr);min-height:0}
-aside{padding:16px;background:#0a1620;border-right:1px solid #203746;overflow:auto}
-.section{margin-bottom:18px}.eyebrow{font-size:9px;color:#75dcd2;font-weight:900;letter-spacing:1.4px;margin-bottom:9px}
-.drop{border:1px dashed #47717b;background:#0d202b;border-radius:6px;padding:18px 12px;text-align:center;cursor:pointer;transition:.15s}
-.drop.drag{border-color:#70e1d5;background:#12302f}.drop strong{display:block;font-size:11px;letter-spacing:.8px;margin-bottom:6px}.drop span{font-size:9px;color:#8ca7b5;line-height:1.5}
-button{border:1px solid #294353;background:#10212c;color:#c9dbe3;border-radius:4px;padding:9px 11px;font-size:9px;font-weight:900;letter-spacing:.8px;cursor:pointer}
-button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f}
-button.primary{background:#55d9ce;color:#071619;border-color:#55d9ce}
-button.primary:hover{background:#78eee3}
-#generate{width:100%;padding:12px;margin-top:12px}
-.samples{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sample{padding:5px;text-align:left;min-width:0}
-.sample img{display:block;width:100%;height:72px;object-fit:cover;border-radius:2px;margin-bottom:6px;background:#142632}
-.sample span{font-size:8px;letter-spacing:.8px;color:#b9cbd4}
-.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;color:#9bb1bd;font-size:9px}
-input[type=range]{width:120px;accent-color:#55d9ce}
-.note{border-left:2px solid #d8aa55;padding:8px 10px;background:#211d14;color:#d7c49d;font-size:9px;line-height:1.5}
-#stage{position:relative;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 40%,#142a36 0%,#0a1721 55%,#071018 100%)}
-#stage canvas{display:block;width:100%;height:100%}
-#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:none}
-#empty .inner{max-width:360px;padding:24px;border:1px solid #294552;background:#091720cc;border-radius:6px}
-#empty strong{display:block;color:#78e3d9;font-size:12px;letter-spacing:1.5px;margin-bottom:8px}
-#empty span{color:#819ba9;font-size:10px;line-height:1.6}
+main{position:relative;min-height:0;background:radial-gradient(ellipse at 50% 42%,#193441 0%,#0a1721 55%,#071018 100%)}
+canvas{display:block;width:100%;height:100%}
 #overlay{position:absolute;left:18px;top:16px;pointer-events:none;text-shadow:0 2px 8px #000}
-#mapName{font-size:10px;font-weight:900;letter-spacing:1.4px;color:#e7f2f7}
-#mapMeta{font-size:8px;color:#84a1ae;margin-top:5px;letter-spacing:.7px}
+#name{font-size:11px;font-weight:900;letter-spacing:1.4px}#meta{font-size:9px;color:#8da8b4;margin-top:6px;line-height:1.6}
 #toolbar{position:absolute;right:16px;top:16px;display:flex;gap:6px}
-#status{position:absolute;left:18px;bottom:16px;font-size:8px;letter-spacing:1px;color:#86a2af;background:#071018c9;padding:7px 9px;border:1px solid #203744}
-#busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#071018cc;color:#75e4d7;font-size:10px;font-weight:900;letter-spacing:2px}
-#file{display:none}
-@media(max-width:850px){main{grid-template-columns:260px minmax(0,1fr)}aside{padding:12px}.sample img{height:55px}}
+button{border:1px solid #294353;background:#10212c;color:#c9dbe3;border-radius:4px;padding:8px 10px;font-size:9px;font-weight:900;letter-spacing:.7px;cursor:pointer}
+button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+#empty div{max-width:390px;padding:24px;border:1px solid #294552;background:#091720dd;border-radius:6px}
+#empty strong{display:block;color:#78e3d9;font-size:12px;letter-spacing:1.5px;margin-bottom:9px}
+#empty span{color:#819ba9;font-size:10px;line-height:1.7}
+#status{position:absolute;left:18px;bottom:14px;font-size:8px;letter-spacing:1px;color:#86a2af;background:#071018c9;padding:7px 9px;border:1px solid #203744}
+#library{display:flex;gap:8px;align-items:stretch;padding:9px 12px;overflow-x:auto;border-top:1px solid #203746;background:#08141d}
+.card{min-width:170px;max-width:240px;flex:1;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.card .small{font-size:8px;color:#62bdb6;letter-spacing:1px}.card .label{font-size:10px;line-height:1.3;color:#d7e6eb}
+.card.selected{border-color:#55d9ce;background:#12302f}
+@media(max-width:700px){#library{padding:6px}.card{min-width:130px}}
 </style>
 </head>
-<body>
-<div id="app">
-<header><span class="brand">AEROS / 3D LAB</span><span class="title">3D MAP BUILDER</span><span class="spacer"></span><span class="pill">LOCAL PROCESSING</span><span class="pill">OFFLINE READY</span></header>
-<main>
-<aside>
- <section class="section">
-  <div class="eyebrow">01 / MAP IMAGE</div>
-  <div id="drop" class="drop"><strong>DROP A MAP IMAGE HERE</strong><span>or click to select a local image<br>JPG · JPEG · PNG · WEBP</span></div>
-  <input id="file" type="file" accept="image/jpeg,image/png,image/webp">
- </section>
- <section class="section">
-  <div class="eyebrow">PROJECT MAPS / INCLUDED SAMPLES</div>
-  <div class="samples">
-   <button class="sample" data-src="../../maps/jpg/map1.jpg"><img src="../../maps/jpg/map1.jpg" alt=""><span>MAP SAMPLE 01</span></button>
-   <button class="sample" data-src="../../maps/jpg/map2.jpg"><img src="../../maps/jpg/map2.jpg" alt=""><span>MAP SAMPLE 02</span></button>
-   <button class="sample" data-src="../../maps/jpg/map3.jpg"><img src="../../maps/jpg/map3.jpg" alt=""><span>MAP SAMPLE 03</span></button>
-   <button class="sample" data-src="../../maps/jpg/map4.jpg"><img src="../../maps/jpg/map4.jpg" alt=""><span>MAP SAMPLE 04</span></button>
-  </div>
- </section>
- <section class="section">
-  <div class="eyebrow">02 / SURFACE GENERATION</div>
-  <div class="controls"><span>VISUAL RELIEF</span><strong id="reliefValue">0.0 m</strong></div>
-  <input id="relief" type="range" min="0" max="100" value="0">
-  <div class="controls"><span>GRID RESOLUTION</span><strong>256 × 256</strong></div>
-  <button id="generate" class="primary" disabled>GENERATE 3D MAP</button>
- </section>
- <section class="section">
-  <div class="eyebrow">03 / VIEW CONTROLS</div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap">
-   <button data-view="top">TOP</button><button data-view="front">FRONT</button><button data-view="reset">RESET VIEW</button>
-  </div>
- </section>
- <div class="note">IMAGE-ONLY MODE: the source image provides surface texture, not real elevation. Visual relief is an optional brightness-based effect and is not geographic height data. Import a DEM in a later workflow for accurate terrain.</div>
-</aside>
-<section id="stage">
- <div id="overlay"><div id="mapName">NO MAP LOADED</div><div id="mapMeta">WAITING FOR LOCAL IMAGE INPUT</div></div>
- <div id="toolbar"><button id="wire">WIREFRAME</button><button id="fit">FIT MAP</button></div>
- <div id="empty"><div class="inner"><strong>3D MAP WORKSPACE</strong><span>Select one of the four included map images or drop your own local image. Generate a textured 3D surface without an internet connection.</span></div></div>
- <div id="status">OFFLINE MODE / NO NETWORK REQUESTS</div><div id="busy">BUILDING 3D SURFACE…</div>
-</section>
-</main>
-</div>
+<body><div id="app">
+<header><span class="brand">AEROS / 3D LAB</span><span class="heading">TERRAIN MODEL IMPORTER</span><span class="spacer"></span><span class="pill">GLB / GLTF</span><span class="pill">OFFLINE LIBRARY</span></header>
+<main id="stage">
+<div id="overlay"><div id="name">NO TERRAIN MODEL SELECTED</div><div id="meta">IMPORT A CALIFORNIA TERRAIN MODEL TO PREVIEW IT HERE</div></div>
+<div id="toolbar"><button data-view="top">TOP</button><button data-view="front">FRONT</button><button id="reset">RESET VIEW</button><button id="wire">WIREFRAME</button></div>
+<div id="empty"><div><strong>3D TERRAIN WORKSPACE</strong><span>Import a California terrain model in GLB, glTF, OBJ, FBX, or STL format using the button above. Imported assets are converted to a local GLB library and can be attached to the Flight Deck world without changing flight controls.</span></div></div>
+<div id="status">LOCAL FILES ONLY / NO NETWORK REQUESTS</div>
+</main><nav id="library"></nav></div>
 <script type="module">
 import * as THREE from './three.module.min.js';
-const stage=document.getElementById('stage'),empty=document.getElementById('empty'),busy=document.getElementById('busy');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x071018);
-const camera=new THREE.PerspectiveCamera(42,1,.01,2000);camera.position.set(10,10,13);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;stage.insertBefore(renderer.domElement,stage.firstChild);
-scene.add(new THREE.HemisphereLight(0xc7eaff,0x1a2831,2.0));
-const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(5,10,7);scene.add(key);
-const grid=new THREE.GridHelper(30,30,0x31505b,0x1a303b);grid.position.y=-.035;grid.material.transparent=true;grid.material.opacity=.42;scene.add(grid);
-let mapMesh=null,mapTexture=null,mapImage=null,mapTitle='',wire=false,drag=null,activeObjectUrl=null;
-let target=new THREE.Vector3(0,0,0),radius=18,theta=.78,phi=.92;
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();updateCamera()}
-new ResizeObserver(resize).observe(stage);
+import {GLTFLoader} from './GLTFLoader.js';
+const stage=document.getElementById('stage'),scene=new THREE.Scene();scene.background=null;
+const camera=new THREE.PerspectiveCamera(42,1,.01,100000);camera.position.set(12,10,14);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;stage.insertBefore(renderer.domElement,stage.firstChild);
+scene.add(new THREE.HemisphereLight(0xc7eaff,0x1a2831,2.1));const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(5,10,7);scene.add(key);
+const grid=new THREE.GridHelper(100,50,0x31505b,0x1a303b);grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);
+const loader=new GLTFLoader();let entries=[],active=null,wire=false,theta=.78,phi=.92,radius=35,target=new THREE.Vector3(),drag=null;
 function updateCamera(){camera.position.set(target.x+radius*Math.sin(phi)*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*Math.sin(phi)*Math.cos(theta));camera.lookAt(target)}
-function disposeMap(){if(mapMesh){scene.remove(mapMesh);mapMesh.geometry.dispose();mapMesh.material.dispose();mapMesh=null}if(mapTexture){mapTexture.dispose();mapTexture=null}}
-function readImage(src,title,fromFile=false){
- if(activeObjectUrl){URL.revokeObjectURL(activeObjectUrl);activeObjectUrl=null;}
- if(fromFile)activeObjectUrl=src;
- const img=new Image();img.onload=()=>{mapImage=img;mapTitle=title;document.getElementById('mapName').textContent=title.toUpperCase();document.getElementById('mapMeta').textContent=img.naturalWidth+' × '+img.naturalHeight+' PX  /  IMAGE READY';document.getElementById('generate').disabled=false;empty.style.display='none';document.getElementById('status').textContent='IMAGE READY / '+img.naturalWidth+' × '+img.naturalHeight+' PX';if(mapMesh)buildMap()};img.onerror=()=>{document.getElementById('status').textContent='IMAGE LOAD FAILED / CHECK LOCAL FILE';};img.src=src;
-}
-document.querySelectorAll('.sample').forEach((b,i)=>b.addEventListener('click',()=>readImage(b.dataset.src,'MAP SAMPLE 0'+(i+1))));
-const file=document.getElementById('file'),drop=document.getElementById('drop');
-drop.addEventListener('click',()=>file.click());
-file.addEventListener('change',()=>{const f=file.files&&file.files[0];if(f){if(!f.type.startsWith('image/'))return;readImage(URL.createObjectURL(f),f.name,true)}});
-drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});
-drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
-drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))readImage(URL.createObjectURL(f),f.name,true)});
-function buildMap(){
- if(!mapImage)return;busy.style.display='flex';document.getElementById('generate').disabled=true;
- requestAnimationFrame(()=>{try{
-  disposeMap();
-  const maxDim=2048,scale=Math.min(1,maxDim/Math.max(mapImage.naturalWidth,mapImage.naturalHeight));
-  const w=Math.max(2,Math.round(mapImage.naturalWidth*scale)),h=Math.max(2,Math.round(mapImage.naturalHeight*scale));
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(mapImage,0,0,w,h);
-  const pixels=ctx.getImageData(0,0,w,h).data;
-  const segments=256,geometry=new THREE.PlaneGeometry(12,12,segments,segments);geometry.rotateX(-Math.PI/2);
-  const pos=geometry.attributes.position;
-  const maxRelief=Number(document.getElementById('relief').value)/100*1.8;
-  for(let i=0;i<pos.count;i++){
-   const u=geometry.attributes.uv.getX(i),v=geometry.attributes.uv.getY(i);
-   const px=Math.min(w-1,Math.max(0,Math.round(u*(w-1)))),py=Math.min(h-1,Math.max(0,Math.round((1-v)*(h-1))));
-   const k=(py*w+px)*4,lum=(pixels[k]*.2126+pixels[k+1]*.7152+pixels[k+2]*.0722)/255;
-   pos.setY(i,(lum-.5)*maxRelief);
-  }
-  geometry.computeVertexNormals();
-  mapTexture=new THREE.CanvasTexture(canvas);mapTexture.colorSpace=THREE.SRGBColorSpace;mapTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());mapTexture.needsUpdate=true;
-  mapMesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({map:mapTexture,roughness:.94,metalness:0,side:THREE.DoubleSide,wireframe:wire}));mapMesh.receiveShadow=true;scene.add(mapMesh);
-  target.set(0,0,0);radius=18;theta=.78;phi=.92;updateCamera();
-  document.getElementById('mapMeta').textContent=w+' × '+h+' PX  /  256 × 256 MESH  /  '+(maxRelief?'VISUAL RELIEF':'FLAT TEXTURED SURFACE');
-  document.getElementById('status').textContent='3D SURFACE GENERATED / '+pos.count.toLocaleString()+' VERTICES / LOCAL ONLY';
- }catch(err){console.error(err);document.getElementById('status').textContent='GENERATION ERROR / '+err.message}
- finally{busy.style.display='none';document.getElementById('generate').disabled=false}});
-}
-document.getElementById('generate').addEventListener('click',buildMap);
-document.getElementById('relief').addEventListener('input',e=>{document.getElementById('reliefValue').textContent=(Number(e.target.value)/100*1.8).toFixed(1)+' m'});
-document.getElementById('relief').addEventListener('change',()=>{if(mapImage&&mapMesh)buildMap()});
-document.getElementById('wire').addEventListener('click',()=>{wire=!wire;document.getElementById('wire').classList.toggle('active',wire);if(mapMesh)mapMesh.material.wireframe=wire});
-document.getElementById('fit').addEventListener('click',()=>{radius=18;theta=.78;phi=.92;target.set(0,0,0);updateCamera()});
-document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.view==='top'){phi=.08;theta=0}else if(b.dataset.view==='front'){phi=Math.PI/2;theta=0}else{phi=.92;theta=.78}updateCamera()}));
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();updateCamera()}new ResizeObserver(resize).observe(stage);
+function clearActive(){if(active){scene.remove(active);active.traverse(o=>{if(o.geometry)o.geometry.dispose()})}active=null}
+function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
+function selectModel(i){const entry=entries[i];if(!entry)return;clearActive();document.getElementById('status').textContent='LOADING LOCAL TERRAIN MODEL…';
+loader.load(entry.url,gltf=>{active=gltf.scene;active.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.side=THREE.DoubleSide)}});scene.add(active);
+const box=new THREE.Box3().setFromObject(active),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());target.copy(center);
+const max=Math.max(size.x,size.y,size.z,1);radius=max*1.45;camera.far=Math.max(100000,max*20);camera.updateProjectionMatrix();theta=.78;phi=.92;updateCamera();
+document.getElementById('name').textContent=entry.title.toUpperCase();document.getElementById('meta').textContent='SOURCE '+entry.source_format+' · '+size.x.toFixed(1)+' × '+size.y.toFixed(1)+' × '+size.z.toFixed(1)+' MODEL UNITS · '+countMeshes(active)+' MESHES';
+document.getElementById('empty').style.display='none';document.getElementById('status').textContent='TERRAIN PREVIEW READY / LOCAL GLB';[...document.querySelectorAll('.card')].forEach((b,n)=>b.classList.toggle('selected',n===i));
+},undefined,error=>{document.getElementById('status').textContent='MODEL LOAD FAILED';console.error(error)})}
+window.setTerrainModels=function(items){entries=items||[];const nav=document.getElementById('library');nav.innerHTML='';entries.forEach((entry,i)=>{const b=document.createElement('button');b.className='card';b.innerHTML='<span class="small"></span><span class="label"></span>';b.querySelector('.small').textContent='TERRAIN '+String(i+1).padStart(2,'0')+' / '+entry.source_format;b.querySelector('.label').textContent=entry.title;b.addEventListener('click',()=>selectModel(i));nav.appendChild(b)});if(entries.length){document.getElementById('empty').style.display='none';selectModel(entries.length-1)}else document.getElementById('empty').style.display='flex'};
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.view==='top')phi=.08;else{phi=Math.PI/2;theta=0}updateCamera()}));
+document.getElementById('reset').onclick=()=>{if(active){const box=new THREE.Box3().setFromObject(active),size=box.getSize(new THREE.Vector3());radius=Math.max(size.x,size.y,size.z,1)*1.45;target.copy(box.getCenter(new THREE.Vector3()))}theta=.78;phi=.92;updateCamera()};
+document.getElementById('wire').onclick=()=>{wire=!wire;document.getElementById('wire').classList.toggle('active',wire);if(active)active.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.wireframe=wire)}})};
 renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,button:e.button};renderer.domElement.setPointerCapture(e.pointerId)});
-renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(drag.button===2){target.x-=dx*.012;target.z+=dy*.012}else{theta-=dx*.006;phi=Math.max(.08,Math.min(Math.PI-.08,phi+dy*.006))}updateCamera()});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(drag.button===2){target.x-=dx*radius*.001;target.z+=dy*radius*.001}else{theta-=dx*.006;phi=Math.max(.06,Math.min(Math.PI-.06,phi+dy*.006))}updateCamera()});
 renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-renderer.domElement.addEventListener('wheel',e=>{radius=Math.max(5,Math.min(90,radius*Math.exp(e.deltaY*.001)));updateCamera();e.preventDefault()},{passive:false});
+renderer.domElement.addEventListener('wheel',e=>{radius=Math.max(.5,Math.min(100000,radius*Math.exp(e.deltaY*.001)));updateCamera();e.preventDefault()},{passive:false});
 function frame(){requestAnimationFrame(frame);renderer.render(scene,camera)}resize();frame();
-</script>
-</body></html>
+</script></body></html>
