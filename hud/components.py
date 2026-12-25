@@ -116,6 +116,7 @@ class Drone3DView(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("Panel")
+        self._terrain_models = []
         self._flight_state = {
             "armed": False,
             "throttle": 0.42,
@@ -166,6 +167,18 @@ class Drone3DView(QFrame):
                 f"window.setFlightState && window.setFlightState({payload});"
             )
 
+    def set_terrain_models(self, models):
+        """Publish local terrain assets to the viewer without touching flight state."""
+        self._terrain_models = list(models or [])
+        self._publish_terrain_models()
+
+    def _publish_terrain_models(self):
+        if WEBENGINE_AVAILABLE and hasattr(self, "web"):
+            payload = json.dumps(self._terrain_models, ensure_ascii=True)
+            self.web.page().runJavaScript(
+                f"window.setTerrainModels && window.setTerrainModels({payload});"
+            )
+
     def _discover_models(self):
         DRONE_GLB_DIR.mkdir(parents=True, exist_ok=True)
         models = []
@@ -200,6 +213,7 @@ class Drone3DView(QFrame):
         payload = json.dumps(self._discover_models(), ensure_ascii=True)
         self.web.page().runJavaScript(f"window.setDroneModels({payload});")
         self.set_flight_state(self._flight_state)
+        self._publish_terrain_models()
 
     def _show_error(self, message):
         label = QLabel(message)
