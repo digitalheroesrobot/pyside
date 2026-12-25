@@ -18,9 +18,13 @@ class PrimaryFlightDisplay(QWidget):
         self._vertical_speed = 0.0
         self.setMinimumHeight(310)
         self.setMinimumWidth(330)
-        self.setSizePolicy(self.sizePolicy().horizontalPolicy(), self.sizePolicy().verticalPolicy())
+        self.setSizePolicy(
+            self.sizePolicy().horizontalPolicy(), self.sizePolicy().verticalPolicy()
+        )
 
-    def set_flight_data(self, roll, pitch, heading, ground_speed, altitude, vertical_speed):
+    def set_flight_data(
+        self, roll, pitch, heading, ground_speed, altitude, vertical_speed
+    ):
         self._roll = float(roll)
         self._pitch = float(pitch)
         self._heading = float(heading) % 360.0
@@ -31,7 +35,13 @@ class PrimaryFlightDisplay(QWidget):
 
     @staticmethod
     def _text(p, x, y, value, size=9, color="#dceaf0", bold=False, align=None):
-        p.setFont(QFont("DejaVu Sans Mono", size, QFont.Weight.Bold if bold else QFont.Weight.Normal))
+        p.setFont(
+            QFont(
+                "DejaVu Sans Mono",
+                size,
+                QFont.Weight.Bold if bold else QFont.Weight.Normal,
+            )
+        )
         p.setPen(QColor(color))
         if align is None:
             p.drawText(int(x), int(y), str(value))
@@ -103,11 +113,15 @@ class PrimaryFlightDisplay(QWidget):
         p.drawLine(int(cx + 9), int(cy), int(cx + 31), int(cy))
         p.drawLine(int(cx), int(cy - 6), int(cx), int(cy + 7))
         p.setBrush(QColor("#f2c94c"))
-        p.drawPolygon(QPolygonF([
-            QPointF(cx - 5, cy - horizon_h / 2 - 2),
-            QPointF(cx + 5, cy - horizon_h / 2 - 2),
-            QPointF(cx, cy - horizon_h / 2 + 6),
-        ]))
+        p.drawPolygon(
+            QPolygonF(
+                [
+                    QPointF(cx - 5, cy - horizon_h / 2 - 2),
+                    QPointF(cx + 5, cy - horizon_h / 2 - 2),
+                    QPointF(cx, cy - horizon_h / 2 + 6),
+                ]
+            )
+        )
 
         # Left tape: ground speed (not IAS; no pitot sensor is modeled).
         tape_y = 43
@@ -126,7 +140,9 @@ class PrimaryFlightDisplay(QWidget):
         p.setPen(QPen(QColor("#55dfd1"), 1.4))
         p.setBrush(QColor("#102e35"))
         p.drawRect(QRectF(left_x + 1, cy - 12, 48, 24))
-        self._text(p, left_x + 5, cy + 4, f"{self._ground_speed:4.1f}", 9, "#70f0df", True)
+        self._text(
+            p, left_x + 5, cy + 4, f"{self._ground_speed:4.1f}", 9, "#70f0df", True
+        )
 
         # Right tape: altitude and vertical speed.
         right_x = w - 62
@@ -163,15 +179,32 @@ class PrimaryFlightDisplay(QWidget):
         p.drawLine(int(cx - 92), int(heading_y), int(cx + 92), int(heading_y))
         for delta in range(-90, 91, 10):
             x = cx + delta
-            p.drawLine(int(x), int(heading_y - (8 if delta % 30 == 0 else 4)), int(x), int(heading_y + 3))
+            p.drawLine(
+                int(x),
+                int(heading_y - (8 if delta % 30 == 0 else 4)),
+                int(x),
+                int(heading_y + 3),
+            )
             if delta % 30 == 0:
                 hdg = int(round((self._heading + delta) / 10.0) * 10) % 360
-                label = "N" if hdg == 0 else "E" if hdg == 90 else "S" if hdg == 180 else "W" if hdg == 270 else f"{hdg:03d}"
+                label = (
+                    "N"
+                    if hdg == 0
+                    else "E"
+                    if hdg == 90
+                    else "S"
+                    if hdg == 180
+                    else "W"
+                    if hdg == 270
+                    else f"{hdg:03d}"
+                )
                 self._text(p, x - 12, heading_y - 10, label, 7, "#b9cbd2")
         p.setPen(QPen(QColor("#f2c94c"), 2))
         p.drawLine(int(cx), int(heading_y - 3), int(cx), int(heading_y + 8))
 
         # Pitch, bank, and vertical-rate readouts remain explicit and legible.
-        self._text(p, 14, h - 48, f"V/S {self._vertical_speed:+.1f}", 8, "#dceaf0", True)
+        self._text(
+            p, 14, h - 48, f"V/S {self._vertical_speed:+.1f}", 8, "#dceaf0", True
+        )
         self._text(p, w - 104, h - 48, f"ROLL {self._roll:+.0f}°", 8, "#dceaf0", True)
         p.end()
