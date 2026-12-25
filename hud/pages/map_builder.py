@@ -168,7 +168,11 @@ class MapBuilderPage(QWidget):
                     "position": saved_position,
                     "base_position": item.get(
                         "base_position",
-                        [saved_position[0], saved_position[1] + 1.42, saved_position[2]],
+                        [
+                            saved_position[0],
+                            saved_position[1] + 1.42,
+                            saved_position[2],
+                        ],
                     ),
                     "world_offset": item.get("world_offset", [0.0, 0.0, 0.0]),
                     "yaw_deg": item.get("yaw_deg", 0.0),
