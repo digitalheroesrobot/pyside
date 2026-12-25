@@ -108,9 +108,7 @@ class SettingsPage(QWidget):
         environment_title.setStyleSheet(
             "color:#e7f3f7;font-size:13px;font-weight:900;letter-spacing:1.5px;"
         )
-        environment_hint = QLabel(
-            "CHOOSE THE WORLD SCENE USED IN THE 3D FLIGHT VIEW"
-        )
+        environment_hint = QLabel("CHOOSE THE WORLD SCENE USED IN THE 3D FLIGHT VIEW")
         environment_hint.setStyleSheet("color:#7894a2;font-size:9px;font-weight:700;")
         environment_box.addWidget(environment_title)
         environment_box.addWidget(environment_hint)
@@ -118,9 +116,7 @@ class SettingsPage(QWidget):
         self.environment_selector.addItem("DEFAULT / OPEN FLIGHT AREA", -1)
         for index, model in enumerate(self.map_builder.terrain_models):
             self.environment_selector.addItem(model["title"], index)
-        self.environment_selector.currentIndexChanged.connect(
-            self._select_environment
-        )
+        self.environment_selector.currentIndexChanged.connect(self._select_environment)
         if self.map_builder.terrain_models:
             self.environment_selector.setCurrentIndex(1)
         environment_box.addWidget(self.environment_selector)
@@ -130,9 +126,7 @@ class SettingsPage(QWidget):
         )
         environment_box.addWidget(self.environment_status)
         body.addWidget(environment_panel)
-        self.map_builder.terrainModelsChanged.connect(
-            self._sync_environment_options
-        )
+        self.map_builder.terrainModelsChanged.connect(self._sync_environment_options)
         body.addStretch(1)
 
         self._populate_drone_models(self.drone_viewer.drone_models)
@@ -160,8 +154,7 @@ class SettingsPage(QWidget):
 
     def _create_drone_button(self, index, model):
         button = QPushButton(
-            f"PLATFORM  {index + 1:02d}\n{model['title'].upper()}\n"
-            f"{model['category']}"
+            f"PLATFORM  {index + 1:02d}\n{model['title'].upper()}\n{model['category']}"
         )
         button.setCheckable(True)
         button.setMinimumHeight(88)
@@ -189,14 +182,10 @@ class SettingsPage(QWidget):
             self.map_builder.select_environment(int(model_index))
             selected = self.map_builder.selected_terrain_models
             name = selected[0]["title"] if selected else "ENVIRONMENT"
-            self.environment_status.setText(
-                f"ACTIVE ENVIRONMENT  /  {name.upper()}"
-            )
+            self.environment_status.setText(f"ACTIVE ENVIRONMENT  /  {name.upper()}")
 
     def _sync_environment_options(self, selected_models):
-        selected_file = (
-            selected_models[0].get("file") if selected_models else None
-        )
+        selected_file = selected_models[0].get("file") if selected_models else None
         self.environment_selector.blockSignals(True)
         self.environment_selector.clear()
         self.environment_selector.addItem("DEFAULT / OPEN FLIGHT AREA", -1)
