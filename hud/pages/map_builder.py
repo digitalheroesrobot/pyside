@@ -238,6 +238,12 @@ class MapBuilderPage(QWidget):
                     scene = trimesh.load(str(converted), force="scene", process=False)
             if isinstance(scene, trimesh.Trimesh):
                 scene = trimesh.Scene(scene)
+            if suffix == ".stl":
+                # STL convention is commonly Z-up; Three.js terrain is Y-up.
+                z_up_to_y_up = trimesh.transformations.rotation_matrix(
+                    -math.pi / 2.0, [1.0, 0.0, 0.0]
+                )
+                scene.apply_transform(z_up_to_y_up)
             if not isinstance(scene, trimesh.Scene) or not scene.geometry:
                 raise ValueError("The selected file contains no mesh geometry.")
             bounds = scene.bounds
