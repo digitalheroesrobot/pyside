@@ -3,7 +3,7 @@
 import math
 
 from PySide6.QtCore import Qt, QRectF, QSize, QPointF
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF, QImage
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 
@@ -29,6 +29,7 @@ class PrimaryFlightDisplay(QWidget):
         self._vertical_speed = 0.0
         self._armed = False
         self._flight_mode = "LANDED"
+        self._camera_image = QImage()
         self.setMinimumSize(430, 430)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
@@ -53,6 +54,12 @@ class PrimaryFlightDisplay(QWidget):
         self._armed = bool(armed)
         self._flight_mode = str(flight_mode).upper()
         self.update()
+
+    def set_camera_frame(self, image):
+        """Set the latest FPV frame rendered from the drone-mounted camera."""
+        if isinstance(image, QImage):
+            self._camera_image = image
+            self.update()
 
     def sizeHint(self):
         return QSize(520, 470)
@@ -136,14 +143,18 @@ class PrimaryFlightDisplay(QWidget):
             cx - attitude_w * 0.5, cy - attitude_h * 0.5, attitude_w, attitude_h
         )
 
-        # Moving artificial horizon and pitch ladder.
+        # The drone-mounted FPV camera is the background; the synthetic horizon
+        # remains the fallback when no model camera frame is available.
         p.save()
         p.setClipRect(attitude_rect)
+        if not self._camera_image.isNull():
+            p.drawImage(attitude_rect, self._camera_image)
         p.translate(cx, cy)
         p.rotate(-self._roll)
         p.translate(0, self._pitch * attitude_h / 48.0)
-        p.fillRect(QRectF(-w, -h, 2 * w, h), QColor("#17618a"))
-        p.fillRect(QRectF(-w, 0, 2 * w, h), QColor("#73533d"))
+        if self._camera_image.isNull():
+            p.fillRect(QRectF(-w, -h, 2 * w, h), QColor("#17618a"))
+            p.fillRect(QRectF(-w, 0, 2 * w, h), QColor("#73533d"))
         p.setPen(QPen(QColor("#e8edf0"), 1.4))
         p.drawLine(-w, 0, w, 0)
         for degrees in range(-40, 41, 5):
