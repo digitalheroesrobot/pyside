@@ -3,7 +3,7 @@
 import math
 
 from PySide6.QtCore import Qt, QRectF, QSize, QPointF
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF, QLinearGradient
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 
@@ -31,7 +31,7 @@ class PrimaryFlightDisplay(QWidget):
         self._vertical_speed = 0.0
         self._armed = False
         self._flight_mode = "LANDED"
-        self.setMinimumSize(350, 390)
+        self.setMinimumSize(430, 430)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def set_flight_data(
@@ -57,7 +57,7 @@ class PrimaryFlightDisplay(QWidget):
         self.update()
 
     def sizeHint(self):
-        return QSize(440, 420)
+        return QSize(520, 470)
 
     @staticmethod
     def _font(p, size=9, bold=False):
@@ -99,37 +99,47 @@ class PrimaryFlightDisplay(QWidget):
         p.fillRect(self.rect(), QColor(self.BG))
 
         # Instrument bezel and compact operational header.
-        self._rounded_panel(p, QRectF(1, 1, w - 2, h - 2), self.PANEL, "#345363", 9)
-        p.fillRect(QRectF(2, 2, w - 4, 34), QColor("#102633"))
-        self._text(p, 13, 23, "PRIMARY FLIGHT DISPLAY", 10, self.TEXT, True)
+        self._rounded_panel(p, QRectF(1, 1, w - 2, h - 2), self.PANEL, "#3a6170", 11)
+        header_gradient = QLinearGradient(0, 2, 0, 43)
+        header_gradient.setColorAt(0.0, QColor("#173746"))
+        header_gradient.setColorAt(1.0, QColor("#0c202b"))
+        p.fillRect(QRectF(2, 2, w - 4, 42), header_gradient)
+        p.setPen(QPen(QColor(self.CYAN), 1.8))
+        p.drawEllipse(QPointF(22, 22), 12, 12)
+        p.drawLine(QPointF(22, 12), QPointF(22, 32))
+        p.drawLine(QPointF(12, 22), QPointF(32, 22))
+        p.setPen(QPen(QColor(self.YELLOW), 2.2))
+        p.drawLine(QPointF(17, 22), QPointF(27, 22))
+        self._text(p, 43, 20, "AEROS  /  PRIMARY FLIGHT", 10, self.TEXT, True)
+        self._text(p, 43, 33, "ATTITUDE  ·  NAVIGATION  ·  FLIGHT STATE", 7, self.MUTED, True)
         status_color = self.YELLOW if self._armed else self.MUTED
         self._text(
             p,
-            w - 190,
-            22,
-            ("ARMED / " if self._armed else "DISARMED / ") + self._flight_mode,
+            w - 176,
+            27,
+            ("● ARMED  /  " if self._armed else "○ STANDBY  /  ") + self._flight_mode,
             8,
             status_color,
             True,
         )
         p.setPen(QPen(QColor(self.GRID), 1))
-        p.drawLine(10, 37, w - 10, 37)
+        p.drawLine(10, 45, w - 10, 45)
 
         # Geometry is responsive: reserve fixed side tapes, give the attitude
         # indicator the remaining width, and keep the heading ribbon below it.
-        top = 49
-        bottom = h - 82
+        top = 63
+        bottom = h - 96
         center_y = (top + bottom) * 0.5
-        tape_w = max(55.0, min(67.0, w * 0.155))
-        gap = 7.0
-        left_x = 9.0
+        tape_w = max(68.0, min(82.0, w * 0.17))
+        gap = 10.0
+        left_x = 11.0
         right_x = w - tape_w - 9.0
         attitude_left = left_x + tape_w + gap
         attitude_right = right_x - gap
         attitude_w = max(120.0, attitude_right - attitude_left)
         cx = (attitude_left + attitude_right) * 0.5
         cy = center_y
-        attitude_h = max(135.0, bottom - top - 15.0)
+        attitude_h = max(150.0, bottom - top - 18.0)
         attitude_rect = QRectF(
             cx - attitude_w / 2, cy - attitude_h / 2, attitude_w, attitude_h
         )
@@ -140,8 +150,14 @@ class PrimaryFlightDisplay(QWidget):
         p.translate(cx, cy)
         p.rotate(-self._roll)
         p.translate(0, self._pitch * attitude_h / 48.0)
-        p.fillRect(QRectF(-w, -h, 2 * w, h), QColor("#17618a"))
-        p.fillRect(QRectF(-w, 0, 2 * w, h), QColor("#765239"))
+        sky = QLinearGradient(0, -h, 0, 0)
+        sky.setColorAt(0.0, QColor("#277fa7"))
+        sky.setColorAt(1.0, QColor("#145071"))
+        ground = QLinearGradient(0, 0, 0, h)
+        ground.setColorAt(0.0, QColor("#876347"))
+        ground.setColorAt(1.0, QColor("#49372e"))
+        p.fillRect(QRectF(-w, -h, 2 * w, h), sky)
+        p.fillRect(QRectF(-w, 0, 2 * w, h), ground)
         p.setPen(QPen(QColor("#f4f6f2"), 1.8))
         p.drawLine(-w, 0, w, 0)
         for degrees in range(-40, 41, 5):
@@ -195,7 +211,7 @@ class PrimaryFlightDisplay(QWidget):
         self._draw_tape(
             p,
             QRectF(left_x, top + 13, tape_w, bottom - top - 8),
-            "GS",
+            "◉  GS",
             self._ground_speed,
             1.0,
             0.0,
@@ -208,7 +224,7 @@ class PrimaryFlightDisplay(QWidget):
         self._draw_tape(
             p,
             QRectF(right_x, top + 13, tape_w, bottom - top - 8),
-            "ALT",
+            "⌖  ALT",
             self._altitude,
             1.0,
             0.0,
@@ -237,7 +253,7 @@ class PrimaryFlightDisplay(QWidget):
         p.drawEllipse(QPointF(vsi_x - 1, vsi_tip), 3, 3)
 
         # Heading ribbon: compass convention, increasing clockwise.
-        heading_rect = QRectF(10, h - 70, w - 20, 32)
+        heading_rect = QRectF(11, h - 78, w - 22, 38)
         self._rounded_panel(p, heading_rect, self.PANEL_ALT, self.GRID, 4)
         heading_center = w * 0.5
         p.setPen(QPen(QColor("#6e8994"), 1))
@@ -245,10 +261,10 @@ class PrimaryFlightDisplay(QWidget):
             QPointF(heading_rect.left() + 7, heading_rect.top() + 19),
             QPointF(heading_rect.right() - 7, heading_rect.top() + 19),
         )
-        pixels_per_degree = min(1.15, (w - 50) / 150.0)
+        pixels_per_degree = min(1.35, (w - 76) / 120.0)
         for delta in range(-60, 61, 5):
             x = heading_center + delta * pixels_per_degree
-            if x < heading_rect.left() + 5 or x > heading_rect.right() - 5:
+            if x < heading_rect.left() + 34 or x > heading_rect.right() - 5:
                 continue
             major = delta % 15 == 0
             p.drawLine(
@@ -270,7 +286,7 @@ class PrimaryFlightDisplay(QWidget):
             p,
             12,
             footer_y,
-            f"R {self._roll:+.1f}°  P {self._pitch:+.1f}°",
+            f"↻ R {self._roll:+.1f}°   P {self._pitch:+.1f}°",
             8,
             self.TEXT,
             True,
@@ -279,25 +295,28 @@ class PrimaryFlightDisplay(QWidget):
             p,
             heading_center - 28,
             footer_y,
-            f"HDG {self._heading:03.0f}°",
+            f"⌖ {self._heading:03.0f}°",
             8,
             self.CYAN,
             True,
         )
         self._text(
-            p, w - 105, footer_y, f"V/S {self._vertical_speed:+.2f}", 8, self.TEXT, True
+            p, w - 105, footer_y, f"↕ V/S {self._vertical_speed:+.2f} m/s", 8, self.TEXT, True
         )
         self._text(p, w - 65, 48, "SIM", 7, self.YELLOW, True)
 
     def _draw_tape(
         self, p, rect, title, value, scale, minimum, unit, decimals=1, direction=1
     ):
-        self._rounded_panel(p, rect, "#0a1a25", "#365461", 4)
-        self._text(p, rect.left() + 5, rect.top() - 3, title, 8, self.MUTED, True)
-        self._text(p, rect.left() + 5, rect.top() + 11, unit, 7, self.MUTED)
+        self._rounded_panel(p, rect, "#0a1b26", "#426372", 6)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(self.CYAN))
+        p.drawEllipse(QPointF(rect.left() + 8, rect.top() + 10), 2.3, 2.3)
+        self._text(p, rect.left() + 14, rect.top() + 13, title, 8, self.TEXT, True)
+        self._text(p, rect.left() + 6, rect.top() + 27, unit.upper(), 7, self.MUTED, True)
         center_y = rect.center().y()
-        spacing = 22.0
-        step = 1.0 if title == "GS" else 0.5
+        spacing = 24.0
+        step = 1.0 if "GS" in title else 0.5
         base = math.floor(value / step) * step
         for index in range(-4, 5):
             tick_value = base + index * step
@@ -306,11 +325,11 @@ class PrimaryFlightDisplay(QWidget):
                 continue
             p.setPen(QPen(QColor("#9bb0b8"), 1))
             p.drawLine(QPointF(rect.right() - 13, y), QPointF(rect.right() - 5, y))
-            label = f"{tick_value:.0f}" if title == "GS" else f"{tick_value:.1f}"
+            label = f"{tick_value:.0f}" if "GS" in title else f"{tick_value:.1f}"
             self._text(p, rect.left() + 4, y - 4, label, 7, "#dce8eb")
-        box = QRectF(rect.left() + 1, center_y - 15, rect.width() - 2, 30)
+        box = QRectF(rect.left() + 1, center_y - 17, rect.width() - 2, 34)
         p.setPen(QPen(QColor(self.CYAN), 1.5))
         p.setBrush(QColor("#10313a"))
         p.drawRoundedRect(box, 3, 3)
         current = f"{value:.{decimals}f}"
-        self._text(p, box.left() + 3, box.top() + 19, current, 9, self.CYAN, True)
+        self._text(p, box.left() + 8, box.top() + 22, current, 10, self.CYAN, True)
