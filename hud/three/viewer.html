@@ -250,6 +250,25 @@ function animateFlight(dt){
  rotors.forEach(r=>r.mesh.rotateY(rotorRpm*dt*r.dir));
 }
 const loader=new GLTFLoader();
+let terrainRoots=[];
+window.setTerrainModels=function(items){
+ terrainRoots.forEach(root=>{scene.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose()})});
+ terrainRoots=[];
+ (items||[]).forEach(entry=>{
+  if(!entry.url)return;
+  loader.load(entry.url,gltf=>{
+   const terrain=gltf.scene;
+   const p=entry.position||[0,-1.42,0];
+   terrain.position.set(Number(p[0])||0,Number(p[1])||-1.42,Number(p[2])||0);
+   const scale=Number(entry.scale)||1;
+   terrain.scale.setScalar(scale);
+   terrain.rotation.y=Number(entry.rotation_y)||0;
+   terrain.traverse(o=>{if(o.isMesh){o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.side=THREE.DoubleSide})}}});
+   terrainRoots.push(terrain);
+   scene.add(terrain);
+  },undefined,error=>{console.error('Terrain model load failed:',entry.title,error)});
+ });
+};
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
 function setCamera(view){if(!current)return;const d=radius*1.12;if(view==='front')spherical.set(d,Math.PI/2,Math.PI/2);else if(view==='side')spherical.set(d,Math.PI/2,0.001);else if(view==='top')spherical.set(d,.001,0);else spherical.set(d,.98,.78);updateCamera()}
 function updateCamera(){camera.position.setFromSpherical(spherical).add(target);camera.lookAt(target)}
