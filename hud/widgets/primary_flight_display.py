@@ -219,14 +219,15 @@ class PrimaryFlightDisplay(QWidget):
         p.setPen(QPen(QColor(self.YELLOW), 2))
         p.drawLine(QPointF(heading_center, heading_rect.top() + 3),
                    QPointF(heading_center, heading_rect.bottom() - 1))
-        self._text(p, heading_center - 34, heading_rect.bottom() + 16,
-                   f"HDG {self._heading:03.0f}°", 9, self.CYAN, True)
-
-        # Bottom data strip provides exact values and unmistakable simulation context.
-        footer_y = h - 17
-        self._text(p, 12, footer_y, f"ROLL {self._roll:+.1f}°", 8, self.TEXT, True)
-        self._text(p, w * 0.34, footer_y, f"PITCH {self._pitch:+.1f}°", 8, self.TEXT, True)
-        self._text(p, w * 0.66, footer_y, f"V/S {self._vertical_speed:+.2f} m/s", 8, self.TEXT, True)
+        # Bottom data strip provides exact values without crowding the heading ribbon.
+        footer_y = h - 13
+        self._text(p, 12, footer_y,
+                   f"R {self._roll:+.1f}°  P {self._pitch:+.1f}°",
+                   8, self.TEXT, True)
+        self._text(p, heading_center - 28, footer_y,
+                   f"HDG {self._heading:03.0f}°", 8, self.CYAN, True)
+        self._text(p, w - 105, footer_y,
+                   f"V/S {self._vertical_speed:+.2f}", 8, self.TEXT, True)
         self._text(p, w - 65, 48, "SIM", 7, self.YELLOW, True)
         p.end()
 
