@@ -5,7 +5,14 @@ from collections import deque
 
 from PySide6.QtCore import QPointF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 
 class VehiclePositionDisplay(QWidget):
@@ -32,9 +39,7 @@ class VehiclePositionDisplay(QWidget):
 
         toolbar = QHBoxLayout()
         title = QLabel("WORLD POSITION")
-        title.setStyleSheet(
-            "color:#55eaff;font:900 9px monospace;letter-spacing:2px;"
-        )
+        title.setStyleSheet("color:#55eaff;font:900 9px monospace;letter-spacing:2px;")
         toolbar.addWidget(title)
         toolbar.addStretch(1)
         self.clear_button = QPushButton("CLEAR PATH")
@@ -113,7 +118,9 @@ class VehiclePositionDisplay(QWidget):
     def _path_length(self):
         points = tuple(self._trail)
         return sum(
-            math.sqrt(sum((points[i][axis] - points[i - 1][axis]) ** 2 for axis in range(3)))
+            math.sqrt(
+                sum((points[i][axis] - points[i - 1][axis]) ** 2 for axis in range(3))
+            )
             for i in range(1, len(points))
         )
 
@@ -127,7 +134,9 @@ class _WorldTrajectoryView(QWidget):
         self._heading = 0.0
         self._trail = ()
         self.setMinimumHeight(205)
-        self.setStyleSheet("background:#04101a;border:1px solid #1b4355;border-radius:3px;")
+        self.setStyleSheet(
+            "background:#04101a;border:1px solid #1b4355;border-radius:3px;"
+        )
 
     def set_vehicle_state(self, position, heading, trail):
         self._position = position
@@ -169,19 +178,27 @@ class _WorldTrajectoryView(QWidget):
             major = offset % 4 == 0
             color = QColor(67, 193, 218, 78 if major else 38)
             p.setPen(QPen(color, 1.0 if major else 0.65))
-            p.drawLine(project((current[0] + offset, current[1] - grid_extent, 0)),
-                       project((current[0] + offset, current[1] + grid_extent, 0)))
-            p.drawLine(project((current[0] - grid_extent, current[1] + offset, 0)),
-                       project((current[0] + grid_extent, current[1] + offset, 0)))
+            p.drawLine(
+                project((current[0] + offset, current[1] - grid_extent, 0)),
+                project((current[0] + offset, current[1] + grid_extent, 0)),
+            )
+            p.drawLine(
+                project((current[0] - grid_extent, current[1] + offset, 0)),
+                project((current[0] + grid_extent, current[1] + offset, 0)),
+            )
 
         # Highlight the world axes through the current ground projection.
         origin_ground = project((current[0], current[1], 0))
         p.setPen(QPen(QColor("#ffca70"), 1.3))
-        p.drawLine(project((current[0] - 12, current[1], 0)),
-                   project((current[0] + 12, current[1], 0)))
+        p.drawLine(
+            project((current[0] - 12, current[1], 0)),
+            project((current[0] + 12, current[1], 0)),
+        )
         p.setPen(QPen(QColor("#55eaff"), 1.3))
-        p.drawLine(project((current[0], current[1] - 12, 0)),
-                   project((current[0], current[1] + 12, 0)))
+        p.drawLine(
+            project((current[0], current[1] - 12, 0)),
+            project((current[0], current[1] + 12, 0)),
+        )
 
         # Vertical altitude guide from ground plane to the aircraft.
         aircraft = project(current)
@@ -190,16 +207,25 @@ class _WorldTrajectoryView(QWidget):
         p.setPen(QPen(QColor("#ffca70"), 1))
         for tick in range(1, max(2, int(math.ceil(max(current[2], 0.0))) + 1)):
             tick_point = project((current[0], current[1], float(tick)))
-            p.drawLine(QPointF(tick_point.x() - 5, tick_point.y()),
-                       QPointF(tick_point.x() + 5, tick_point.y()))
+            p.drawLine(
+                QPointF(tick_point.x() - 5, tick_point.y()),
+                QPointF(tick_point.x() + 5, tick_point.y()),
+            )
 
         # Draw the accumulated path in world coordinates, preserving altitude.
         if len(self._trail) > 1:
             path_points = [project(point) for point in self._trail]
             for index in range(1, len(path_points)):
                 alpha = int(35 + 205 * index / max(1, len(path_points) - 1))
-                p.setPen(QPen(QColor(92, 255, 191, alpha), 1.2, Qt.PenStyle.SolidLine,
-                              Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+                p.setPen(
+                    QPen(
+                        QColor(92, 255, 191, alpha),
+                        1.2,
+                        Qt.PenStyle.SolidLine,
+                        Qt.PenCapStyle.RoundCap,
+                        Qt.PenJoinStyle.RoundJoin,
+                    )
+                )
                 p.drawLine(path_points[index - 1], path_points[index])
             p.setPen(QPen(QColor(110, 255, 194, 45), 7))
             p.drawLine(path_points[-2], path_points[-1])
@@ -216,10 +242,14 @@ class _WorldTrajectoryView(QWidget):
 
         heading = math.radians(self._heading)
         # World convention: +X forward, +Y right, +Z up.
-        nose = (current[0] + math.cos(heading) * 2.0,
-                current[1] + math.sin(heading) * 2.0, current[2])
-        p.setPen(QPen(QColor("#ffca70"), 2.0, Qt.PenStyle.SolidLine,
-                      Qt.PenCapStyle.RoundCap))
+        nose = (
+            current[0] + math.cos(heading) * 2.0,
+            current[1] + math.sin(heading) * 2.0,
+            current[2],
+        )
+        p.setPen(
+            QPen(QColor("#ffca70"), 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        )
         p.drawLine(aircraft, project(nose))
 
         # Axis labels and compact scale cues.
@@ -236,8 +266,12 @@ class _WorldTrajectoryView(QWidget):
         # Corner HUD brackets and live frame label.
         p.setPen(QPen(QColor(85, 234, 255, 135), 1.2))
         corner = 12
-        for x, y, dx, dy in ((8, 8, 1, 1), (w - 8, 8, -1, 1),
-                             (8, h - 8, 1, -1), (w - 8, h - 8, -1, -1)):
+        for x, y, dx, dy in (
+            (8, 8, 1, 1),
+            (w - 8, 8, -1, 1),
+            (8, h - 8, 1, -1),
+            (w - 8, h - 8, -1, -1),
+        ):
             p.drawLine(x, y, x + dx * corner, y)
             p.drawLine(x, y, x, y + dy * corner)
         p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
