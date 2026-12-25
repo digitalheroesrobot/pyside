@@ -233,6 +233,11 @@ class MapBuilderPage(QWidget):
             )
         return models
 
+    def select_environment(self, index):
+        """Select an environment from the shared terrain library."""
+        if 0 <= index < self.model_selector.count():
+            self.model_selector.setCurrentIndex(index)
+
     @property
     def selected_terrain_models(self):
         index = self.model_selector.currentIndex()
