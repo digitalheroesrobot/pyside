@@ -365,7 +365,7 @@ class MapBuilderPage(QWidget):
             self._refresh_model_selector(select_index=len(self._models) - 1)
             self._write_manifest()
             self._publish_preview_models()
-            self.terrainModelsChanged.emit(self.terrain_models)
+            self.terrainModelsChanged.emit(self.selected_terrain_models)
             self.status.setText(
                 f"IMPORTED / {destination.name} / "
                 f"{dimensions[0]:.1f} × {dimensions[1]:.1f} × {dimensions[2]:.1f} MODEL UNITS"
