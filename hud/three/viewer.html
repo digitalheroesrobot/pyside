@@ -23,13 +23,12 @@ header{display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #2
 .reticleTick{position:absolute;background:#64f2ff;opacity:1;box-shadow:0 0 5px rgba(65,239,255,.9)}
 .reticleTick.top,.reticleTick.bottom{width:1px;height:10px;left:30px}.reticleTick.top{top:0}.reticleTick.bottom{bottom:0}
 .reticleTick.left,.reticleTick.right{height:1px;width:10px;top:30px}.reticleTick.left{left:0}.reticleTick.right{right:0}
-#trackData{position:absolute;left:16px;right:16px;bottom:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;pointer-events:none;text-shadow:0 1px 5px #000}
+#trackData{position:absolute;left:16px;right:16px;bottom:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;pointer-events:none;text-shadow:0 1px 5px #000}
 .trackGroup{--hud-accent:#53eaff;position:relative;min-width:0;margin:0;padding:9px 10px 7px 13px;border:0;border-top:1px solid color-mix(in srgb,var(--hud-accent) 72%,transparent);border-left:1px solid color-mix(in srgb,var(--hud-accent) 75%,transparent);background:linear-gradient(105deg,rgba(5,18,27,.58),rgba(5,18,27,.08) 75%,transparent);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .trackGroup:before{content:'';position:absolute;left:-1px;top:-1px;width:26px;height:2px;background:var(--hud-accent);box-shadow:0 0 8px var(--hud-accent)}
 .trackGroup:after{content:'';position:absolute;right:0;top:-1px;width:7px;height:7px;border-top:1px solid var(--hud-accent);border-right:1px solid var(--hud-accent);opacity:.9}
-.trackGroup:nth-of-type(2){--hud-accent:#55eaff}
-.trackGroup:nth-of-type(3){--hud-accent:#a7ff54}
-.trackGroup:nth-of-type(4){--hud-accent:#ffbd58}
+.trackGroup:nth-of-type(1){--hud-accent:#55eaff}
+.trackGroup:nth-of-type(2){--hud-accent:#a7ff54}
 .trackLabel{font-size:9px;letter-spacing:2.5px;color:var(--hud-accent);font-weight:900;white-space:nowrap;margin-bottom:8px;text-shadow:0 0 9px rgba(83,234,255,.55)}
 .trackValue{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(11px,1.45vw,16px);line-height:1.3;font-weight:800;letter-spacing:-.45px;color:var(--hud-accent);font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 7px rgba(83,234,255,.55),0 0 16px rgba(83,234,255,.25)}
 .trackValue em{font-style:normal;color:#f5fbff;font-size:9px;margin-left:4px;letter-spacing:1px}
@@ -79,7 +78,6 @@ window.setDroneModels = function (models) {
 <div id="trackData">
 <div class="trackGroup"><div class="trackLabel">POSITION</div><div class="trackValue" id="posReadout">+0.00 / +0.00 / +0.00 <em>M</em></div></div>
 <div class="trackGroup"><div class="trackLabel">VELOCITY</div><div class="trackValue" id="velReadout">+0.00 / +0.00 / +0.00 <em>M/S</em></div></div>
-<div class="trackGroup"><div class="trackLabel">ATTITUDE</div><div class="trackValue" id="attReadout">+0.0° / +0.0° / +0.0°</div></div>
 </div></div></div>
 <div id="loading">LOADING DRONE LIBRARY…</div></section>
 <nav id="gallery"></nav></div>
@@ -185,7 +183,6 @@ function animateFlight(dt){
    telemetryElapsed=0;
    readout("posReadout",fmt3(worldX,worldY,worldZ,"M"));
    readout("velReadout",fmt3(velocity[0],velocity[1],velocity[2],"M/S"));
-   readout("attReadout",fmt3(roll*180/Math.PI,pitch*180/Math.PI,yaw*180/Math.PI,"°"));
   }
   target.lerp(current.position,1-Math.exp(-2.4*dt));updateCamera();
   const motors=flight.motor_omega||[];
@@ -256,7 +253,6 @@ function animateFlight(dt){
   telemetryElapsed=0;
   readout("posReadout",fmt3(flightX,-flightZ,verticalNow,"M"));
   readout("velReadout",fmt3(velocityX,-velocityZ,verticalVelocity,"M/S"));
-  readout("attReadout",fmt3(current.rotation.z*180/Math.PI,current.rotation.x*180/Math.PI,smoothYaw*180/Math.PI,"°"));
  }
  // Follow the vehicle smoothly without introducing a camera snap.
  target.lerp(current.position,1-Math.exp(-2.4*dt));
