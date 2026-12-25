@@ -26,9 +26,10 @@ except ImportError:
     trimesh = None
 
 try:
-    from PySide6.QtWebEngineCore import QWebEngineSettings
+    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
     from PySide6.QtWebEngineWidgets import QWebEngineView
 except ImportError:
+    QWebEnginePage = None
     QWebEngineSettings = None
     QWebEngineView = None
 
@@ -36,7 +37,28 @@ PAGE_DIR = Path(__file__).resolve().parents[1]
 MAP_BUILDER_HTML = PAGE_DIR / "three" / "map_builder.html"
 TERRAIN_DIR = PAGE_DIR / "models" / "terrain"
 MANIFEST_PATH = TERRAIN_DIR / "terrain_manifest.json"
+MAP_LIBRARY_DIR = PAGE_DIR.parent / "maps" / "glb"
+MAP_LIBRARY_FILES = (
+    ("map.glb", "Terrain Environment 01"),
+    ("map1.glb", "Terrain Environment 02"),
+    ("map2.glb", "Terrain Environment 03"),
+)
 SUPPORTED_FORMATS = {".glb", ".gltf", ".obj", ".fbx", ".stl"}
+
+
+class TerrainPreviewPage(QWebEnginePage):
+    """Intercept terrain-card selection and synchronize the Flight Deck."""
+
+    terrainSelected = Signal(int)
+
+    def acceptNavigationRequest(self, url, navigation_type, is_main_frame):
+        if url.scheme() == "aeros-terrain" and url.host() == "select":
+            try:
+                self.terrainSelected.emit(int(url.path().strip("/")))
+            except ValueError:
+                pass
+            return False
+        return super().acceptNavigationRequest(url, navigation_type, is_main_frame)
 
 
 class MapBuilderPage(QWidget):
@@ -123,6 +145,8 @@ class MapBuilderPage(QWidget):
             return
 
         self.web = QWebEngineView(self)
+        self.web.setPage(TerrainPreviewPage(self.web))
+        self.web.page().terrainSelected.connect(self._select_model_from_preview)
         self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         settings = self.web.settings()
         settings.setAttribute(
@@ -142,6 +166,28 @@ class MapBuilderPage(QWidget):
         return list(self._models)
 
     def _discover_models(self):
+        """Load the three committed terrain environments plus imported local assets."""
+        models = []
+        for filename, title in MAP_LIBRARY_FILES:
+            path = MAP_LIBRARY_DIR / filename
+            if not path.is_file():
+                continue
+            models.append(
+                {
+                    "title": title,
+                    "file": filename,
+                    "url": QUrl.fromLocalFile(str(path.resolve())).toString(),
+                    "source_format": "GLB",
+                    "position": [0.0, -1.42, 0.0],
+                    "base_position": [0.0, 0.0, 0.0],
+                    "world_offset": [0.0, 0.0, 0.0],
+                    "yaw_deg": 0.0,
+                    "scale": 1.0,
+                    "rotation_y": 0.0,
+                    "library_model": True,
+                }
+            )
+
         TERRAIN_DIR.mkdir(parents=True, exist_ok=True)
         try:
             manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -152,7 +198,6 @@ class MapBuilderPage(QWidget):
             for item in manifest
             if isinstance(item, dict) and item.get("file")
         }
-        models = []
         for path in sorted(TERRAIN_DIR.glob("*.glb"), key=lambda p: p.name.lower()):
             item = by_file.get(path.name, {})
             saved_position = item.get("position", [0.0, -1.42, 0.0])
@@ -182,16 +227,31 @@ class MapBuilderPage(QWidget):
             )
         return models
 
+    @property
+    def selected_terrain_models(self):
+        index = self.model_selector.currentIndex()
+        if 0 <= index < len(self._models):
+            return [self._models[index]]
+        return []
+
+    def _select_model_from_preview(self, index):
+        if 0 <= index < self.model_selector.count():
+            self.model_selector.setCurrentIndex(index)
+
     def _on_page_ready(self, ok):
         if not ok:
             self.status.setText("3D PREVIEW PAGE LOAD FAILED")
             return
         self._publish_preview_models()
+        self.terrainModelsChanged.emit(self.selected_terrain_models)
 
     def _publish_preview_models(self):
         if hasattr(self, "web"):
             payload = json.dumps(self._models, ensure_ascii=True)
-            self.web.page().runJavaScript(f"window.setTerrainModels({payload});")
+            selected = self.model_selector.currentIndex()
+            self.web.page().runJavaScript(
+                f"window.setTerrainModels({payload}, {selected});"
+            )
 
     def _import_model(self):
         if trimesh is None:
@@ -346,6 +406,11 @@ class MapBuilderPage(QWidget):
             field.blockSignals(True)
             field.setValue(float(values[key]))
             field.blockSignals(False)
+        if hasattr(self, "web"):
+            self.web.page().runJavaScript(
+                f"window.selectTerrainModel && window.selectTerrainModel({selected});"
+            )
+        self.terrainModelsChanged.emit([item])
 
     def _apply_selected_transform(self):
         selected = self.model_selector.currentIndex()
