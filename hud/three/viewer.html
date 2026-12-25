@@ -100,23 +100,8 @@ window.__aerosApplyFlightState=s=>{flight={...flight,...s};};
 if(window.__aerosPendingFlightState)window.__aerosApplyFlightState(window.__aerosPendingFlightState);
 function findRotors(root){rotors=[];root.traverse(o=>{if(o.isMesh&&/(prop|rotor|blade)/i.test(o.name))rotors.push({mesh:o,dir:rotors.length%2? -1:1})})}
 let smoothAltitude=0,smoothYaw=0,flightX=0,flightZ=0;
-let droneGroundOffset=0,droneDimensions=new THREE.Vector3(),terrainMeshes=[],terrainBounds=null,terrainGroundY=-1.42,terrainGroundSampleElapsed=1,terrainGroundValid=false;
-const terrainRaycaster=new THREE.Raycaster();
-function sampleTerrainGround(x,z,dt){
- if(!terrainMeshes.length||!terrainBounds)return terrainGroundValid?terrainGroundY:-1.42;
- terrainGroundSampleElapsed+=dt;
- if(terrainGroundSampleElapsed>=1/30){
-  terrainGroundSampleElapsed=0;
-  const terrainSize=terrainBounds.getSize(new THREE.Vector3());
-  terrainRaycaster.set(
-   new THREE.Vector3(x,terrainBounds.max.y+Math.max(10,terrainSize.y*.1+1),z),
-   new THREE.Vector3(0,-1,0)
-  );
-  const hit=terrainRaycaster.intersectObjects(terrainMeshes,false)[0];
-  if(hit){terrainGroundY=hit.point.y;terrainGroundValid=true;}
- }
- return terrainGroundValid?terrainGroundY:-1.42;
-}
+let droneGroundOffset=0,droneDimensions=new THREE.Vector3(),terrainMeshes=[],terrainBounds=null,terrainGroundY=-1.42,worldGroundDatumY=-1.42;
+
 let velocityX=0,velocityZ=0,accelX=0,accelZ=0;
 let pitchRate=0,rollRate=0,yawRate=0,rotorRpm=0;
 let verticalVelocity=0,verticalAcceleration=0,previousVerticalVelocity=0,previousVelocityX=0,previousVelocityZ=0,measuredAccelX=0,measuredAccelZ=0,telemetryElapsed=0;
@@ -152,8 +137,9 @@ function animateFlight(dt){
   const [worldX,worldY,worldZ]=flight.position;
   const [roll,pitch,yaw]=flight.euler||[0,0,0]; // Body XYZ aligns with World XYZ at yaw = 0.
   const worldViewZ=-worldY;
-  const groundY=sampleTerrainGround(worldX,worldViewZ,dt);
-  current.position.set(worldX,groundY+droneGroundOffset+Math.max(0,worldZ),worldViewZ);
+  // Altitude is absolute World-Z above the fixed world ground datum.
+  // Terrain elevation must never alter the pilot-commanded flight altitude.
+  current.position.set(worldX,worldGroundDatumY+droneGroundOffset+worldZ,worldViewZ);
   // Convert the simulator's World XYZ attitude into Three.js Y-up coordinates.
   // Three.js view coordinates are (world X, world Z, -world Y).
   const cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch);
@@ -237,8 +223,9 @@ function animateFlight(dt){
    velocityX=velocityZ=accelX=accelZ=0;
  }
  flightX+=velocityX*dt;flightZ+=velocityZ*dt;
- const groundY=sampleTerrainGround(flightX,flightZ,dt);
- current.position.set(flightX,groundY+droneGroundOffset+Math.min(2.0,smoothAltitude),flightZ);
+ // Pilot altitude is expressed in the fixed World-Z coordinate system.
+ // Do not raycast-follow terrain while moving horizontally.
+ current.position.set(flightX,worldGroundDatumY+droneGroundOffset+smoothAltitude,flightZ);
 
  // Lean follows measured acceleration; a damped angular response avoids robotic snapping.
  const localForward=accelX*sn-accelZ*c;
@@ -282,7 +269,7 @@ window.__aerosApplyTerrainModels=function(items){
  const token=++terrainLoadToken;
  terrainRoots.forEach(root=>{scene.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose()})});
  terrainRoots=[];
- terrainMeshes=[];terrainBounds=null;terrainGroundValid=false;terrainGroundY=-1.42;terrainGroundSampleElapsed=1;
+ terrainMeshes=[];terrainBounds=null;terrainGroundY=-1.42;worldGroundDatumY=-1.42;
  const entry=(items||[])[0];
  if(!entry||!entry.url){floor.visible=true;grid.visible=true;scene.background=null;scene.fog=null;return;}
  floor.visible=false;grid.visible=false;
@@ -307,7 +294,8 @@ window.__aerosApplyTerrainModels=function(items){
   const targetTerrainSpan=THREE.MathUtils.clamp(referenceDroneSize*300,200,1000);
   const inferredScale=horizontalSpan>0&&horizontalSpan<targetTerrainSpan
     ?targetTerrainSpan/horizontalSpan:1;
-  const environmentScale=explicitScale>0?explicitScale:inferredScale;
+  // Apply the requested 50% reduction to the complete terrain model.
+  const environmentScale=(explicitScale>0?explicitScale:inferredScale)*0.5;
   terrain.scale.multiplyScalar(environmentScale);
   terrain.updateMatrixWorld(true);
   const worldBox=new THREE.Box3().setFromObject(terrain);
@@ -343,8 +331,7 @@ window.__aerosApplyTerrainModels=function(items){
   const finalBox=new THREE.Box3().setFromObject(terrain);
   terrainBounds=finalBox;
   terrainGroundY=groundHit?groundHit.point.y+terrain.position.y:(Number(p[1])||-1.42);
-  terrainGroundValid=!!groundHit;
-  terrainGroundSampleElapsed=1/30;
+  worldGroundDatumY=terrainGroundY;
   terrainRoots.push(terrain);
   scene.add(terrain);
   camera.far=Math.max(1000000,finalBox.getSize(new THREE.Vector3()).length()*2);
@@ -355,7 +342,7 @@ window.__aerosApplyTerrainModels=function(items){
     'UAV '+droneDimensions.x.toFixed(2)+' × '+droneDimensions.y.toFixed(2)+' × '+droneDimensions.z.toFixed(2)+' M · TERRAIN '+
     (finalSize.x/1000).toFixed(2)+' × '+(finalSize.z/1000).toFixed(2)+
     ' KM · GROUND DATUM ALIGNED · '+entry.source_format;
- },undefined,error=>{if(token!==terrainLoadToken)return;terrainMeshes=[];terrainBounds=null;terrainGroundValid=false;floor.visible=true;grid.visible=true;scene.background=null;scene.fog=null;loading.style.display='none';document.getElementById('modelSub').textContent='TERRAIN LOAD FAILED / '+entry.title.toUpperCase()+' · CHECK LOCAL GLB PATH / FORMAT';console.error('Terrain model load failed:',entry.title,error)});
+ },undefined,error=>{if(token!==terrainLoadToken)return;terrainMeshes=[];terrainBounds=null;terrainGroundY=-1.42;worldGroundDatumY=-1.42;floor.visible=true;grid.visible=true;scene.background=null;scene.fog=null;loading.style.display='none';document.getElementById('modelSub').textContent='TERRAIN LOAD FAILED / '+entry.title.toUpperCase()+' · CHECK LOCAL GLB PATH / FORMAT';console.error('Terrain model load failed:',entry.title,error)});
 };
 if(window.__aerosPendingTerrainModels){
   window.__aerosApplyTerrainModels(window.__aerosPendingTerrainModels);
