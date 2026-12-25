@@ -217,7 +217,7 @@ class PrimaryFlightDisplay(QWidget):
         self._draw_tape(
             p,
             QRectF(left_x, top + 13, tape_w, bottom - top - 8),
-            "◉  GS",
+            "GS",
             self._ground_speed,
             1.0,
             0.0,
@@ -230,7 +230,7 @@ class PrimaryFlightDisplay(QWidget):
         self._draw_tape(
             p,
             QRectF(right_x, top + 13, tape_w, bottom - top - 8),
-            "⌖  ALT",
+            "ALT",
             self._altitude,
             1.0,
             0.0,
