@@ -264,7 +264,7 @@ function animateFlight(dt){
 }
 
 const fpvCanvas=document.createElement('canvas');
-fpvCanvas.width=640;fpvCanvas.height=400;
+fpvCanvas.width=480;fpvCanvas.height=300;
 const fpvRenderer=new THREE.WebGLRenderer({canvas:fpvCanvas,antialias:true,alpha:false,powerPreference:'low-power',preserveDrawingBuffer:true});
 fpvRenderer.setPixelRatio(1);fpvRenderer.outputColorSpace=THREE.SRGBColorSpace;
 fpvRenderer.toneMapping=THREE.ACESFilmicToneMapping;fpvRenderer.toneMappingExposure=1.15;
@@ -293,7 +293,7 @@ window.captureFpvFrame=function(){
  fpvCamera.position.copy(position);
  fpvCamera.quaternion.copy(rotation).multiply(fpvForwardFix);
  fpvRenderer.render(scene,fpvCamera);
- return fpvCanvas.toDataURL('image/jpeg',.72);
+ return fpvCanvas.toDataURL('image/jpeg',.64);
 };
 
 const loader=new GLTFLoader();
