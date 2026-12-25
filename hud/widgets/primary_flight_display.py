@@ -3,21 +3,22 @@
 import math
 
 from PySide6.QtCore import Qt, QRectF, QSize, QPointF
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF, QImage
+from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF, QImage, QLinearGradient
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 
 class PrimaryFlightDisplay(QWidget):
     """Attitude-centered PFD driven by the simulator's vehicle-state snapshot."""
 
-    BG = "#07121b"
-    PANEL = "#0b1b27"
-    GRID = "#26323d"
-    TEXT = "#e8f2f5"
-    MUTED = "#7895a3"
-    CYAN = "#67d8e8"
-    YELLOW = "#ffd45a"
-    RED = "#ff6b68"
+    BG = "#030a12"
+    PANEL = "#071724"
+    GRID = "#183b4c"
+    TEXT = "#e8fbff"
+    MUTED = "#7197a8"
+    CYAN = "#54f4ff"
+    YELLOW = "#ffd66b"
+    RED = "#ff547d"
+    GREEN = "#72ffcf""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -101,20 +102,27 @@ class PrimaryFlightDisplay(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         w, h = self.width(), self.height()
-        p.fillRect(self.rect(), QColor("#05090e"))
-
-        # Flat, edge-to-edge instrument surface. Color is reserved for data and alerts.
-        p.setPen(QPen(QColor("#27333e"), 1))
-        p.drawRect(QRectF(0.5, 0.5, w - 1, h - 1))
+        background = QLinearGradient(0, 0, w, h)
+        background.setColorAt(0.0, QColor("#071522"))
+        background.setColorAt(0.52, QColor("#030a12"))
+        background.setColorAt(1.0, QColor("#091a27"))
+        p.fillRect(self.rect(), background)
+        p.setPen(QPen(QColor(48, 220, 255, 34), 7))
+        p.drawRoundedRect(QRectF(3.5, 3.5, w - 7, h - 7), 10, 10)
+        p.setPen(QPen(QColor(75, 235, 255, 150), 1))
+        p.drawRoundedRect(QRectF(3.5, 3.5, w - 7, h - 7), 10, 10)
+        p.setPen(QPen(QColor(180, 250, 255, 30), 1))
+        p.drawLine(15, 34, w - 15, 34)
 
         # Minimal annunciator rail.
         self._text(p, 14, 22, "PRIMARY FLIGHT", 9, "#a9b7c2", True)
-        p.setPen(QPen(QColor("#35434e"), 1))
+        p.setPen(QPen(QColor(70, 230, 255, 65), 1))
         p.drawLine(14, 31, w - 14, 31)
-        state_color = "#f0b85a" if self._armed else "#83919d"
+        state_color = self.GREEN if self._armed else "#8da8b8"
         p.setBrush(QColor(state_color))
         p.setPen(Qt.PenStyle.NoPen)
-        p.drawEllipse(QPointF(w - 151, 17), 3.2, 3.2)
+        p.drawEllipse(QPointF(w - 151, 17), 6.0, 6.0)
+        p.drawEllipse(QPointF(w - 151, 17), 2.8, 2.8)
         self._text(
             p,
             w - 141,
@@ -170,9 +178,19 @@ class PrimaryFlightDisplay(QWidget):
                 self._text(p, -half - 19, y + 3, str(abs(degrees)), 7, "#edf2f4")
                 self._text(p, half + 7, y + 3, str(abs(degrees)), 7, "#edf2f4")
         p.restore()
-        p.setPen(QPen(QColor("#aebbc4"), 1))
+        p.setPen(QPen(QColor(51, 239, 255, 48), 6))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRect(attitude_rect)
+        p.drawRoundedRect(attitude_rect, 3, 3)
+        p.setPen(QPen(QColor(100, 245, 255, 205), 1))
+        p.drawRoundedRect(attitude_rect, 3, 3)
+        bracket = 13
+        p.setPen(QPen(QColor(self.CYAN), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap))
+        for x, y, sx, sy in ((attitude_rect.left(), attitude_rect.top(), 1, 1),
+                             (attitude_rect.right(), attitude_rect.top(), -1, 1),
+                             (attitude_rect.left(), attitude_rect.bottom(), 1, -1),
+                             (attitude_rect.right(), attitude_rect.bottom(), -1, -1)):
+            p.drawLine(QPointF(x, y), QPointF(x + sx * bracket, y))
+            p.drawLine(QPointF(x, y), QPointF(x, y + sy * bracket))
 
         # Bank scale and roll pointer.
         p.setPen(QPen(QColor("#e9eef1"), 1.2))
@@ -248,9 +266,11 @@ class PrimaryFlightDisplay(QWidget):
 
         # Heading tape: conventional fixed lubber line, moving compass scale.
         heading_rect = QRectF(10, h - 54, w - 20, 42)
-        p.setPen(QPen(QColor("#34414b"), 1))
-        p.setBrush(QColor("#080e14"))
-        p.drawRect(heading_rect)
+        p.setPen(QPen(QColor(58, 223, 255, 75), 5))
+        p.setBrush(QColor(3, 13, 22, 235))
+        p.drawRoundedRect(heading_rect, 4, 4)
+        p.setPen(QPen(QColor(74, 225, 255, 145), 1))
+        p.drawRoundedRect(heading_rect, 4, 4)
         heading_center = w * 0.5
         p.setPen(QPen(QColor("#687783"), 1))
         p.drawLine(
@@ -278,8 +298,9 @@ class PrimaryFlightDisplay(QWidget):
             QPointF(heading_center, heading_rect.top() + 2),
             QPointF(heading_center, heading_rect.bottom() - 2),
         )
-        p.setBrush(QColor("#0c2731"))
-        p.drawRect(QRectF(heading_center - 27, heading_rect.top() + 1, 54, 18))
+        p.setBrush(QColor(5, 30, 43, 245))
+        p.setPen(QPen(QColor(72, 241, 255, 210), 1.2))
+        p.drawRoundedRect(QRectF(heading_center - 27, heading_rect.top() + 1, 54, 18), 3, 3)
         self._text(
             p,
             heading_center - 20,
@@ -305,9 +326,11 @@ class PrimaryFlightDisplay(QWidget):
 
     def _draw_tape(self, p, rect, title, value, unit, decimals=1, step=1.0):
         # Flat scale with a centered digital readout; ticks scroll continuously.
-        p.setPen(QPen(QColor("#34414b"), 1))
-        p.setBrush(QColor("#080e14"))
-        p.drawRect(rect)
+        p.setPen(QPen(QColor(46, 222, 255, 45), 5))
+        p.setBrush(QColor(4, 15, 24, 220))
+        p.drawRoundedRect(rect, 4, 4)
+        p.setPen(QPen(QColor(74, 190, 215, 135), 1))
+        p.drawRoundedRect(rect, 4, 4)
         self._text(p, rect.left() + 7, rect.top() + 15, title, 8, "#dce5ea", True)
         self._text(p, rect.left() + 7, rect.top() + 27, unit, 7, "#7f909c", True)
 
@@ -326,9 +349,11 @@ class PrimaryFlightDisplay(QWidget):
             self._text(p, rect.left() + 6, y - 4, label, 7, "#bdc8ce")
 
         readout = QRectF(rect.left() + 1, center_y - 16, rect.width() - 2, 32)
-        p.setPen(QPen(QColor(self.CYAN), 1.2))
-        p.setBrush(QColor("#10232b"))
-        p.drawRect(readout)
+        p.setPen(QPen(QColor(55, 238, 255, 55), 6))
+        p.setBrush(QColor(4, 30, 42, 245))
+        p.drawRoundedRect(readout, 4, 4)
+        p.setPen(QPen(QColor(self.CYAN), 1.35))
+        p.drawRoundedRect(readout, 4, 4)
         self._text(
             p,
             readout.left() + 5,
