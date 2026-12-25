@@ -20,12 +20,12 @@ header{display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #2
 #trackReticle{position:absolute;width:24px;height:24px;border:1px solid rgba(112,245,225,.82);border-radius:50%;transform:translate(-50%,-50%);display:none;filter:drop-shadow(0 0 4px #35d9c5)}
 #trackReticle:before,#trackReticle:after{content:'';position:absolute;background:#8affeb;opacity:.9}
 #trackReticle:before{width:34px;height:1px;left:-6px;top:11px}#trackReticle:after{height:34px;width:1px;left:11px;top:-6px}
-#trackData{position:absolute;display:none;min-width:190px;text-shadow:0 1px 5px #001b20,0 0 10px #001b20}
-.trackTag{font-size:8px;letter-spacing:1.8px;font-weight:900;color:#75f0dc;margin-bottom:4px}
-.trackGroup{margin-top:5px}
-.trackLabel{font-size:8px;letter-spacing:1.2px;color:#9bcac6;font-weight:800}
-.trackValue{font-size:11px;line-height:1.55;font-weight:800;letter-spacing:.25px;color:#f0fffc;font-variant-numeric:tabular-nums;white-space:nowrap}
-.trackValue em{font-style:normal;color:#76e9d7;font-size:8px;margin-left:3px}
+#trackData{position:absolute;display:none;left:15px;top:13px;right:15px;pointer-events:none;text-shadow:0 1px 4px rgba(0,18,25,.95),0 0 8px rgba(0,18,25,.85)}
+.trackTag{font-size:8px;letter-spacing:1.8px;font-weight:900;color:#75f0dc;margin-bottom:7px}
+.trackGroup{margin-top:6px}
+.trackLabel{font-size:8px;letter-spacing:1.2px;color:#79cfc9;font-weight:900}
+.trackValue{font-size:11px;line-height:1.5;font-weight:900;letter-spacing:.25px;color:#eafffc;font-variant-numeric:tabular-nums;white-space:nowrap}
+.trackValue em{font-style:normal;color:#65f5dc;font-size:8px;margin-left:3px}
 #worldLegend{display:none}
 #worldLegend{position:absolute;left:18px;bottom:15px;z-index:3;display:flex;gap:10px;padding:6px 9px;background:#071018c9;border:1px solid #203744;border-radius:4px;font-size:8px;font-weight:800;letter-spacing:.8px}
 #worldLegend span:nth-child(1){color:#ff7777}#worldLegend span:nth-child(2){color:#65d9a7}#worldLegend span:nth-child(3){color:#73aaff}
@@ -387,24 +387,20 @@ function updateDroneTracking(dt){
   ? sphere.radius*h/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*depth)
   : sphere.radius*h/(camera.top-camera.bottom);
  const cx=(projected.x*.5+.5)*w,cy=(-projected.y*.5+.5)*h;
- const half=Math.max(24,Math.min(Math.max(w,h)*.45,radiusPx*1.12));
- const target={cx,cy,left:cx-half,top:cy-half,size:half*2};
+ const target={cx,cy,width:Math.max(230,Math.min(w*.72,radiusPx*2.5)),height:Math.max(150,Math.min(h*.62,radiusPx*1.85))};
  if(!droneTrackFilter)droneTrackFilter={...target};
  else{
   const alpha=1-Math.exp(-Math.max(0,Math.min(dt,.05))/0.22);
-  for(const key of ['cx','cy','left','top','size'])droneTrackFilter[key]+=(target[key]-droneTrackFilter[key])*alpha;
+  for(const key of ['cx','cy','width','height'])droneTrackFilter[key]+=(target[key]-droneTrackFilter[key])*alpha;
  }
  const q=droneTrackFilter;
- const boxSize=Math.max(44,Math.min(Math.max(w,h),q.size));
- const left=Math.max(5,Math.min(w-boxSize-5,q.cx-boxSize*.5));
- const top=Math.max(5,Math.min(h-boxSize-5,q.cy-boxSize*.5));
+ const boxWidth=Math.min(w-10,q.width),boxHeight=Math.min(h-10,q.height);
+ const left=Math.max(5,Math.min(w-boxWidth-5,q.cx-boxWidth*.5));
+ const top=Math.max(5,Math.min(h-boxHeight-5,q.cy-boxHeight*.5));
  frame.style.display=reticle.style.display=data.style.display='block';
  frame.style.left=left+'px';frame.style.top=top+'px';
- frame.style.width=boxSize+'px';frame.style.height=boxSize+'px';
+ frame.style.width=boxWidth+'px';frame.style.height=boxHeight+'px';
  reticle.style.left=q.cx+'px';reticle.style.top=q.cy+'px';
- const dataLeft=Math.min(w-205,Math.max(12,left+boxSize+18));
- const dataTop=Math.max(12,Math.min(h-116,top));
- data.style.left=dataLeft+'px';data.style.top=dataTop+'px';
 }
 function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}updateDroneTracking(dt);renderer.render(scene,camera)}frame();
