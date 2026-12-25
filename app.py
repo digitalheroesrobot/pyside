@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow, QTabWidget
 from hud.pages.drone_command import DroneCommandPage
 from hud.pages.mission_navigation import MissionNavigationPage
 from hud.pages.pilot_environment import PilotEnvironmentPage
+from hud.pages.map_builder import MapBuilderPage
 from hud.theme import APP_QSS
 
 
@@ -29,6 +30,7 @@ class AerosHudWindow(QMainWindow):
         tabs.addTab(DroneCommandPage(), "01  FLIGHT DECK")
         tabs.addTab(MissionNavigationPage(), "02  MISSION MAP")
         tabs.addTab(PilotEnvironmentPage(), "03  ENVIRONMENT")
+        tabs.addTab(MapBuilderPage(), "04  3D MAP BUILDER")
         self.setCentralWidget(tabs)
 
 
