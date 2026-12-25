@@ -46,19 +46,24 @@ MAP_LIBRARY_FILES = (
 SUPPORTED_FORMATS = {".glb", ".gltf", ".obj", ".fbx", ".stl"}
 
 
-class TerrainPreviewPage(QWebEnginePage):
-    """Intercept terrain-card selection and synchronize the Flight Deck."""
+if QWebEnginePage is not None:
 
-    terrainSelected = Signal(int)
+    class TerrainPreviewPage(QWebEnginePage):
+        """Intercept terrain-card selection and synchronize the Flight Deck."""
 
-    def acceptNavigationRequest(self, url, navigation_type, is_main_frame):
-        if url.scheme() == "aeros-terrain" and url.host() == "select":
-            try:
-                self.terrainSelected.emit(int(url.path().strip("/")))
-            except ValueError:
-                pass
-            return False
-        return super().acceptNavigationRequest(url, navigation_type, is_main_frame)
+        terrainSelected = Signal(int)
+
+        def acceptNavigationRequest(self, url, navigation_type, is_main_frame):
+            if url.scheme() == "aeros-terrain" and url.host() == "select":
+                try:
+                    self.terrainSelected.emit(int(url.path().strip("/")))
+                except ValueError:
+                    pass
+                return False
+            return super().acceptNavigationRequest(url, navigation_type, is_main_frame)
+
+else:
+    TerrainPreviewPage = None
 
 
 class MapBuilderPage(QWidget):
@@ -435,7 +440,7 @@ class MapBuilderPage(QWidget):
         item["rotation_y"] = -math.radians(item["yaw_deg"])
         self._write_manifest()
         self._publish_preview_models()
-        self.terrainModelsChanged.emit(self.terrain_models)
+        self.terrainModelsChanged.emit(self.selected_terrain_models)
         self.status.setText("TERRAIN TRANSFORM UPDATED / FLIGHT DECK SYNCHRONIZED")
 
     def _write_manifest(self):
@@ -443,5 +448,6 @@ class MapBuilderPage(QWidget):
         persistent = [
             {key: value for key, value in item.items() if key != "url"}
             for item in self._models
+            if not item.get("library_model")
         ]
         MANIFEST_PATH.write_text(json.dumps(persistent, indent=2), encoding="utf-8")
