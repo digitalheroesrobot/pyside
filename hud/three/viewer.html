@@ -48,16 +48,7 @@ window.setDroneModels = function (models) {
 </script>
 <body><div id="app">
 <header><span class="brand">AEROS / 3D LAB</span><span class="heading">DRONE MODEL GALLERY</span><span class="spacer"></span><div id="toolbar"><button id="autoBtn" class="active">AUTO ROTATE</button><button id="wireBtn">WIREFRAME</button><button data-view="front">FRONT</button><button data-view="side">SIDE</button><button data-view="top">TOP</button><button id="resetBtn">RESET</button></div><span id="modelName">MODEL LIBRARY</span><span class="pill">GLB / PBR</span></header>
-<section id="stage">
-<div id="trackFrame">
-<i class="trackCorner tl"></i><i class="trackCorner tr"></i><i class="trackCorner bl"></i><i class="trackCorner br"></i>
-<div id="trackReticle"><i class="reticleRing"></i><i class="reticleDiamond"></i><i class="reticleTick top"></i><i class="reticleTick right"></i><i class="reticleTick bottom"></i><i class="reticleTick left"></i></div>
-<div id="trackData">
-<div class="trackTag">UAV / LIVE TRACK</div>
-<div class="trackGroup"><div class="trackLabel">POSITION · X / Y / Z</div><div class="trackValue" id="posReadout">+0.00 / +0.00 / +0.00 <em>M</em></div></div>
-<div class="trackGroup"><div class="trackLabel">VELOCITY · X / Y / Z</div><div class="trackValue" id="velReadout">+0.00 / +0.00 / +0.00 <em>M/S</em></div></div>
-<div class="trackGroup"><div class="trackLabel">ATTITUDE · R / P / Y</div><div class="trackValue" id="attReadout">+0.0° / +0.0° / +0.0°</div></div>
-</div>
+<div id="modelType" hidden></div><div id="modelTitle" hidden></div><div id="modelSub" hidden></div><section id="stage">
 <div id="loading">LOADING DRONE LIBRARY…</div></section>
 <nav id="gallery"></nav></div>
 <script type="module">
@@ -377,7 +368,7 @@ function updateDroneTracking(dt){
  frame.style.width=boxWidth+'px';frame.style.height=boxHeight+'px';
 }
 function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}updateDroneTracking(dt);renderer.render(scene,camera)}frame();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}renderer.render(scene,camera)}frame();
 function setModels(items){models=items;const gallery=document.getElementById('gallery');gallery.innerHTML='';items.forEach((m,i)=>{const b=document.createElement('button');b.className='model-card';b.innerHTML='<span class="num">PLATFORM '+String(i+1).padStart(2,'0')+'</span><span class="name"></span>';b.querySelector('.name').textContent=m.title;b.addEventListener('click',()=>showModel(i));gallery.appendChild(b)});loading.style.display='none';if(items.length)showModel(0);else loading.textContent='NO GLB FILES FOUND IN models/drone/glb/'}
 window.__aerosApplyDroneModels=setModels;
 if(window.__aerosPendingModels)window.__aerosApplyDroneModels(window.__aerosPendingModels);
