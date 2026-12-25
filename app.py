@@ -27,10 +27,20 @@ class AerosHudWindow(QMainWindow):
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
         tabs.setMovable(False)
-        tabs.addTab(DroneCommandPage(), "01  FLIGHT DECK")
+
+        self.drone_page = DroneCommandPage()
+        self.map_builder_page = MapBuilderPage()
+        self.map_builder_page.terrainModelsChanged.connect(
+            self.drone_page.viewer.set_terrain_models
+        )
+        self.drone_page.viewer.set_terrain_models(
+            self.map_builder_page.terrain_models
+        )
+
+        tabs.addTab(self.drone_page, "01  FLIGHT DECK")
         tabs.addTab(MissionNavigationPage(), "02  MISSION MAP")
         tabs.addTab(PilotEnvironmentPage(), "03  ENVIRONMENT")
-        tabs.addTab(MapBuilderPage(), "04  3D MAP BUILDER")
+        tabs.addTab(self.map_builder_page, "04  3D TERRAIN IMPORTER")
         self.setCentralWidget(tabs)
 
 
