@@ -3,6 +3,9 @@
 import json
 import math
 import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 from PySide6.QtCore import QUrl, Qt, Signal
@@ -202,7 +205,35 @@ class MapBuilderPage(QWidget):
         self.import_button.setEnabled(False)
         self.status.setText("IMPORTING / CONVERTING MODEL…")
         try:
-            scene = trimesh.load(str(source), force="scene", process=False)
+            try:
+                scene = trimesh.load(str(source), force="scene", process=False)
+            except Exception:
+                if suffix != ".fbx":
+                    raise
+                blender = shutil.which("blender")
+                if not blender:
+                    raise RuntimeError(
+                        "FBX import requires Blender or an Assimp-enabled Trimesh installation."
+                    )
+                with tempfile.TemporaryDirectory(prefix="aeros_fbx_") as temp_dir:
+                    converted = Path(temp_dir) / "converted.glb"
+                    script = (
+                        "import bpy; "
+                        "bpy.ops.object.select_all(action='SELECT'); "
+                        "bpy.ops.object.delete(use_global=False); "
+                        f"bpy.ops.import_scene.fbx(filepath={str(source)!r}); "
+                        f"bpy.ops.export_scene.gltf(filepath={str(converted)!r}, export_format='GLB')"
+                    )
+                    subprocess.run(
+                        [blender, "--background", "--python-expr", script],
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                        timeout=180,
+                    )
+                    if not converted.is_file():
+                        raise RuntimeError("Blender did not produce a GLB conversion.")
+                    scene = trimesh.load(str(converted), force="scene", process=False)
             if isinstance(scene, trimesh.Trimesh):
                 scene = trimesh.Scene(scene)
             if not isinstance(scene, trimesh.Scene) or not scene.geometry:
