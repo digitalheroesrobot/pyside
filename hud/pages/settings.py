@@ -116,15 +116,16 @@ class SettingsPage(QWidget):
         self.environment_selector.addItem("DEFAULT / OPEN FLIGHT AREA", -1)
         for index, model in enumerate(self.map_builder.terrain_models):
             self.environment_selector.addItem(model["title"], index)
-        self.environment_selector.currentIndexChanged.connect(self._select_environment)
-        if self.map_builder.terrain_models:
-            self.environment_selector.setCurrentIndex(1)
         environment_box.addWidget(self.environment_selector)
         self.environment_status = QLabel("ENVIRONMENT SELECTION SYNCHRONIZED")
         self.environment_status.setStyleSheet(
             "color:#55d9ce;font-size:9px;font-weight:800;"
         )
         environment_box.addWidget(self.environment_status)
+        # Connect only after all widgets used by the callback exist.
+        self.environment_selector.currentIndexChanged.connect(self._select_environment)
+        if self.map_builder.terrain_models:
+            self.environment_selector.setCurrentIndex(1)
         body.addWidget(environment_panel)
         self.map_builder.terrainModelsChanged.connect(self._sync_environment_options)
         body.addStretch(1)
