@@ -37,7 +37,8 @@ PAGE_DIR = Path(__file__).resolve().parents[1]
 MAP_BUILDER_HTML = PAGE_DIR / "three" / "map_builder.html"
 TERRAIN_DIR = PAGE_DIR / "models" / "terrain"
 MANIFEST_PATH = TERRAIN_DIR / "terrain_manifest.json"
-MAP_LIBRARY_DIR = PAGE_DIR.parent / "maps" / "glb"
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+MAP_LIBRARY_DIR = REPOSITORY_ROOT / "maps" / "glb"
 MAP_LIBRARY_FILES = (
     ("map.glb", "Terrain Environment 01"),
     ("map1.glb", "Terrain Environment 02"),
