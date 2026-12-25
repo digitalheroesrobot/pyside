@@ -1,7 +1,7 @@
 """Compact aviation-style primary flight display for the AEROS flight deck."""
 
-from PySide6.QtCore import Qt, QRectF, QSize
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPointF, QPolygonF
+from PySide6.QtCore import Qt, QRectF, QSize, QPointF
+from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
 
