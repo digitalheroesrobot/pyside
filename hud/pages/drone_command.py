@@ -805,7 +805,7 @@ class DroneCommandPage(QWidget):
         self.battery.set_value(str(battery))
         self.battery.set_progress(battery)
         self.attitude.setText(
-            f"EST ROLL {roll:+05.1f}°  PITCH {pitch:+05.1f}°  YAW {yaw % 360:05.1f}°"
+            f"SIM ROLL {roll:+05.1f}°  PITCH {pitch:+05.1f}°  YAW {yaw % 360:05.1f}°"
         )
         seconds = int(self._elapsed)
         self.clock_label.setText(
