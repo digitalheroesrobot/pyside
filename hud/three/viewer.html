@@ -317,7 +317,7 @@ window.__aerosApplyTerrainModels=function(items){
     new THREE.Vector3(0,alignedBox.max.y+Math.max(100,alignedBox.getSize(new THREE.Vector3()).y),0),
     new THREE.Vector3(0,-1,0),0,Infinity
   );
-  const terrainMeshes=[];
+  terrainMeshes=[];
   terrain.traverse(o=>{
     if(o.isMesh){
       o.receiveShadow=true;
