@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QUrl, Qt
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 try:
@@ -49,7 +49,7 @@ class MapBuilderPage(QWidget):
             return
 
         self.web = QWebEngineView(self)
-        self.web.setContextMenuPolicy(self.web.contextMenuPolicy())
+        self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         settings = self.web.settings()
         settings.setAttribute(
             QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
