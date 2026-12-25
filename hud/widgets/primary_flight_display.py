@@ -85,7 +85,14 @@ class PrimaryFlightDisplay(QWidget):
         p.drawRoundedRect(rect, radius, radius)
 
     def paintEvent(self, event):
-        p = QPainter(self)
+        painter = QPainter(self)
+        try:
+            self._paint_display(painter)
+        finally:
+            if painter.isActive():
+                painter.end()
+
+    def _paint_display(self, p):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         w, h = self.width(), self.height()
@@ -281,7 +288,6 @@ class PrimaryFlightDisplay(QWidget):
             p, w - 105, footer_y, f"V/S {self._vertical_speed:+.2f}", 8, self.TEXT, True
         )
         self._text(p, w - 65, 48, "SIM", 7, self.YELLOW, True)
-        p.end()
 
     def _draw_tape(
         self, p, rect, title, value, scale, minimum, unit, decimals=1, direction=1
@@ -289,7 +295,7 @@ class PrimaryFlightDisplay(QWidget):
         self._rounded_panel(p, rect, "#0a1a25", "#365461", 4)
         self._text(p, rect.left() + 5, rect.top() - 3, title, 8, self.MUTED, True)
         self._text(p, rect.left() + 5, rect.top() + 11, unit, 7, self.MUTED)
-        center_y = rect.center().y
+        center_y = rect.center().y()
         spacing = 22.0
         step = 1.0 if title == "GS" else 0.5
         base = math.floor(value / step) * step
