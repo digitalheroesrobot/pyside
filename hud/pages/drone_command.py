@@ -5,8 +5,10 @@ values and command responses are simulated until a vehicle adapter is connected.
 """
 
 import math
+import base64
 
 from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -66,6 +68,9 @@ class DroneCommandPage(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._update_demo)
         self.timer.start(33)  # ~30 Hz simulation
+        self._fpv_timer = QTimer(self)
+        self._fpv_timer.timeout.connect(self._request_fpv_frame)
+        self._fpv_timer.start(200)  # 5 Hz camera preview; flight simulation remains 30 Hz
 
     def eventFilter(self, watched, event):
         if event.type() in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
@@ -88,6 +93,25 @@ class DroneCommandPage(QWidget):
                 event.accept()
                 return True
         return super().eventFilter(watched, event)
+
+    def _request_fpv_frame(self):
+        """Fetch a low-rate frame rendered from the selected GLB's camera mount."""
+        if hasattr(self, "viewer") and hasattr(self.viewer, "web"):
+            self.viewer.web.page().runJavaScript(
+                "window.captureFpvFrame ? window.captureFpvFrame() : null",
+                self._apply_fpv_frame,
+            )
+
+    def _apply_fpv_frame(self, data_url):
+        if not isinstance(data_url, str) or not data_url.startswith("data:image/"):
+            return
+        try:
+            encoded = data_url.split(",", 1)[1]
+            image = QImage()
+            if image.loadFromData(base64.b64decode(encoded)):
+                self.pfd.set_camera_frame(image)
+        except (ValueError, IndexError):
+            return
 
     def _panel(self, title, subtitle=None):
         panel = HudPanel(title, subtitle, self, margins=(13, 11, 13, 11), spacing=9)
