@@ -298,10 +298,16 @@ window.__aerosApplyTerrainModels=function(items){
   const sourceBox=new THREE.Box3().setFromObject(terrain);
   const sourceSize=sourceBox.getSize(new THREE.Vector3());
   const horizontalSpan=Math.max(sourceSize.x,sourceSize.z);
-  // Keep the GLB's authored dimensions. Never infer a 10 km footprint from
-  // a sub-meter mesh: that magnifies the triangles and makes terrain blocky.
-  // Apply unit conversion only when the model explicitly supplies it.
-  const environmentScale=Number(entry.environment_scale)>0?Number(entry.environment_scale):1;
+  // Convert compact terrain exports into a useful flight environment using
+  // the selected UAV's physical size as the reference, not a fixed 10 km guess.
+  // A typical UAV should occupy roughly 1/300 of the terrain's horizontal span.
+  // Keep the GLB's proportions by applying one uniform scale to all axes.
+  const explicitScale=Number(entry.environment_scale);
+  const referenceDroneSize=Math.max(droneDimensions.x,droneDimensions.z,droneDimensions.y,0.5);
+  const targetTerrainSpan=THREE.MathUtils.clamp(referenceDroneSize*300,200,1000);
+  const inferredScale=horizontalSpan>0&&horizontalSpan<targetTerrainSpan
+    ?targetTerrainSpan/horizontalSpan:1;
+  const environmentScale=explicitScale>0?explicitScale:inferredScale;
   terrain.scale.multiplyScalar(environmentScale);
   terrain.updateMatrixWorld(true);
   const worldBox=new THREE.Box3().setFromObject(terrain);
