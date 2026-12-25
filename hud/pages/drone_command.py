@@ -18,10 +18,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from hud.components import Drone3DView, HudButton, StatusPill, TelemetryCard
+from hud.components import Drone3DView, HudButton, StatusPill
 from hud.widgets.panels import EyebrowLabel, MetricTile, StatusRow, ValueLabel, HudPanel
 from hud.widgets.primary_flight_display import PrimaryFlightDisplay
 from hud.widgets.vehicle_position_display import VehiclePositionDisplay
+from hud.widgets.battery_status_display import BatteryStatusWidget
 from hud.simulation.quadrotor import QuadrotorSimulator
 from hud.simulation.flight_controller import PositionHoldController
 from hud.simulation.environment import BatteryModel
@@ -193,6 +194,8 @@ class DroneCommandPage(QWidget):
         header.addWidget(self.vehicle_pill)
         header.addWidget(self.link)
         header.addWidget(self.gps)
+        self.battery = BatteryStatusWidget()
+        header.addWidget(self.battery)
         outer.addLayout(header)
 
         # Persistent operational context
@@ -240,9 +243,6 @@ class DroneCommandPage(QWidget):
         )
         self.pfd = PrimaryFlightDisplay()
         flight_box.addWidget(self.pfd)
-        self.battery = TelemetryCard("BATTERY STATE OF CHARGE", "86", "%")
-        self.battery.set_progress(86)
-        flight_box.addWidget(self.battery)
         left.addWidget(flight_panel)
 
         position_panel, position_box = self._panel(
@@ -794,8 +794,7 @@ class DroneCommandPage(QWidget):
             flight_mode=self._flight_mode,
         )
         self.position_display.set_position(state.position, self._heading)
-        self.battery.set_value(str(battery))
-        self.battery.set_progress(battery)
+        self.battery.set_charge(battery)
         self.attitude.setText(
             f"SIM ROLL {roll:+05.1f}°  PITCH {pitch:+05.1f}°  YAW {yaw % 360:05.1f}°"
         )
