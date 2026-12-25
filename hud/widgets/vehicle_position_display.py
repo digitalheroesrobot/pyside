@@ -1,19 +1,19 @@
-"""Compact, map-linked vehicle position display for the flight deck."""
+"""Full-extent world map with a pulsing live vehicle marker."""
 
 import math
 
-from PySide6.QtCore import Qt, QPointF, QRectF, QSize
+from PySide6.QtCore import Qt, QPointF, QRectF, QSize, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 
 class VehiclePositionDisplay(QWidget):
-    """Top-down world-frame position graphic with colocated XYZ readouts."""
+    """HUD-style top-down map in the simulator world frame (+X forward, +Y right)."""
 
     TEXT = "#e8f2f5"
     MUTED = "#7895a3"
-    CYAN = "#55dfd1"
-    AMBER = "#f0c56b"
+    CYAN = "#55eaff"
+    RED = "#ff354f"
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -21,12 +21,20 @@ class VehiclePositionDisplay(QWidget):
         self._y = 0.0
         self._z = 0.0
         self._heading = 0.0
-        self.setMinimumHeight(176)
+        self._pulse = True
+        self.setMinimumHeight(210)
         self.setMinimumWidth(300)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._blink_timer = QTimer(self)
+        self._blink_timer.timeout.connect(self._toggle_pulse)
+        self._blink_timer.start(420)
 
     def sizeHint(self):
-        return QSize(500, 190)
+        return QSize(500, 230)
+
+    def _toggle_pulse(self):
+        self._pulse = not self._pulse
+        self.update()
 
     def set_position(self, position, heading_deg):
         if len(position) != 3:
@@ -40,15 +48,10 @@ class VehiclePositionDisplay(QWidget):
 
     @staticmethod
     def _font(painter, size=9, bold=False):
-        painter.setFont(
-            QFont(
-                "DejaVu Sans Mono",
-                size,
-                QFont.Weight.Bold if bold else QFont.Weight.Medium,
-            )
-        )
+        painter.setFont(QFont("DejaVu Sans Mono", size,
+                              QFont.Weight.Bold if bold else QFont.Weight.Medium))
 
-    def _draw_text(self, painter, x, y, value, size=9, color=None, bold=False):
+    def _text(self, painter, x, y, value, size=9, color=None, bold=False):
         self._font(painter, size, bold)
         painter.setPen(QColor(color or self.TEXT))
         painter.drawText(QPointF(x, y), str(value))
@@ -64,104 +67,85 @@ class VehiclePositionDisplay(QWidget):
     def _paint(self, p):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-        width, height = self.width(), self.height()
-        p.fillRect(self.rect(), QColor("#07111a"))
+        w, h = self.width(), self.height()
+        p.fillRect(self.rect(), QColor("#030d16"))
 
-        self._draw_text(p, 10, 15, "TOP-DOWN POSITION", 8, self.MUTED, True)
-        self._draw_text(
-            p, width - 92, 15, f"HDG {self._heading:03.0f}°", 8, self.CYAN, True
-        )
+        self._text(p, 12, 17, "WORLD MAP  /  LIVE VEHICLE TRACK", 8, self.CYAN, True)
+        self._text(p, w - 105, 17, f"HDG {self._heading:03.0f}°", 8, self.CYAN, True)
 
-        plot_size = min(138.0, height - 34.0, width * 0.38)
-        plot_size = max(112.0, plot_size)
-        plot = QRectF(10, 23, plot_size, plot_size)
-        center = plot.center()
-        radius = plot.width() * 0.43
-        extent = max(abs(self._x), abs(self._y), 2.0)
-        world_range = max(5.0, math.ceil(extent / 5.0) * 5.0)
-        pixels_per_meter = radius / world_range
+        map_rect = QRectF(9, 25, w - 18, h - 35)
+        p.setPen(QPen(QColor(52, 225, 255, 110), 1))
+        p.setBrush(QColor("#071923"))
+        p.drawRoundedRect(map_rect, 4, 4)
 
-        p.setPen(QPen(QColor("#263c49"), 1))
-        p.setBrush(QColor("#091923"))
-        p.drawEllipse(plot)
+        # Fit the complete visible world extent while keeping the home origin fixed.
+        pad = 24.0
+        radius_x = max(5.0, abs(self._x) * 1.25 + 2.0)
+        radius_y = max(5.0, abs(self._y) * 1.25 + 2.0)
+        scale = min((map_rect.width() * 0.5 - pad) / radius_y,
+                    (map_rect.height() * 0.5 - pad) / radius_x)
+        scale = max(0.1, scale)
+        center = map_rect.center()
+        extent_x = (map_rect.height() * 0.5 - pad) / scale
+        extent_y = (map_rect.width() * 0.5 - pad) / scale
 
-        # Fixed world-frame grid: +X points up, +Y points right.
-        for fraction in (-1.0, -0.5, 0.0, 0.5, 1.0):
-            offset = fraction * radius
-            p.setPen(
-                QPen(
-                    QColor("#304651") if fraction == 0 else QColor("#1b303b"),
-                    1 if fraction == 0 else 0.7,
-                )
-            )
-            p.drawLine(
-                QPointF(center.x() - radius, center.y() + offset),
-                QPointF(center.x() + radius, center.y() + offset),
-            )
-            p.drawLine(
-                QPointF(center.x() + offset, center.y() - radius),
-                QPointF(center.x() + offset, center.y() + radius),
-            )
+        p.save()
+        p.setClipRect(map_rect.adjusted(1, 1, -1, -1))
+        # Full map grid, with stronger world axes and subtle range rings.
+        p.setPen(QPen(QColor("#173744"), 1))
+        grid_step = 5.0
+        for value in range(-int(extent_x // grid_step), int(extent_x // grid_step) + 1):
+            x = center.x() + value * grid_step * scale
+            p.drawLine(QPointF(x, map_rect.top()), QPointF(x, map_rect.bottom()))
+        for value in range(-int(extent_y // grid_step), int(extent_y // grid_step) + 1):
+            y = center.y() + value * grid_step * scale
+            p.drawLine(QPointF(map_rect.left(), y), QPointF(map_rect.right(), y))
 
-        p.setPen(QPen(QColor("#708793"), 1.2))
-        p.drawLine(center.x(), center.y() + 5, center.x(), center.y() - radius - 5)
-        p.drawLine(center.x() - 5, center.y(), center.x() + radius + 5, center.y())
-        self._draw_text(p, center.x() - 4, plot.top() + 9, "+X", 7, self.MUTED, True)
-        self._draw_text(p, plot.right() - 18, center.y() - 7, "+Y", 7, self.MUTED, True)
-        self._draw_text(p, plot.left() + 5, plot.bottom() - 4, "HOME", 6, self.MUTED)
+        p.setPen(QPen(QColor(77, 193, 211, 130), 1.2))
+        p.drawLine(QPointF(center.x(), map_rect.top()), QPointF(center.x(), map_rect.bottom()))
+        p.drawLine(QPointF(map_rect.left(), center.y()), QPointF(map_rect.right(), center.y()))
+        self._text(p, center.x() + 5, map_rect.top() + 13, "+X", 7, "#8baab7", True)
+        self._text(p, map_rect.right() - 22, center.y() - 6, "+Y", 7, "#8baab7", True)
+        self._text(p, map_rect.left() + 7, map_rect.bottom() - 7, "HOME / 0,0", 7, "#8baab7")
 
-        vehicle_x = center.x() + self._y * pixels_per_meter
-        vehicle_y = center.y() - self._x * pixels_per_meter
-        vehicle_point = QPointF(vehicle_x, vehicle_y)
+        # Coordinates: map +X upward and +Y rightward.
+        vehicle = QPointF(center.x() + self._y * scale,
+                          center.y() - self._x * scale)
         yaw = math.radians(self._heading)
         direction = QPointF(math.sin(yaw), -math.cos(yaw))
-        tip = vehicle_point + direction * 13.0
-        left_wing = vehicle_point + QPointF(
-            -direction.y() * 5.5 - direction.x() * 7.0,
-            direction.x() * 5.5 - direction.y() * 7.0,
-        )
-        right_wing = vehicle_point + QPointF(
-            direction.y() * 5.5 - direction.x() * 7.0,
-            -direction.x() * 5.5 - direction.y() * 7.0,
-        )
+        tip = vehicle + direction * 13.0
+        left = vehicle + QPointF(-direction.y() * 5.5 - direction.x() * 7.0,
+                                 direction.x() * 5.5 - direction.y() * 7.0)
+        right = vehicle + QPointF(direction.y() * 5.5 - direction.x() * 7.0,
+                                  -direction.x() * 5.5 - direction.y() * 7.0)
 
-        p.setPen(QPen(QColor(self.AMBER), 1.5))
-        p.setBrush(QColor("#172a32"))
-        p.drawEllipse(vehicle_point, 8, 8)
-        p.setPen(QPen(QColor(self.CYAN), 1.8))
-        p.setBrush(QColor(self.CYAN))
-        p.drawPolygon(QPolygonF([tip, left_wing, right_wing]))
-        p.setPen(QPen(QColor(self.AMBER), 1))
+        # Pulsing red target halo and bright center point.
+        halo_alpha = 48 if self._pulse else 125
+        p.setPen(QPen(QColor(255, 45, 67, halo_alpha), 2.2))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawEllipse(center, 3, 3)
+        p.drawEllipse(vehicle, 15 if self._pulse else 11, 15 if self._pulse else 11)
+        p.setPen(QPen(QColor(255, 55, 75, 190), 1))
+        p.drawEllipse(vehicle, 8, 8)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(self.RED))
+        p.drawEllipse(vehicle, 4.2, 4.2)
+        p.setPen(QPen(QColor(255, 190, 198), 1.1))
+        p.setBrush(QColor(255, 48, 68))
+        p.drawPolygon(QPolygonF([tip, left, right]))
+        p.restore()
 
-        # Coordinate readouts sit beside the map for one-glance cross-checking.
-        data_left = plot.right() + 16
-        data_right = width - 10
-        available = max(100.0, data_right - data_left)
-        self._draw_text(p, data_left, 38, "WORLD POSITION", 8, self.MUTED, True)
-        rows = (
-            ("X", "FORWARD", self._x, self.CYAN),
-            ("Y", "RIGHT", self._y, "#8fc8f0"),
-            ("Z", "UP", self._z, self.AMBER),
-        )
-        row_top = 62.0
-        row_gap = 34.0
-        for index, (axis, label, value, color) in enumerate(rows):
-            y = row_top + index * row_gap
-            p.setPen(QPen(QColor("#263b47"), 1))
-            p.drawLine(QPointF(data_left, y + 8), QPointF(data_right, y + 8))
-            self._draw_text(p, data_left, y - 1, axis, 10, color, True)
-            self._draw_text(p, data_left + 17, y - 1, label, 7, self.MUTED, True)
-            value_text = f"{value:+.3f} m"
-            self._font(p, 10, True)
-            p.setPen(QColor(self.TEXT))
-            p.drawText(
-                QRectF(data_left + 17, y + 3, max(70.0, available - 17), 17),
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                value_text,
-            )
+        # HUD corner brackets and live coordinates along the lower edge.
+        p.setPen(QPen(QColor(self.CYAN), 1.5))
+        for x, y, sx, sy in (
+            (map_rect.left(), map_rect.top(), 1, 1),
+            (map_rect.right(), map_rect.top(), -1, 1),
+            (map_rect.left(), map_rect.bottom(), 1, -1),
+            (map_rect.right(), map_rect.bottom(), -1, -1),
+        ):
+            p.drawLine(QPointF(x, y), QPointF(x + sx * 12, y))
+            p.drawLine(QPointF(x, y), QPointF(x, y + sy * 12))
 
-        self._draw_text(
-            p, data_left, height - 5, f"MAP RANGE  ±{world_range:.0f} m", 7, self.MUTED
-        )
+        self._text(p, 15, h - 3,
+                   f"X {self._x:+.2f} m   Y {self._y:+.2f} m   Z {self._z:+.2f} m",
+                   8, self.TEXT, True)
+        self._text(p, w - 72, h - 3, "● TRACK", 7, self.RED, True)
