@@ -40,7 +40,7 @@ class AerosHudWindow(QMainWindow):
 
         tabs.addTab(self.drone_page, "01  FLIGHT DECK")
         tabs.addTab(MissionNavigationPage(), "02  MISSION MAP")
-        tabs.addTab(PilotEnvironmentPage(), "03  ENVIRONMENT")
+        tabs.addTab(PilotEnvironmentPage(), "03  PILOT & AIRSPACE")
         self.settings_page = SettingsPage(self.drone_page.viewer, self.map_builder_page)
         tabs.addTab(self.settings_page, "04  SETTINGS")
         tabs.addTab(self.map_builder_page, "05  3D TERRAIN IMPORTER")
