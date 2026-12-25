@@ -36,6 +36,15 @@ button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f
 <div id="empty"><div><strong>3D TERRAIN WORKSPACE</strong><span>Import a California terrain model in GLB, glTF, OBJ, FBX, or STL format using the button above. Imported assets are converted to a local GLB library and can be attached to the Flight Deck world without changing flight controls.</span></div></div>
 <div id="status">LOCAL FILES ONLY / NO NETWORK REQUESTS</div>
 </main><nav id="library"></nav></div>
+<script>
+window.__aerosPendingTerrainPreview = null;
+window.setTerrainModels = function(items, selectedIndex=0){
+ window.__aerosPendingTerrainPreview={items:items||[],selectedIndex};
+ if(typeof window.__aerosApplyTerrainPreview==='function'){
+  window.__aerosApplyTerrainPreview(window.__aerosPendingTerrainPreview.items,window.__aerosPendingTerrainPreview.selectedIndex);
+ }
+};
+</script>
 <script type="module">
 import * as THREE from './three.module.min.js';
 import {GLTFLoader} from './GLTFLoader.js';
@@ -62,7 +71,8 @@ document.getElementById('name').textContent=entry.title.toUpperCase();document.g
 document.getElementById('empty').style.display='none';document.getElementById('status').textContent='TERRAIN PREVIEW READY / LOCAL GLB';[...document.querySelectorAll('.card')].forEach((b,n)=>b.classList.toggle('selected',n===i));
 },undefined,error=>{document.getElementById('status').textContent='MODEL LOAD FAILED';console.error(error)})}
 window.selectTerrainModel=selectModel;
-window.setTerrainModels=function(items,selectedIndex=0){entries=items||[];const nav=document.getElementById('library');nav.innerHTML='';entries.forEach((entry,i)=>{const b=document.createElement('button');b.className='card';b.innerHTML='<span class="small"></span><span class="label"></span>';b.querySelector('.small').textContent='TERRAIN '+String(i+1).padStart(2,'0')+' / '+entry.source_format;b.querySelector('.label').textContent=entry.title;b.addEventListener('click',()=>{window.location.href='aeros-terrain://select/'+i});nav.appendChild(b)});if(entries.length){document.getElementById('empty').style.display='none';selectModel(Math.max(0,Math.min(selectedIndex,entries.length-1)))}else document.getElementById('empty').style.display='flex'};
+window.__aerosApplyTerrainPreview=function(items,selectedIndex=0){entries=items||[];const nav=document.getElementById('library');nav.innerHTML='';entries.forEach((entry,i)=>{const b=document.createElement('button');b.className='card';b.innerHTML='<span class="small"></span><span class="label"></span>';b.querySelector('.small').textContent='TERRAIN '+String(i+1).padStart(2,'0')+' / '+entry.source_format;b.querySelector('.label').textContent=entry.title;b.addEventListener('click',()=>{window.location.href='aeros-terrain://select/'+i});nav.appendChild(b)});if(entries.length){document.getElementById('empty').style.display='none';selectModel(Math.max(0,Math.min(selectedIndex,entries.length-1)))}else document.getElementById('empty').style.display='flex'};
+if(window.__aerosPendingTerrainPreview){window.__aerosApplyTerrainPreview(window.__aerosPendingTerrainPreview.items,window.__aerosPendingTerrainPreview.selectedIndex);}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.view==='top')phi=.08;else{phi=Math.PI/2;theta=0}updateCamera()}));
 document.getElementById('reset').onclick=()=>{if(active){const box=new THREE.Box3().setFromObject(active),size=box.getSize(new THREE.Vector3());radius=Math.max(size.x,size.y,size.z,1e-5)*1.65;activeExtent=radius/1.65;target.copy(box.getCenter(new THREE.Vector3()))}theta=.78;phi=.92;updateCamera()};
 document.getElementById('wire').onclick=()=>{wire=!wire;document.getElementById('wire').classList.toggle('active',wire);if(active)active.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.wireframe=wire)}})};
