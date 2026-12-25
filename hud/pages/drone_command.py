@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from hud.components import Drone3DView, HudButton, StatusPill, TelemetryCard
 from hud.widgets.panels import EyebrowLabel, MetricTile, StatusRow, ValueLabel, HudPanel
+from hud.widgets.primary_flight_display import PrimaryFlightDisplay
 from hud.simulation.quadrotor import QuadrotorSimulator
 from hud.simulation.flight_controller import PositionHoldController
 from hud.simulation.environment import BatteryModel
@@ -233,23 +234,12 @@ class DroneCommandPage(QWidget):
         left.setSpacing(9)
         workspace.addLayout(left, 0)
 
-        flight_panel, flight_box = self._panel("Primary flight data", "30 Hz / HUD")
-        flight_grid = QGridLayout()
-        flight_grid.setSpacing(7)
-        self.alt_tile, self.alt_value = self._metric("Altitude", "024.8", "M")
-        self.speed_tile, self.speed_value = self._metric(
-            "Ground speed", "08.4", "M/S", "#55dfd1"
+        flight_panel, flight_box = self._panel(
+            "Primary flight data", "PFD / SIMULATED AIR DATA"
         )
-        self.vspeed_tile, self.vspeed_value = self._metric(
-            "Vertical speed", "+0.2", "M/S"
-        )
-        self.heading_tile, self.heading_value = self._metric("Heading", "127", "DEG")
-        flight_grid.addWidget(self.alt_tile, 0, 0)
-        flight_grid.addWidget(self.speed_tile, 0, 1)
-        flight_grid.addWidget(self.vspeed_tile, 1, 0)
-        flight_grid.addWidget(self.heading_tile, 1, 1)
-        flight_box.addLayout(flight_grid)
-        self.battery = TelemetryCard("Battery reserve", "86", "%")
+        self.pfd = PrimaryFlightDisplay()
+        flight_box.addWidget(self.pfd)
+        self.battery = TelemetryCard("BATTERY STATE OF CHARGE", "86", "%")
         self.battery.set_progress(86)
         flight_box.addWidget(self.battery)
         left.addWidget(flight_panel)
@@ -797,15 +787,19 @@ class DroneCommandPage(QWidget):
         self._forward, self._lateral, self._vertical_speed = state.velocity
         speed = math.hypot(state.velocity[0], state.velocity[1])
         battery = round(100.0 * self.battery_model.state_of_charge)
-        self.alt_value.setText(f"{self._altitude:05.2f}")
-        self.speed_value.setText(f"{speed:04.2f}")
-        self.vspeed_value.setText(f"{self._vertical_speed:+04.2f}")
-        self.heading_value.setText(f"{self._heading:03.0f}")
+        roll, pitch, yaw = (math.degrees(v) for v in self.navigation_ekf.euler())
+        self.pfd.set_flight_data(
+            roll=roll,
+            pitch=pitch,
+            heading=self._heading,
+            ground_speed=speed,
+            altitude=self._altitude,
+            vertical_speed=self._vertical_speed,
+        )
         for axis, value in zip(("x", "y", "z"), state.position):
             self.position_labels[axis].setText(f"{value:+.3f} m")
         self.battery.set_value(str(battery))
         self.battery.set_progress(battery)
-        roll, pitch, yaw = (math.degrees(v) for v in self.navigation_ekf.euler())
         self.attitude.setText(
             f"EST ROLL {roll:+05.1f}°  PITCH {pitch:+05.1f}°  YAW {yaw % 360:05.1f}°"
         )
