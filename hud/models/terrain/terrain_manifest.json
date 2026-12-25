@@ -1,0 +1,92 @@
+[
+  {
+    "title": "Yosemite Valley Terraprinter.Com",
+    "file": "yosemite-valley-terraprinter_com.glb",
+    "source_format": "GLB",
+    "bounds": {
+      "minimum": [
+        -0.10000000149011612,
+        0.0,
+        -0.0992993414402008
+      ],
+      "maximum": [
+        0.10000000149011612,
+        0.044300831854343414,
+        0.0992993414402008
+      ],
+      "dimensions": [
+        0.20000000298023224,
+        0.044300831854343414,
+        0.1985986828804016
+      ],
+      "center": [
+        0.0,
+        0.022150415927171707,
+        0.0
+      ]
+    },
+    "base_position": [
+      -0.0,
+      -0.0,
+      -0.0
+    ],
+    "world_offset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "yaw_deg": 0.0,
+    "position": [
+      0.0,
+      -1.42,
+      -0.0
+    ],
+    "scale": 1.4,
+    "rotation_y": -0.0
+  },
+  {
+    "title": "Yosemite Valley Terraprinter.Com (1)",
+    "file": "yosemite-valley-terraprinter_com_1.glb",
+    "source_format": "GLB",
+    "bounds": {
+      "minimum": [
+        -0.10000000149011612,
+        0.0,
+        -0.0992993414402008
+      ],
+      "maximum": [
+        0.10000000149011612,
+        0.044300831854343414,
+        0.0992993414402008
+      ],
+      "dimensions": [
+        0.20000000298023224,
+        0.044300831854343414,
+        0.1985986828804016
+      ],
+      "center": [
+        0.0,
+        0.022150415927171707,
+        0.0
+      ]
+    },
+    "base_position": [
+      -0.0,
+      -0.0,
+      -0.0
+    ],
+    "world_offset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "yaw_deg": 0.0,
+    "position": [
+      -0.0,
+      -1.42,
+      -0.0
+    ],
+    "scale": 1.0,
+    "rotation_y": 0.0
+  }
+]
