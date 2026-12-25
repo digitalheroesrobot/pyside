@@ -48,8 +48,13 @@ class VehiclePositionDisplay(QWidget):
 
     @staticmethod
     def _font(painter, size=9, bold=False):
-        painter.setFont(QFont("DejaVu Sans Mono", size,
-                              QFont.Weight.Bold if bold else QFont.Weight.Medium))
+        painter.setFont(
+            QFont(
+                "DejaVu Sans Mono",
+                size,
+                QFont.Weight.Bold if bold else QFont.Weight.Medium,
+            )
+        )
 
     def _text(self, painter, x, y, value, size=9, color=None, bold=False):
         self._font(painter, size, bold)
@@ -82,8 +87,10 @@ class VehiclePositionDisplay(QWidget):
         pad = 24.0
         radius_x = max(5.0, abs(self._x) * 1.25 + 2.0)
         radius_y = max(5.0, abs(self._y) * 1.25 + 2.0)
-        scale = min((map_rect.width() * 0.5 - pad) / radius_y,
-                    (map_rect.height() * 0.5 - pad) / radius_x)
+        scale = min(
+            (map_rect.width() * 0.5 - pad) / radius_y,
+            (map_rect.height() * 0.5 - pad) / radius_x,
+        )
         scale = max(0.1, scale)
         center = map_rect.center()
         extent_x = (map_rect.height() * 0.5 - pad) / scale
@@ -102,22 +109,31 @@ class VehiclePositionDisplay(QWidget):
             p.drawLine(QPointF(map_rect.left(), y), QPointF(map_rect.right(), y))
 
         p.setPen(QPen(QColor(77, 193, 211, 130), 1.2))
-        p.drawLine(QPointF(center.x(), map_rect.top()), QPointF(center.x(), map_rect.bottom()))
-        p.drawLine(QPointF(map_rect.left(), center.y()), QPointF(map_rect.right(), center.y()))
+        p.drawLine(
+            QPointF(center.x(), map_rect.top()), QPointF(center.x(), map_rect.bottom())
+        )
+        p.drawLine(
+            QPointF(map_rect.left(), center.y()), QPointF(map_rect.right(), center.y())
+        )
         self._text(p, center.x() + 5, map_rect.top() + 13, "+X", 7, "#8baab7", True)
         self._text(p, map_rect.right() - 22, center.y() - 6, "+Y", 7, "#8baab7", True)
-        self._text(p, map_rect.left() + 7, map_rect.bottom() - 7, "HOME / 0,0", 7, "#8baab7")
+        self._text(
+            p, map_rect.left() + 7, map_rect.bottom() - 7, "HOME / 0,0", 7, "#8baab7"
+        )
 
         # Coordinates: map +X upward and +Y rightward.
-        vehicle = QPointF(center.x() + self._y * scale,
-                          center.y() - self._x * scale)
+        vehicle = QPointF(center.x() + self._y * scale, center.y() - self._x * scale)
         yaw = math.radians(self._heading)
         direction = QPointF(math.sin(yaw), -math.cos(yaw))
         tip = vehicle + direction * 13.0
-        left = vehicle + QPointF(-direction.y() * 5.5 - direction.x() * 7.0,
-                                 direction.x() * 5.5 - direction.y() * 7.0)
-        right = vehicle + QPointF(direction.y() * 5.5 - direction.x() * 7.0,
-                                  -direction.x() * 5.5 - direction.y() * 7.0)
+        left = vehicle + QPointF(
+            -direction.y() * 5.5 - direction.x() * 7.0,
+            direction.x() * 5.5 - direction.y() * 7.0,
+        )
+        right = vehicle + QPointF(
+            direction.y() * 5.5 - direction.x() * 7.0,
+            -direction.x() * 5.5 - direction.y() * 7.0,
+        )
 
         # Pulsing red target halo and bright center point.
         halo_alpha = 48 if self._pulse else 125
@@ -145,7 +161,13 @@ class VehiclePositionDisplay(QWidget):
             p.drawLine(QPointF(x, y), QPointF(x + sx * 12, y))
             p.drawLine(QPointF(x, y), QPointF(x, y + sy * 12))
 
-        self._text(p, 15, h - 3,
-                   f"X {self._x:+.2f} m   Y {self._y:+.2f} m   Z {self._z:+.2f} m",
-                   8, self.TEXT, True)
+        self._text(
+            p,
+            15,
+            h - 3,
+            f"X {self._x:+.2f} m   Y {self._y:+.2f} m   Z {self._z:+.2f} m",
+            8,
+            self.TEXT,
+            True,
+        )
         self._text(p, w - 72, h - 3, "● TRACK", 7, self.RED, True)
