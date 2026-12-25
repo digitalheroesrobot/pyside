@@ -100,21 +100,22 @@ window.__aerosApplyFlightState=s=>{flight={...flight,...s};};
 if(window.__aerosPendingFlightState)window.__aerosApplyFlightState(window.__aerosPendingFlightState);
 function findRotors(root){rotors=[];root.traverse(o=>{if(o.isMesh&&/(prop|rotor|blade)/i.test(o.name))rotors.push({mesh:o,dir:rotors.length%2? -1:1})})}
 let smoothAltitude=0,smoothYaw=0,flightX=0,flightZ=0;
-let droneGroundOffset=0,droneDimensions=new THREE.Vector3(),terrainMeshes=[],terrainBounds=null,terrainGroundY=-1.42,terrainGroundSampleElapsed=0;
+let droneGroundOffset=0,droneDimensions=new THREE.Vector3(),terrainMeshes=[],terrainBounds=null,terrainGroundY=-1.42,terrainGroundSampleElapsed=1,terrainGroundValid=false;
 const terrainRaycaster=new THREE.Raycaster();
 function sampleTerrainGround(x,z,dt){
- if(!terrainMeshes.length||!terrainBounds)return -1.42;
+ if(!terrainMeshes.length||!terrainBounds)return terrainGroundValid?terrainGroundY:-1.42;
  terrainGroundSampleElapsed+=dt;
- if(terrainGroundSampleElapsed>=.12){
+ if(terrainGroundSampleElapsed>=1/30){
   terrainGroundSampleElapsed=0;
+  const terrainSize=terrainBounds.getSize(new THREE.Vector3());
   terrainRaycaster.set(
-   new THREE.Vector3(x,terrainBounds.max.y+Math.max(100,terrainBounds.getSize(new THREE.Vector3()).y),z),
+   new THREE.Vector3(x,terrainBounds.max.y+Math.max(10,terrainSize.y*.1+1),z),
    new THREE.Vector3(0,-1,0)
   );
   const hit=terrainRaycaster.intersectObjects(terrainMeshes,false)[0];
-  if(hit)terrainGroundY=hit.point.y;
+  if(hit){terrainGroundY=hit.point.y;terrainGroundValid=true;}
  }
- return terrainGroundY;
+ return terrainGroundValid?terrainGroundY:-1.42;
 }
 let velocityX=0,velocityZ=0,accelX=0,accelZ=0;
 let pitchRate=0,rollRate=0,yawRate=0,rotorRpm=0;
@@ -281,6 +282,7 @@ window.__aerosApplyTerrainModels=function(items){
  const token=++terrainLoadToken;
  terrainRoots.forEach(root=>{scene.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose()})});
  terrainRoots=[];
+ terrainMeshes=[];terrainBounds=null;terrainGroundValid=false;terrainGroundY=-1.42;terrainGroundSampleElapsed=1;
  const entry=(items||[])[0];
  if(!entry||!entry.url){floor.visible=true;grid.visible=true;scene.background=null;scene.fog=null;return;}
  floor.visible=false;grid.visible=false;
@@ -296,10 +298,10 @@ window.__aerosApplyTerrainModels=function(items){
   const sourceBox=new THREE.Box3().setFromObject(terrain);
   const sourceSize=sourceBox.getSize(new THREE.Vector3());
   const horizontalSpan=Math.max(sourceSize.x,sourceSize.z);
-  // Sub-meter printable terrain meshes are expanded into a meter-based world.
-  // Full-size survey meshes retain their original metric dimensions.
-  const environmentScale=Number(entry.environment_scale)||
-    (horizontalSpan>0&&horizontalSpan<1?10000/horizontalSpan:1);
+  // Keep the GLB's authored dimensions. Never infer a 10 km footprint from
+  // a sub-meter mesh: that magnifies the triangles and makes terrain blocky.
+  // Apply unit conversion only when the model explicitly supplies it.
+  const environmentScale=Number(entry.environment_scale)>0?Number(entry.environment_scale):1;
   terrain.scale.multiplyScalar(environmentScale);
   terrain.updateMatrixWorld(true);
   const worldBox=new THREE.Box3().setFromObject(terrain);
@@ -334,8 +336,9 @@ window.__aerosApplyTerrainModels=function(items){
   terrain.updateMatrixWorld(true);
   const finalBox=new THREE.Box3().setFromObject(terrain);
   terrainBounds=finalBox;
-  terrainGroundY=groundHit?groundHit.point.y+(terrain.position.y):((Number(p[1])||-1.42));
-  terrainGroundSampleElapsed=.12;
+  terrainGroundY=groundHit?groundHit.point.y+terrain.position.y:(Number(p[1])||-1.42);
+  terrainGroundValid=!!groundHit;
+  terrainGroundSampleElapsed=1/30;
   terrainRoots.push(terrain);
   scene.add(terrain);
   camera.far=Math.max(1000000,finalBox.getSize(new THREE.Vector3()).length()*2);
@@ -346,7 +349,7 @@ window.__aerosApplyTerrainModels=function(items){
     'UAV '+droneDimensions.x.toFixed(2)+' × '+droneDimensions.y.toFixed(2)+' × '+droneDimensions.z.toFixed(2)+' M · TERRAIN '+
     (finalSize.x/1000).toFixed(2)+' × '+(finalSize.z/1000).toFixed(2)+
     ' KM · GROUND DATUM ALIGNED · '+entry.source_format;
- },undefined,error=>{if(token!==terrainLoadToken)return;floor.visible=true;grid.visible=true;scene.background=null;scene.fog=null;loading.style.display='none';document.getElementById('modelSub').textContent='TERRAIN LOAD FAILED / '+entry.title.toUpperCase()+' · CHECK LOCAL GLB PATH / FORMAT';console.error('Terrain model load failed:',entry.title,error)});
+ },undefined,error=>{if(token!==terrainLoadToken)return;terrainMeshes=[];terrainBounds=null;terrainGroundValid=false;floor.visible=true;grid.visible=true;scene.background=null;scene.fog=null;loading.style.display='none';document.getElementById('modelSub').textContent='TERRAIN LOAD FAILED / '+entry.title.toUpperCase()+' · CHECK LOCAL GLB PATH / FORMAT';console.error('Terrain model load failed:',entry.title,error)});
 };
 if(window.__aerosPendingTerrainModels){
   window.__aerosApplyTerrainModels(window.__aerosPendingTerrainModels);
