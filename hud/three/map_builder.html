@@ -51,7 +51,10 @@ function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSiz
 function clearActive(){if(active){scene.remove(active);active.traverse(o=>{if(o.geometry)o.geometry.dispose()})}active=null}
 function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
 function selectModel(i){const entry=entries[i];if(!entry)return;clearActive();document.getElementById('status').textContent='LOADING LOCAL TERRAIN MODEL…';
-loader.load(entry.url,gltf=>{active=gltf.scene;active.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.side=THREE.DoubleSide)}});scene.add(active);
+loader.load(entry.url,gltf=>{active=gltf.scene;
+const p=entry.position||[0,0,0];active.position.set(Number(p[0])||0,Number(p[1])||0,Number(p[2])||0);
+active.scale.setScalar(Number(entry.scale)||1);active.rotation.y=Number(entry.rotation_y)||0;
+active.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.side=THREE.DoubleSide)}});scene.add(active);
 const box=new THREE.Box3().setFromObject(active),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());target.copy(center);
 const max=Math.max(size.x,size.y,size.z,1);radius=max*1.45;camera.far=Math.max(100000,max*20);camera.updateProjectionMatrix();theta=.78;phi=.92;updateCamera();
 document.getElementById('name').textContent=entry.title.toUpperCase();document.getElementById('meta').textContent='SOURCE '+entry.source_format+' · '+size.x.toFixed(1)+' × '+size.y.toFixed(1)+' × '+size.z.toFixed(1)+' MODEL UNITS · '+countMeshes(active)+' MESHES';
