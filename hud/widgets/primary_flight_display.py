@@ -1,12 +1,25 @@
-"""Compact aviation-style primary flight display for the AEROS flight deck."""
+"""High-visibility primary flight display for the AEROS UAV flight deck."""
+
+import math
 
 from PySide6.QtCore import Qt, QRectF, QSize, QPointF
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QSizePolicy, QWidget
 
 
 class PrimaryFlightDisplay(QWidget):
-    """Attitude-centered PFD with air-data tapes and a heading scale."""
+    """Attitude-centered PFD driven by the simulator's vehicle-state snapshot."""
+
+    BG = "#07121b"
+    PANEL = "#0b1b27"
+    PANEL_ALT = "#0e2431"
+    GRID = "#294653"
+    TEXT = "#e8f2f5"
+    MUTED = "#7895a3"
+    CYAN = "#55e1d2"
+    YELLOW = "#ffd45a"
+    GREEN = "#70e0a0"
+    RED = "#ff6b68"
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -16,195 +29,228 @@ class PrimaryFlightDisplay(QWidget):
         self._ground_speed = 0.0
         self._altitude = 0.0
         self._vertical_speed = 0.0
-        self.setMinimumHeight(310)
-        self.setMinimumWidth(330)
-        self.setSizePolicy(
-            self.sizePolicy().horizontalPolicy(), self.sizePolicy().verticalPolicy()
-        )
+        self._armed = False
+        self._flight_mode = "LANDED"
+        self.setMinimumSize(350, 390)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def set_flight_data(
-        self, roll, pitch, heading, ground_speed, altitude, vertical_speed
+        self, roll, pitch, heading, ground_speed, altitude, vertical_speed,
+        armed=False, flight_mode="LANDED"
     ):
+        """Accept one coherent vehicle-state snapshot; angles are degrees, SI units."""
         self._roll = float(roll)
         self._pitch = float(pitch)
         self._heading = float(heading) % 360.0
         self._ground_speed = max(0.0, float(ground_speed))
         self._altitude = float(altitude)
         self._vertical_speed = float(vertical_speed)
+        self._armed = bool(armed)
+        self._flight_mode = str(flight_mode).upper()
         self.update()
 
+    def sizeHint(self):
+        return QSize(440, 420)
+
     @staticmethod
-    def _text(p, x, y, value, size=9, color="#dceaf0", bold=False, align=None):
-        p.setFont(
-            QFont(
-                "DejaVu Sans Mono",
-                size,
-                QFont.Weight.Bold if bold else QFont.Weight.Normal,
-            )
-        )
-        p.setPen(QColor(color))
+    def _font(p, size=9, bold=False):
+        p.setFont(QFont(
+            "DejaVu Sans Mono", size,
+            QFont.Weight.Bold if bold else QFont.Weight.Medium
+        ))
+
+    @classmethod
+    def _text(cls, p, x, y, value, size=9, color=None, bold=False, align=None):
+        cls._font(p, size, bold)
+        p.setPen(QColor(color or cls.TEXT))
         if align is None:
             p.drawText(int(x), int(y), str(value))
         else:
-            p.drawText(QRectF(x, y - size - 3, 58, size + 7), align, str(value))
+            p.drawText(QRectF(x, y, 100, size + 8), align, str(value))
 
-    def sizeHint(self):
-        return QSize(390, 330)
+    @staticmethod
+    def _rounded_panel(p, rect, fill, outline="#294653", radius=5):
+        p.setPen(QPen(QColor(outline), 1))
+        p.setBrush(QColor(fill))
+        p.drawRoundedRect(rect, radius, radius)
 
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         w, h = self.width(), self.height()
-        p.fillRect(self.rect(), QColor("#08131c"))
+        p.fillRect(self.rect(), QColor(self.BG))
 
-        # Instrument frame and header.
-        p.setPen(QPen(QColor("#294653"), 1))
-        p.setBrush(QColor("#0b1923"))
-        p.drawRoundedRect(QRectF(1, 1, w - 2, h - 2), 8, 8)
-        self._text(p, 13, 20, "PFD  /  PRIMARY FLIGHT DISPLAY", 8, "#79a0ad", True)
-        self._text(p, w - 82, 20, "SIM  •  30 Hz", 8, "#e2bd72", True)
+        # Instrument bezel and compact operational header.
+        self._rounded_panel(p, QRectF(1, 1, w - 2, h - 2), self.PANEL, "#345363", 9)
+        p.fillRect(QRectF(2, 2, w - 4, 34), QColor("#102633"))
+        self._text(p, 13, 23, "PRIMARY FLIGHT DISPLAY", 10, self.TEXT, True)
+        status_color = self.YELLOW if self._armed else self.MUTED
+        self._text(p, w - 116, 22, "ARMED" if self._armed else "DISARMED", 8, status_color, True)
+        p.setPen(QPen(QColor(self.GRID), 1))
+        p.drawLine(10, 37, w - 10, 37)
 
-        # Main attitude indicator: pitch ladder rotates with bank and moves with pitch.
-        cx = w * 0.5
-        cy = h * 0.47
-        radius = min(w * 0.31, h * 0.31)
-        horizon_w = min(w * 0.56, 230)
-        horizon_h = min(h * 0.47, 150)
-        horizon = QRectF(cx - horizon_w / 2, cy - horizon_h / 2, horizon_w, horizon_h)
+        # Geometry is responsive: reserve fixed side tapes, give the attitude
+        # indicator the remaining width, and keep the heading ribbon below it.
+        top = 49
+        bottom = h - 82
+        center_y = (top + bottom) * 0.5
+        tape_w = max(55.0, min(67.0, w * 0.155))
+        gap = 7.0
+        left_x = 9.0
+        right_x = w - tape_w - 9.0
+        attitude_left = left_x + tape_w + gap
+        attitude_right = right_x - gap
+        attitude_w = max(120.0, attitude_right - attitude_left)
+        cx = (attitude_left + attitude_right) * 0.5
+        cy = center_y
+        attitude_h = max(135.0, bottom - top - 15.0)
+        attitude_rect = QRectF(cx - attitude_w / 2, cy - attitude_h / 2,
+                               attitude_w, attitude_h)
 
+        # Attitude indicator: moving horizon, pitch ladder and fixed aircraft symbol.
         p.save()
-        p.setClipRect(horizon)
+        p.setClipRect(attitude_rect)
         p.translate(cx, cy)
         p.rotate(-self._roll)
-        pitch_offset = max(-45.0, min(45.0, self._pitch)) * horizon_h / 35.0
-        p.translate(0, pitch_offset)
-        p.fillRect(QRectF(-w, -h, 2 * w, h), QColor("#174b70"))
-        p.fillRect(QRectF(-w, 0, 2 * w, h), QColor("#76543b"))
-        p.setPen(QPen(QColor("#f0f5f6"), 1.5))
+        p.translate(0, self._pitch * attitude_h / 48.0)
+        p.fillRect(QRectF(-w, -h, 2 * w, h), QColor("#17618a"))
+        p.fillRect(QRectF(-w, 0, 2 * w, h), QColor("#765239"))
+        p.setPen(QPen(QColor("#f4f6f2"), 1.8))
         p.drawLine(-w, 0, w, 0)
-        for deg in range(-30, 31, 5):
-            if deg == 0:
+        for degrees in range(-40, 41, 5):
+            if degrees == 0:
                 continue
-            yy = -deg * horizon_h / 35.0
-            half = 23 if deg % 10 == 0 else 12
-            p.setPen(QPen(QColor("#e5edf0"), 1.2))
-            p.drawLine(-half, int(yy), -7, int(yy))
-            p.drawLine(7, int(yy), half, int(yy))
-            if deg % 10 == 0:
-                self._text(p, -half - 20, yy + 3, abs(deg), 7, "#e5edf0")
-                self._text(p, half + 8, yy + 3, abs(deg), 7, "#e5edf0")
+            yy = -degrees * attitude_h / 48.0
+            major = degrees % 10 == 0
+            half = attitude_w * (0.19 if major else 0.11)
+            p.setPen(QPen(QColor("#f1f4f2"), 1.3 if major else 0.9))
+            p.drawLine(QPointF(-half, yy), QPointF(-7, yy))
+            p.drawLine(QPointF(7, yy), QPointF(half, yy))
+            if major:
+                self._text(p, -half - 22, yy + 3, abs(degrees), 7, "#f3f5f1")
+                self._text(p, half + 9, yy + 3, abs(degrees), 7, "#f3f5f1")
         p.restore()
+        self._rounded_panel(p, attitude_rect, Qt.GlobalColor.transparent, "#7d9aa5", 4)
 
-        p.setPen(QPen(QColor("#5e8492"), 1))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRoundedRect(horizon, 4, 4)
-
-        # Bank scale and fixed aircraft reference symbol.
-        p.setPen(QPen(QColor("#e6eff2"), 1.5))
+        # Bank-angle scale and roll pointer.
+        p.setPen(QPen(QColor("#f5f7f5"), 1.5))
         for angle in (-60, -45, -30, -20, 0, 20, 30, 45, 60):
             p.save()
-            p.translate(cx, cy - horizon_h / 2 - 7)
+            p.translate(cx, attitude_rect.top() + 9)
             p.rotate(angle)
-            length = 10 if angle % 30 == 0 else 6
+            length = 10 if angle in (-60, -30, 0, 30, 60) else 6
             p.drawLine(0, 0, 0, length)
             p.restore()
-        p.setPen(QPen(QColor("#f2c94c"), 2.2))
-        p.drawLine(int(cx - 31), int(cy), int(cx - 9), int(cy))
-        p.drawLine(int(cx + 9), int(cy), int(cx + 31), int(cy))
-        p.drawLine(int(cx), int(cy - 6), int(cx), int(cy + 7))
-        p.setBrush(QColor("#f2c94c"))
-        p.drawPolygon(
-            QPolygonF(
-                [
-                    QPointF(cx - 5, cy - horizon_h / 2 - 2),
-                    QPointF(cx + 5, cy - horizon_h / 2 - 2),
-                    QPointF(cx, cy - horizon_h / 2 + 6),
-                ]
-            )
+        p.save()
+        p.translate(cx, attitude_rect.top() + 9)
+        p.rotate(self._roll)
+        p.setPen(QPen(QColor(self.YELLOW), 2))
+        p.setBrush(QColor(self.YELLOW))
+        p.drawPolygon(QPolygonF([
+            QPointF(0, 1), QPointF(-6, 11), QPointF(6, 11)
+        ]))
+        p.restore()
+
+        # Fixed miniature-aircraft reference symbol.
+        p.setPen(QPen(QColor(self.YELLOW), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPointF(cx - 34, cy), QPointF(cx - 10, cy))
+        p.drawLine(QPointF(cx + 10, cy), QPointF(cx + 34, cy))
+        p.drawLine(QPointF(cx, cy - 7), QPointF(cx, cy + 8))
+        p.setBrush(QColor(self.YELLOW))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawPolygon(QPolygonF([
+            QPointF(cx - 5, cy - 5), QPointF(cx + 5, cy - 5),
+            QPointF(cx, cy + 3)
+        ]))
+
+        # Left tape: true simulator horizontal speed, explicitly not IAS.
+        self._draw_tape(
+            p, QRectF(left_x, top + 13, tape_w, bottom - top - 8),
+            "GS", self._ground_speed, 1.0, 0.0, "m/s", decimals=1,
+            direction=1
         )
 
-        # Left tape: ground speed (not IAS; no pitot sensor is modeled).
-        tape_y = 43
-        tape_h = horizon_h + 22
-        left_x = 10
-        self._text(p, left_x + 3, 38, "GS", 8, "#80a7b5", True)
-        p.setPen(QPen(QColor("#355563"), 1))
-        p.setBrush(QColor("#0d202b"))
-        p.drawRoundedRect(QRectF(left_x, tape_y, 49, tape_h), 4, 4)
-        for i in range(-3, 4):
-            value = max(0, int(round(self._ground_speed / 2.0) * 2 + i * 2))
-            yy = cy - i * 20
-            p.setPen(QPen(QColor("#8da9b4"), 1))
-            p.drawLine(left_x + 34, int(yy), left_x + 43, int(yy))
-            self._text(p, left_x + 4, yy + 3, f"{value:02d}", 8, "#dceaf0")
-        p.setPen(QPen(QColor("#55dfd1"), 1.4))
-        p.setBrush(QColor("#102e35"))
-        p.drawRect(QRectF(left_x + 1, cy - 12, 48, 24))
-        self._text(
-            p, left_x + 5, cy + 4, f"{self._ground_speed:4.1f}", 9, "#70f0df", True
+        # Right tape: geometric height above the local simulation origin.
+        self._draw_tape(
+            p, QRectF(right_x, top + 13, tape_w, bottom - top - 8),
+            "ALT", self._altitude, 1.0, 0.0, "m", decimals=2,
+            direction=1
         )
 
-        # Right tape: altitude and vertical speed.
-        right_x = w - 62
-        self._text(p, right_x + 4, 38, "ALT", 8, "#80a7b5", True)
-        p.setPen(QPen(QColor("#355563"), 1))
-        p.setBrush(QColor("#0d202b"))
-        p.drawRoundedRect(QRectF(right_x, tape_y, 51, tape_h), 4, 4)
-        for i in range(-3, 4):
-            value = self._altitude + i * 2.0
-            yy = cy - i * 20
-            p.setPen(QPen(QColor("#8da9b4"), 1))
-            p.drawLine(right_x + 4, int(yy), right_x + 12, int(yy))
-            self._text(p, right_x + 15, yy + 3, f"{value:4.0f}", 8, "#dceaf0")
-        p.setPen(QPen(QColor("#55dfd1"), 1.4))
-        p.setBrush(QColor("#102e35"))
-        p.drawRect(QRectF(right_x, cy - 12, 51, 24))
-        self._text(p, right_x + 4, cy + 4, f"{self._altitude:4.1f}", 9, "#70f0df", True)
-
-        # Compact vertical-speed pointer on the far right.
-        vsi_x = w - 7
-        vsi_center = cy
+        # Vertical speed scale sits immediately inside the altitude tape edge.
+        vsi_x = right_x - 4
+        vsi_top = top + 28
+        vsi_bottom = bottom - 10
+        vsi_mid = (vsi_top + vsi_bottom) * 0.5
+        vsi_height = vsi_bottom - vsi_top
         p.setPen(QPen(QColor("#668491"), 1))
-        p.drawLine(vsi_x, int(vsi_center - 43), vsi_x, int(vsi_center + 43))
-        for mark in (-40, -20, 0, 20, 40):
-            p.drawLine(vsi_x - 4, int(vsi_center - mark), vsi_x, int(vsi_center - mark))
-        vsi_offset = max(-40.0, min(40.0, self._vertical_speed * 20.0))
-        p.setPen(QPen(QColor("#f2c94c"), 2))
-        p.drawLine(vsi_x - 1, int(vsi_center), vsi_x - 1, int(vsi_center - vsi_offset))
+        p.drawLine(QPointF(vsi_x, vsi_top), QPointF(vsi_x, vsi_bottom))
+        for value in (-2, -1, 0, 1, 2):
+            yy = vsi_mid - value * vsi_height / 5.0
+            p.drawLine(QPointF(vsi_x - 4, yy), QPointF(vsi_x, yy))
+        vsi_pos = max(-2.0, min(2.0, self._vertical_speed))
+        vsi_tip = vsi_mid - vsi_pos * vsi_height / 5.0
+        p.setPen(QPen(QColor(self.CYAN), 2))
+        p.drawLine(QPointF(vsi_x - 1, vsi_mid), QPointF(vsi_x - 1, vsi_tip))
+        p.setBrush(QColor(self.CYAN))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawEllipse(QPointF(vsi_x - 1, vsi_tip), 3, 3)
 
-        # Heading tape, centered on current heading.
-        heading_y = h - 37
-        self._text(p, cx - 30, h - 7, f"HDG {self._heading:03.0f}°", 9, "#70f0df", True)
-        p.setPen(QPen(QColor("#355563"), 1))
-        p.drawLine(int(cx - 92), int(heading_y), int(cx + 92), int(heading_y))
-        for delta in range(-90, 91, 10):
-            x = cx + delta
-            p.drawLine(
-                int(x),
-                int(heading_y - (8 if delta % 30 == 0 else 4)),
-                int(x),
-                int(heading_y + 3),
-            )
-            if delta % 30 == 0:
-                hdg = int(round((self._heading + delta) / 10.0) * 10) % 360
-                label = (
-                    "N"
-                    if hdg == 0
-                    else "E"
-                    if hdg == 90
-                    else "S"
-                    if hdg == 180
-                    else "W"
-                    if hdg == 270
-                    else f"{hdg:03d}"
-                )
-                self._text(p, x - 12, heading_y - 10, label, 7, "#b9cbd2")
-        p.setPen(QPen(QColor("#f2c94c"), 2))
-        p.drawLine(int(cx), int(heading_y - 3), int(cx), int(heading_y + 8))
+        # Heading ribbon: compass convention, increasing clockwise.
+        heading_rect = QRectF(10, h - 70, w - 20, 32)
+        self._rounded_panel(p, heading_rect, self.PANEL_ALT, self.GRID, 4)
+        heading_center = w * 0.5
+        p.setPen(QPen(QColor("#6e8994"), 1))
+        p.drawLine(QPointF(heading_rect.left() + 7, heading_rect.top() + 19),
+                   QPointF(heading_rect.right() - 7, heading_rect.top() + 19))
+        pixels_per_degree = min(1.15, (w - 50) / 150.0)
+        for delta in range(-60, 61, 5):
+            x = heading_center + delta * pixels_per_degree
+            if x < heading_rect.left() + 5 or x > heading_rect.right() - 5:
+                continue
+            major = delta % 15 == 0
+            p.drawLine(QPointF(x, heading_rect.top() + 19),
+                       QPointF(x, heading_rect.top() + (7 if major else 12)))
+            if major:
+                hdg = int(round((self._heading + delta) / 5.0) * 5) % 360
+                label = ({0: "N", 90: "E", 180: "S", 270: "W"}.get(hdg, f"{hdg:03d}"))
+                self._text(p, x - 13, heading_rect.top() + 1, label, 7, self.TEXT)
+        p.setPen(QPen(QColor(self.YELLOW), 2))
+        p.drawLine(QPointF(heading_center, heading_rect.top() + 3),
+                   QPointF(heading_center, heading_rect.bottom() - 1))
+        self._text(p, heading_center - 34, heading_rect.bottom() + 16,
+                   f"HDG {self._heading:03.0f}°", 9, self.CYAN, True)
 
-        # Pitch, bank, and vertical-rate readouts remain explicit and legible.
-        self._text(
-            p, 14, h - 48, f"V/S {self._vertical_speed:+.1f}", 8, "#dceaf0", True
-        )
-        self._text(p, w - 104, h - 48, f"ROLL {self._roll:+.0f}°", 8, "#dceaf0", True)
+        # Bottom data strip provides exact values and unmistakable simulation context.
+        footer_y = h - 17
+        self._text(p, 12, footer_y, f"ROLL {self._roll:+.1f}°", 8, self.TEXT, True)
+        self._text(p, w * 0.34, footer_y, f"PITCH {self._pitch:+.1f}°", 8, self.TEXT, True)
+        self._text(p, w * 0.66, footer_y, f"V/S {self._vertical_speed:+.2f} m/s", 8, self.TEXT, True)
+        self._text(p, w - 65, 48, "SIM", 7, self.YELLOW, True)
         p.end()
+
+    def _draw_tape(self, p, rect, title, value, scale, minimum, unit, decimals=1,
+                   direction=1):
+        self._rounded_panel(p, rect, "#0a1a25", "#365461", 4)
+        self._text(p, rect.left() + 5, rect.top() - 3, title, 8, self.MUTED, True)
+        self._text(p, rect.left() + 5, rect.top() + 11, unit, 7, self.MUTED)
+        center_y = rect.center().y
+        spacing = 22.0
+        step = 1.0 if title == "GS" else 0.5
+        base = math.floor(value / step) * step
+        for index in range(-4, 5):
+            tick_value = base + index * step
+            y = center_y + index * spacing * direction
+            if y < rect.top() + 18 or y > rect.bottom() - 18:
+                continue
+            p.setPen(QPen(QColor("#9bb0b8"), 1))
+            p.drawLine(QPointF(rect.right() - 13, y), QPointF(rect.right() - 5, y))
+            label = f"{tick_value:.0f}" if title == "GS" else f"{tick_value:.1f}"
+            self._text(p, rect.left() + 4, y - 4, label, 7, "#dce8eb")
+        box = QRectF(rect.left() + 1, center_y - 15, rect.width() - 2, 30)
+        p.setPen(QPen(QColor(self.CYAN), 1.5))
+        p.setBrush(QColor("#10313a"))
+        p.drawRoundedRect(box, 3, 3)
+        current = f"{value:.{decimals}f}"
+        self._text(p, box.left() + 3, box.top() + 19, current, 9, self.CYAN, True)
