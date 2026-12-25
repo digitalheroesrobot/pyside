@@ -35,8 +35,15 @@ class PrimaryFlightDisplay(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def set_flight_data(
-        self, roll, pitch, heading, ground_speed, altitude, vertical_speed,
-        armed=False, flight_mode="LANDED"
+        self,
+        roll,
+        pitch,
+        heading,
+        ground_speed,
+        altitude,
+        vertical_speed,
+        armed=False,
+        flight_mode="LANDED",
     ):
         """Accept one coherent vehicle-state snapshot; angles are degrees, SI units."""
         self._roll = float(roll)
@@ -54,10 +61,13 @@ class PrimaryFlightDisplay(QWidget):
 
     @staticmethod
     def _font(p, size=9, bold=False):
-        p.setFont(QFont(
-            "DejaVu Sans Mono", size,
-            QFont.Weight.Bold if bold else QFont.Weight.Medium
-        ))
+        p.setFont(
+            QFont(
+                "DejaVu Sans Mono",
+                size,
+                QFont.Weight.Bold if bold else QFont.Weight.Medium,
+            )
+        )
 
     @classmethod
     def _text(cls, p, x, y, value, size=9, color=None, bold=False, align=None):
@@ -86,7 +96,15 @@ class PrimaryFlightDisplay(QWidget):
         p.fillRect(QRectF(2, 2, w - 4, 34), QColor("#102633"))
         self._text(p, 13, 23, "PRIMARY FLIGHT DISPLAY", 10, self.TEXT, True)
         status_color = self.YELLOW if self._armed else self.MUTED
-        self._text(p, w - 190, 22, ("ARMED / " if self._armed else "DISARMED / ") + self._flight_mode, 8, status_color, True)
+        self._text(
+            p,
+            w - 190,
+            22,
+            ("ARMED / " if self._armed else "DISARMED / ") + self._flight_mode,
+            8,
+            status_color,
+            True,
+        )
         p.setPen(QPen(QColor(self.GRID), 1))
         p.drawLine(10, 37, w - 10, 37)
 
@@ -105,8 +123,9 @@ class PrimaryFlightDisplay(QWidget):
         cx = (attitude_left + attitude_right) * 0.5
         cy = center_y
         attitude_h = max(135.0, bottom - top - 15.0)
-        attitude_rect = QRectF(cx - attitude_w / 2, cy - attitude_h / 2,
-                               attitude_w, attitude_h)
+        attitude_rect = QRectF(
+            cx - attitude_w / 2, cy - attitude_h / 2, attitude_w, attitude_h
+        )
 
         # Attitude indicator: moving horizon, pitch ladder and fixed aircraft symbol.
         p.save()
@@ -147,35 +166,48 @@ class PrimaryFlightDisplay(QWidget):
         p.rotate(self._roll)
         p.setPen(QPen(QColor(self.YELLOW), 2))
         p.setBrush(QColor(self.YELLOW))
-        p.drawPolygon(QPolygonF([
-            QPointF(0, 1), QPointF(-6, 11), QPointF(6, 11)
-        ]))
+        p.drawPolygon(QPolygonF([QPointF(0, 1), QPointF(-6, 11), QPointF(6, 11)]))
         p.restore()
 
         # Fixed miniature-aircraft reference symbol.
-        p.setPen(QPen(QColor(self.YELLOW), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.setPen(
+            QPen(QColor(self.YELLOW), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        )
         p.drawLine(QPointF(cx - 34, cy), QPointF(cx - 10, cy))
         p.drawLine(QPointF(cx + 10, cy), QPointF(cx + 34, cy))
         p.drawLine(QPointF(cx, cy - 7), QPointF(cx, cy + 8))
         p.setBrush(QColor(self.YELLOW))
         p.setPen(Qt.PenStyle.NoPen)
-        p.drawPolygon(QPolygonF([
-            QPointF(cx - 5, cy - 5), QPointF(cx + 5, cy - 5),
-            QPointF(cx, cy + 3)
-        ]))
+        p.drawPolygon(
+            QPolygonF(
+                [QPointF(cx - 5, cy - 5), QPointF(cx + 5, cy - 5), QPointF(cx, cy + 3)]
+            )
+        )
 
         # Left tape: true simulator horizontal speed, explicitly not IAS.
         self._draw_tape(
-            p, QRectF(left_x, top + 13, tape_w, bottom - top - 8),
-            "GS", self._ground_speed, 1.0, 0.0, "m/s", decimals=1,
-            direction=-1
+            p,
+            QRectF(left_x, top + 13, tape_w, bottom - top - 8),
+            "GS",
+            self._ground_speed,
+            1.0,
+            0.0,
+            "m/s",
+            decimals=1,
+            direction=-1,
         )
 
         # Right tape: geometric height above the local simulation origin.
         self._draw_tape(
-            p, QRectF(right_x, top + 13, tape_w, bottom - top - 8),
-            "ALT", self._altitude, 1.0, 0.0, "m", decimals=2,
-            direction=-1
+            p,
+            QRectF(right_x, top + 13, tape_w, bottom - top - 8),
+            "ALT",
+            self._altitude,
+            1.0,
+            0.0,
+            "m",
+            decimals=2,
+            direction=-1,
         )
 
         # Vertical speed scale sits immediately inside the altitude tape edge.
@@ -202,37 +234,58 @@ class PrimaryFlightDisplay(QWidget):
         self._rounded_panel(p, heading_rect, self.PANEL_ALT, self.GRID, 4)
         heading_center = w * 0.5
         p.setPen(QPen(QColor("#6e8994"), 1))
-        p.drawLine(QPointF(heading_rect.left() + 7, heading_rect.top() + 19),
-                   QPointF(heading_rect.right() - 7, heading_rect.top() + 19))
+        p.drawLine(
+            QPointF(heading_rect.left() + 7, heading_rect.top() + 19),
+            QPointF(heading_rect.right() - 7, heading_rect.top() + 19),
+        )
         pixels_per_degree = min(1.15, (w - 50) / 150.0)
         for delta in range(-60, 61, 5):
             x = heading_center + delta * pixels_per_degree
             if x < heading_rect.left() + 5 or x > heading_rect.right() - 5:
                 continue
             major = delta % 15 == 0
-            p.drawLine(QPointF(x, heading_rect.top() + 19),
-                       QPointF(x, heading_rect.top() + (7 if major else 12)))
+            p.drawLine(
+                QPointF(x, heading_rect.top() + 19),
+                QPointF(x, heading_rect.top() + (7 if major else 12)),
+            )
             if major:
                 hdg = int(round((self._heading + delta) / 5.0) * 5) % 360
-                label = ({0: "N", 90: "E", 180: "S", 270: "W"}.get(hdg, f"{hdg:03d}"))
+                label = {0: "N", 90: "E", 180: "S", 270: "W"}.get(hdg, f"{hdg:03d}")
                 self._text(p, x - 13, heading_rect.top() + 1, label, 7, self.TEXT)
         p.setPen(QPen(QColor(self.YELLOW), 2))
-        p.drawLine(QPointF(heading_center, heading_rect.top() + 3),
-                   QPointF(heading_center, heading_rect.bottom() - 1))
+        p.drawLine(
+            QPointF(heading_center, heading_rect.top() + 3),
+            QPointF(heading_center, heading_rect.bottom() - 1),
+        )
         # Bottom data strip provides exact values without crowding the heading ribbon.
         footer_y = h - 13
-        self._text(p, 12, footer_y,
-                   f"R {self._roll:+.1f}°  P {self._pitch:+.1f}°",
-                   8, self.TEXT, True)
-        self._text(p, heading_center - 28, footer_y,
-                   f"HDG {self._heading:03.0f}°", 8, self.CYAN, True)
-        self._text(p, w - 105, footer_y,
-                   f"V/S {self._vertical_speed:+.2f}", 8, self.TEXT, True)
+        self._text(
+            p,
+            12,
+            footer_y,
+            f"R {self._roll:+.1f}°  P {self._pitch:+.1f}°",
+            8,
+            self.TEXT,
+            True,
+        )
+        self._text(
+            p,
+            heading_center - 28,
+            footer_y,
+            f"HDG {self._heading:03.0f}°",
+            8,
+            self.CYAN,
+            True,
+        )
+        self._text(
+            p, w - 105, footer_y, f"V/S {self._vertical_speed:+.2f}", 8, self.TEXT, True
+        )
         self._text(p, w - 65, 48, "SIM", 7, self.YELLOW, True)
         p.end()
 
-    def _draw_tape(self, p, rect, title, value, scale, minimum, unit, decimals=1,
-                   direction=1):
+    def _draw_tape(
+        self, p, rect, title, value, scale, minimum, unit, decimals=1, direction=1
+    ):
         self._rounded_panel(p, rect, "#0a1a25", "#365461", 4)
         self._text(p, rect.left() + 5, rect.top() - 3, title, 8, self.MUTED, True)
         self._text(p, rect.left() + 5, rect.top() + 11, unit, 7, self.MUTED)
