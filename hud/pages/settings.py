@@ -1,6 +1,5 @@
 """Central configuration page for drone platform and flight environment."""
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -8,6 +7,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QScrollArea,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -130,6 +130,9 @@ class SettingsPage(QWidget):
         )
         environment_box.addWidget(self.environment_status)
         body.addWidget(environment_panel)
+        self.map_builder.terrainModelsChanged.connect(
+            self._sync_environment_options
+        )
         body.addStretch(1)
 
         self._populate_drone_models(self.drone_viewer.drone_models)
@@ -156,8 +159,6 @@ class SettingsPage(QWidget):
             self.drone_status.setText("NO GLB DRONE MODELS FOUND")
 
     def _create_drone_button(self, index, model):
-        from PySide6.QtWidgets import QPushButton
-
         button = QPushButton(
             f"PLATFORM  {index + 1:02d}\n{model['title'].upper()}\n"
             f"{model['category']}"
@@ -190,4 +191,25 @@ class SettingsPage(QWidget):
             name = selected[0]["title"] if selected else "ENVIRONMENT"
             self.environment_status.setText(
                 f"ACTIVE ENVIRONMENT  /  {name.upper()}"
+            )
+
+    def _sync_environment_options(self, selected_models):
+        selected_file = (
+            selected_models[0].get("file") if selected_models else None
+        )
+        self.environment_selector.blockSignals(True)
+        self.environment_selector.clear()
+        self.environment_selector.addItem("DEFAULT / OPEN FLIGHT AREA", -1)
+        selected_index = 0
+        for index, model in enumerate(self.map_builder.terrain_models):
+            self.environment_selector.addItem(model["title"], index)
+            if selected_file and model.get("file") == selected_file:
+                selected_index = index + 1
+        self.environment_selector.setCurrentIndex(selected_index)
+        self.environment_selector.blockSignals(False)
+        if selected_index == 0:
+            self.environment_status.setText("DEFAULT / OPEN FLIGHT AREA ACTIVE")
+        else:
+            self.environment_status.setText(
+                f"ACTIVE ENVIRONMENT  /  {self.environment_selector.currentText().upper()}"
             )
