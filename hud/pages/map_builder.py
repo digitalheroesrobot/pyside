@@ -274,7 +274,11 @@ class MapBuilderPage(QWidget):
                 "base_position": base_position,
                 "world_offset": [0.0, 0.0, 0.0],
                 "yaw_deg": 0.0,
-                "position": [base_position[0], base_position[1] - 1.42, base_position[2]],
+                "position": [
+                    base_position[0],
+                    base_position[1] - 1.42,
+                    base_position[2],
+                ],
                 "scale": 1.0,
                 "rotation_y": 0.0,
                 "url": QUrl.fromLocalFile(str(destination.resolve())).toString(),
