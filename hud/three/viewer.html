@@ -23,11 +23,16 @@ header{display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #2
 .reticleTick{position:absolute;background:#c9e982;opacity:.95}
 .reticleTick.top,.reticleTick.bottom{width:1px;height:9px;left:26px}.reticleTick.top{top:0}.reticleTick.bottom{bottom:0}
 .reticleTick.left,.reticleTick.right{height:1px;width:9px;top:26px}.reticleTick.left{left:0}.reticleTick.right{right:0}
-#trackData{position:absolute;left:17px;top:14px;right:17px;pointer-events:none;text-shadow:0 1px 4px rgba(0,12,5,.95),0 0 9px rgba(0,12,5,.9)}
-.trackTag{font-size:8px;letter-spacing:2px;font-weight:900;color:#d3ed83;margin-bottom:8px}
-.trackGroup{margin-top:6px}.trackLabel{font-size:8px;letter-spacing:1.35px;color:#a9c77b;font-weight:900}
-.trackValue{font-size:11px;line-height:1.5;font-weight:900;letter-spacing:.25px;color:#f0f7df;font-variant-numeric:tabular-nums;white-space:nowrap}
-.trackValue em{font-style:normal;color:#e6ca70;font-size:8px;margin-left:3px}
+#trackData{position:absolute;left:9px;right:9px;bottom:9px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;pointer-events:none;text-shadow:0 1px 3px rgba(0,8,14,.9)}
+.trackTag{position:absolute;left:10px;top:9px;font-size:8px;letter-spacing:2px;font-weight:900;color:rgba(191,231,239,.88);padding:4px 7px;border:1px solid rgba(117,207,218,.28);background:rgba(5,19,27,.34);border-radius:2px}
+.trackGroup{min-width:0;margin:0;padding:7px 7px 6px;border:1px solid rgba(139,190,198,.22);border-top:2px solid var(--hud-accent);background:linear-gradient(145deg,rgba(7,24,33,.78),rgba(9,24,31,.48));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);box-shadow:inset 0 0 12px rgba(75,180,190,.045)}
+.trackGroup:nth-of-type(2){--hud-accent:#58d9e8;border-color:rgba(88,217,232,.27)}
+.trackGroup:nth-of-type(3){--hud-accent:#8cdda0;border-color:rgba(140,221,160,.25)}
+.trackGroup:nth-of-type(4){--hud-accent:#f0c66e;border-color:rgba(240,198,110,.26)}
+.trackLabel{font-size:7px;letter-spacing:1.15px;color:var(--hud-accent);font-weight:900;white-space:nowrap;margin-bottom:5px}
+.trackValue{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(8px,1.05vw,10px);line-height:1.35;font-weight:800;letter-spacing:-.25px;color:#edf8fa;font-variant-numeric:tabular-nums;white-space:nowrap}
+.trackValue em{font-style:normal;color:var(--hud-accent);font-size:7px;margin-left:2px}
+@media(max-width:520px){#trackData{left:5px;right:5px;bottom:5px;gap:3px}.trackGroup{padding:5px 4px}.trackLabel{font-size:6px;letter-spacing:.55px}.trackValue{font-size:7px}.trackTag{font-size:7px;top:6px;left:6px}}
 #worldLegend{display:none}
 button{border:1px solid #294353;background:rgba(12,28,39,.88);color:#c9dbe3;border-radius:5px;padding:8px 10px;font-size:9px;font-weight:800;letter-spacing:.7px;cursor:pointer}
 button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f}
