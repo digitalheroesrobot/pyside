@@ -121,6 +121,8 @@ class SettingsPage(QWidget):
         self.environment_selector.currentIndexChanged.connect(
             self._select_environment
         )
+        if self.map_builder.terrain_models:
+            self.environment_selector.setCurrentIndex(1)
         environment_box.addWidget(self.environment_selector)
         self.environment_status = QLabel("ENVIRONMENT SELECTION SYNCHRONIZED")
         self.environment_status.setStyleSheet(
