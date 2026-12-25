@@ -1,11 +1,14 @@
 """Offline 3D terrain model importer and Flight Deck handoff."""
 
 import json
+import math
 import re
 from pathlib import Path
 
 from PySide6.QtCore import QUrl, Qt, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -68,6 +71,37 @@ class MapBuilderPage(QWidget):
         toolbar.addWidget(self.import_button)
         layout.addLayout(toolbar)
 
+        transform_row = QHBoxLayout()
+        transform_row.addWidget(QLabel("MODEL"))
+        self.model_selector = QComboBox()
+        self.model_selector.setMinimumWidth(180)
+        self.model_selector.currentIndexChanged.connect(self._load_selected_transform)
+        transform_row.addWidget(self.model_selector)
+        self.transform_fields = {}
+        for key, label, minimum, maximum, step, value in (
+            ("x", "WORLD X", -10000000, 10000000, 1.0, 0.0),
+            ("y", "WORLD Y", -10000000, 10000000, 1.0, 0.0),
+            ("z", "WORLD Z", -10000000, 10000000, 0.5, 0.0),
+            ("scale", "SCALE", 0.001, 1000.0, 0.1, 1.0),
+            ("yaw", "HEADING °", -360.0, 360.0, 1.0, 0.0),
+        ):
+            transform_row.addWidget(QLabel(label))
+            field = QDoubleSpinBox()
+            field.setRange(minimum, maximum)
+            field.setDecimals(3)
+            field.setSingleStep(step)
+            field.setValue(value)
+            field.setMinimumWidth(90)
+            field.setStyleSheet(
+                "QDoubleSpinBox{background:#10212c;color:#dceaf0;border:1px solid #294353;"
+                "padding:5px;font-size:9px;}"
+            )
+            field.editingFinished.connect(self._apply_selected_transform)
+            self.transform_fields[key] = field
+            transform_row.addWidget(field)
+        layout.addLayout(transform_row)
+        self._refresh_model_selector()
+
         if QWebEngineView is None:
             message = QLabel("3D TERRAIN PREVIEW REQUIRES PySide6 QtWebEngine.")
             message.setWordWrap(True)
@@ -128,6 +162,9 @@ class MapBuilderPage(QWidget):
                     "bounds": item.get("bounds", {}),
                     "source_format": item.get("source_format", "GLB"),
                     "position": item.get("position", [0.0, -1.42, 0.0]),
+                    "base_position": item.get("base_position", item.get("position", [0.0, -1.42, 0.0])),
+                    "world_offset": item.get("world_offset", [0.0, 0.0, 0.0]),
+                    "yaw_deg": item.get("yaw_deg", 0.0),
                     "scale": item.get("scale", 1.0),
                     "rotation_y": item.get("rotation_y", 0.0),
                 }
@@ -190,6 +227,7 @@ class MapBuilderPage(QWidget):
             if not isinstance(exported, (bytes, bytearray)):
                 raise ValueError("The model converter did not produce GLB data.")
             destination.write_bytes(exported)
+            base_position = [-center[0], -1.42 - minimum[1], -center[2]]
             entry = {
                 "title": source.stem.replace("_", " ").replace("-", " ").title(),
                 "file": destination.name,
@@ -200,12 +238,16 @@ class MapBuilderPage(QWidget):
                     "dimensions": dimensions,
                     "center": center,
                 },
-                "position": [-center[0], -1.42 - minimum[1], -center[2]],
+                "base_position": base_position,
+                "world_offset": [0.0, 0.0, 0.0],
+                "yaw_deg": 0.0,
+                "position": base_position,
                 "scale": 1.0,
                 "rotation_y": 0.0,
                 "url": QUrl.fromLocalFile(str(destination.resolve())).toString(),
             }
             self._models.append(entry)
+            self._refresh_model_selector(select_index=len(self._models) - 1)
             self._write_manifest()
             self._publish_preview_models()
             self.terrainModelsChanged.emit(self.terrain_models)
@@ -220,6 +262,63 @@ class MapBuilderPage(QWidget):
             self.status.setText(f"IMPORT FAILED / {message[:180]}")
         finally:
             self.import_button.setEnabled(True)
+
+    def _refresh_model_selector(self, select_index=None):
+        if not hasattr(self, "model_selector"):
+            return
+        self.model_selector.blockSignals(True)
+        self.model_selector.clear()
+        self.model_selector.addItems([item["title"] for item in self._models])
+        if select_index is not None and self._models:
+            self.model_selector.setCurrentIndex(select_index)
+        self.model_selector.blockSignals(False)
+        self._load_selected_transform()
+
+    def _load_selected_transform(self, index=None):
+        if not hasattr(self, "transform_fields"):
+            return
+        selected = self.model_selector.currentIndex()
+        if selected < 0 or selected >= len(self._models):
+            for field in self.transform_fields.values():
+                field.setEnabled(False)
+            return
+        for field in self.transform_fields.values():
+            field.setEnabled(True)
+        item = self._models[selected]
+        offset = item.get("world_offset", [0.0, 0.0, 0.0])
+        values = {
+            "x": offset[0], "y": offset[1], "z": offset[2],
+            "scale": item.get("scale", 1.0), "yaw": item.get("yaw_deg", 0.0),
+        }
+        for key, field in self.transform_fields.items():
+            field.blockSignals(True)
+            field.setValue(float(values[key]))
+            field.blockSignals(False)
+
+    def _apply_selected_transform(self):
+        selected = self.model_selector.currentIndex()
+        if selected < 0 or selected >= len(self._models):
+            return
+        item = self._models[selected]
+        offset = [
+            self.transform_fields["x"].value(),
+            self.transform_fields["y"].value(),
+            self.transform_fields["z"].value(),
+        ]
+        base = item.get("base_position", [0.0, -1.42, 0.0])
+        item["world_offset"] = offset
+        item["position"] = [
+            base[0] + offset[0],
+            base[1] + offset[2],
+            base[2] - offset[1],
+        ]
+        item["scale"] = self.transform_fields["scale"].value()
+        item["yaw_deg"] = self.transform_fields["yaw"].value()
+        item["rotation_y"] = -math.radians(item["yaw_deg"])
+        self._write_manifest()
+        self._publish_preview_models()
+        self.terrainModelsChanged.emit(self.terrain_models)
+        self.status.setText("TERRAIN TRANSFORM UPDATED / FLIGHT DECK SYNCHRONIZED")
 
     def _write_manifest(self):
         TERRAIN_DIR.mkdir(parents=True, exist_ok=True)
