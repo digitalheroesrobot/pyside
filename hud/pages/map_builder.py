@@ -85,7 +85,7 @@ class MapBuilderPage(QWidget):
             ("x", "WORLD X", -10000000, 10000000, 1.0, 0.0),
             ("y", "WORLD Y", -10000000, 10000000, 1.0, 0.0),
             ("z", "WORLD Z", -10000000, 10000000, 0.5, 0.0),
-            ("scale", "SCALE", 0.001, 1000.0, 0.1, 1.0),
+            ("scale", "SCALE", 0.001, 10000000.0, 0.1, 1.0),
             ("yaw", "HEADING °", -360.0, 360.0, 1.0, 0.0),
         ):
             transform_row.addWidget(QLabel(label))
@@ -260,7 +260,7 @@ class MapBuilderPage(QWidget):
             if not isinstance(exported, (bytes, bytearray)):
                 raise ValueError("The model converter did not produce GLB data.")
             destination.write_bytes(exported)
-            base_position = [-center[0], -1.42 - minimum[1], -center[2]]
+            base_position = [-center[0], -minimum[1], -center[2]]
             entry = {
                 "title": source.stem.replace("_", " ").replace("-", " ").title(),
                 "file": destination.name,
@@ -274,7 +274,7 @@ class MapBuilderPage(QWidget):
                 "base_position": base_position,
                 "world_offset": [0.0, 0.0, 0.0],
                 "yaw_deg": 0.0,
-                "position": base_position,
+                "position": [base_position[0], base_position[1] - 1.42, base_position[2]],
                 "scale": 1.0,
                 "rotation_y": 0.0,
                 "url": QUrl.fromLocalFile(str(destination.resolve())).toString(),
@@ -343,12 +343,13 @@ class MapBuilderPage(QWidget):
         ]
         base = item.get("base_position", [0.0, -1.42, 0.0])
         item["world_offset"] = offset
+        scale = self.transform_fields["scale"].value()
         item["position"] = [
-            base[0] + offset[0],
-            base[1] + offset[2],
-            base[2] - offset[1],
+            base[0] * scale + offset[0],
+            base[1] * scale + offset[2] - 1.42,
+            base[2] * scale - offset[1],
         ]
-        item["scale"] = self.transform_fields["scale"].value()
+        item["scale"] = scale
         item["yaw_deg"] = self.transform_fields["yaw"].value()
         item["rotation_y"] = -math.radians(item["yaw_deg"])
         self._write_manifest()
