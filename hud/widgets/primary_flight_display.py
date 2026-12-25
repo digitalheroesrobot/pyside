@@ -109,9 +109,13 @@ class PrimaryFlightDisplay(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.drawEllipse(QPointF(w - 151, 17), 3.2, 3.2)
         self._text(
-            p, w - 141, 21,
+            p,
+            w - 141,
+            21,
             ("ARMED" if self._armed else "STANDBY") + "  /  " + self._flight_mode,
-            8, state_color, True
+            8,
+            state_color,
+            True,
         )
 
         # Instrument geometry.
@@ -177,23 +181,39 @@ class PrimaryFlightDisplay(QWidget):
         p.restore()
 
         # Fixed aircraft reference symbol.
-        p.setPen(QPen(QColor("#f2c45d"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.setPen(
+            QPen(QColor("#f2c45d"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        )
         p.drawLine(QPointF(cx - 31, cy), QPointF(cx - 9, cy))
         p.drawLine(QPointF(cx + 9, cy), QPointF(cx + 31, cy))
         p.drawLine(QPointF(cx, cy - 6), QPointF(cx, cy + 7))
         p.setBrush(QColor("#f2c45d"))
         p.setPen(Qt.PenStyle.NoPen)
-        p.drawPolygon(QPolygonF([QPointF(cx - 4, cy - 4), QPointF(cx + 4, cy - 4), QPointF(cx, cy + 3)]))
+        p.drawPolygon(
+            QPolygonF(
+                [QPointF(cx - 4, cy - 4), QPointF(cx + 4, cy - 4), QPointF(cx, cy + 3)]
+            )
+        )
 
         # Side tapes use real simulator ground speed and geometric altitude.
         tape_height = bottom - top - 4.0
         self._draw_tape(
-            p, QRectF(left_x, top, tape_w, tape_height),
-            "GS", self._ground_speed, "m/s", decimals=1, step=1.0
+            p,
+            QRectF(left_x, top, tape_w, tape_height),
+            "GS",
+            self._ground_speed,
+            "m/s",
+            decimals=1,
+            step=1.0,
         )
         self._draw_tape(
-            p, QRectF(right_x, top, tape_w, tape_height),
-            "ALT", self._altitude, "m", decimals=2, step=0.5
+            p,
+            QRectF(right_x, top, tape_w, tape_height),
+            "ALT",
+            self._altitude,
+            "m",
+            decimals=2,
+            step=0.5,
         )
 
         # Vertical-speed pointer is kept in the gap beside the altitude tape.
@@ -224,7 +244,7 @@ class PrimaryFlightDisplay(QWidget):
         p.setPen(QPen(QColor("#687783"), 1))
         p.drawLine(
             QPointF(heading_rect.left() + 8, heading_rect.top() + 25),
-            QPointF(heading_rect.right() - 8, heading_rect.top() + 25)
+            QPointF(heading_rect.right() - 8, heading_rect.top() + 25),
         )
         pixels_per_degree = min(2.0, (w - 60.0) / 90.0)
         for delta in range(-45, 46, 5):
@@ -234,21 +254,43 @@ class PrimaryFlightDisplay(QWidget):
             major = delta % 15 == 0
             p.drawLine(
                 QPointF(x, heading_rect.top() + 25),
-                QPointF(x, heading_rect.top() + (7 if major else 16))
+                QPointF(x, heading_rect.top() + (7 if major else 16)),
             )
             if major:
                 value = int(round((self._heading + delta) / 5.0) * 5) % 360
                 label = {0: "N", 90: "E", 180: "S", 270: "W"}.get(value, f"{value:03d}")
-                self._text(p, x - 10, heading_rect.top() + 17, label, 7, "#d5dfe5", True)
+                self._text(
+                    p, x - 10, heading_rect.top() + 17, label, 7, "#d5dfe5", True
+                )
         p.setPen(QPen(QColor(self.CYAN), 1.8))
-        p.drawLine(QPointF(heading_center, heading_rect.top() + 2), QPointF(heading_center, heading_rect.bottom() - 2))
+        p.drawLine(
+            QPointF(heading_center, heading_rect.top() + 2),
+            QPointF(heading_center, heading_rect.bottom() - 2),
+        )
         p.setBrush(QColor("#0c2731"))
         p.drawRect(QRectF(heading_center - 27, heading_rect.top() + 1, 54, 18))
-        self._text(p, heading_center - 20, heading_rect.top() + 14, f"{self._heading:03.0f}°", 9, self.CYAN, True)
+        self._text(
+            p,
+            heading_center - 20,
+            heading_rect.top() + 14,
+            f"{self._heading:03.0f}°",
+            9,
+            self.CYAN,
+            True,
+        )
 
         # Small numeric references remain subordinate to the flight instruments.
-        self._text(p, 13, h - 3, f"ROLL {self._roll:+.1f}°   PITCH {self._pitch:+.1f}°", 7, "#8b9aa5")
-        self._text(p, w - 112, h - 3, f"V/S {self._vertical_speed:+.2f} m/s", 7, "#8b9aa5")
+        self._text(
+            p,
+            13,
+            h - 3,
+            f"ROLL {self._roll:+.1f}°   PITCH {self._pitch:+.1f}°",
+            7,
+            "#8b9aa5",
+        )
+        self._text(
+            p, w - 112, h - 3, f"V/S {self._vertical_speed:+.2f} m/s", 7, "#8b9aa5"
+        )
 
     def _draw_tape(self, p, rect, title, value, unit, decimals=1, step=1.0):
         # Flat scale with a centered digital readout; ticks scroll continuously.
@@ -277,6 +319,11 @@ class PrimaryFlightDisplay(QWidget):
         p.setBrush(QColor("#10232b"))
         p.drawRect(readout)
         self._text(
-            p, readout.left() + 5, readout.top() + 21,
-            f"{value:.{decimals}f}", 10, self.CYAN, True
+            p,
+            readout.left() + 5,
+            readout.top() + 21,
+            f"{value:.{decimals}f}",
+            10,
+            self.CYAN,
+            True,
         )
