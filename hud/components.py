@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QLabel,
@@ -99,7 +99,9 @@ class TelemetryCard(QFrame):
 
 
 class Drone3DView(QFrame):
-    """Product-style GLB gallery rendered with Three.js in a local Qt WebEngine view."""
+    """3D drone renderer controlled by the dedicated Settings page."""
+
+    droneModelsReady = Signal(list)
 
     CATEGORY_LABELS = {
         "cinema-octocopter": "CINEMA / HEAVY-LIFT OCTOCOPTER",
@@ -117,6 +119,8 @@ class Drone3DView(QFrame):
         super().__init__(parent)
         self.setObjectName("Panel")
         self._terrain_models = []
+        self._drone_models = self._discover_models()
+        self._selected_drone_index = 0
         self._flight_state = {
             "armed": False,
             "throttle": 0.42,
@@ -157,6 +161,19 @@ class Drone3DView(QFrame):
             return
         self.web.loadFinished.connect(self._on_viewer_ready)
         self.web.load(QUrl.fromLocalFile(str(VIEWER_HTML)))
+
+    @property
+    def drone_models(self):
+        return [dict(item) for item in self._drone_models]
+
+    def select_drone_model(self, index):
+        if not 0 <= index < len(self._drone_models):
+            return
+        self._selected_drone_index = index
+        if WEBENGINE_AVAILABLE and hasattr(self, "web"):
+            self.web.page().runJavaScript(
+                f"window.selectDroneModel && window.selectDroneModel({index});"
+            )
 
     def set_flight_state(self, state):
         """Queue the latest flight state; the page bridge is safe before module startup."""
@@ -210,8 +227,9 @@ class Drone3DView(QFrame):
         if not ok:
             self._show_error("Unable to load the local 3D viewer.")
             return
-        payload = json.dumps(self._discover_models(), ensure_ascii=True)
+        payload = json.dumps(self._drone_models, ensure_ascii=True)
         self.web.page().runJavaScript(f"window.setDroneModels({payload});")
+        self.droneModelsReady.emit(self.drone_models)
         self.set_flight_state(self._flight_state)
         self._publish_terrain_models()
 
