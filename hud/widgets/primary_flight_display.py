@@ -113,9 +113,11 @@ class PrimaryFlightDisplay(QWidget):
         self._text(p, 43, 20, "AEROS  /  PRIMARY FLIGHT", 10, self.TEXT, True)
         self._text(p, 43, 33, "ATTITUDE  ·  NAVIGATION  ·  FLIGHT STATE", 7, self.MUTED, True)
         status_color = self.YELLOW if self._armed else self.MUTED
+        status_fill = "#3a3020" if self._armed else "#172c36"
+        self._rounded_panel(p, QRectF(w - 180, 9, 169, 28), status_fill, status_color, 13)
         self._text(
             p,
-            w - 176,
+            w - 171,
             27,
             ("● ARMED  /  " if self._armed else "○ STANDBY  /  ") + self._flight_mode,
             8,
@@ -254,12 +256,13 @@ class PrimaryFlightDisplay(QWidget):
 
         # Heading ribbon: compass convention, increasing clockwise.
         heading_rect = QRectF(11, h - 78, w - 22, 38)
-        self._rounded_panel(p, heading_rect, self.PANEL_ALT, self.GRID, 4)
+        self._rounded_panel(p, heading_rect, "#102b38", "#3b6270", 6)
+        self._text(p, heading_rect.left() + 9, heading_rect.top() + 15, "HDG", 7, self.MUTED, True)
         heading_center = w * 0.5
         p.setPen(QPen(QColor("#6e8994"), 1))
         p.drawLine(
-            QPointF(heading_rect.left() + 7, heading_rect.top() + 19),
-            QPointF(heading_rect.right() - 7, heading_rect.top() + 19),
+            QPointF(heading_rect.left() + 34, heading_rect.top() + 21),
+            QPointF(heading_rect.right() - 7, heading_rect.top() + 21),
         )
         pixels_per_degree = min(1.35, (w - 76) / 120.0)
         for delta in range(-60, 61, 5):
@@ -268,8 +271,8 @@ class PrimaryFlightDisplay(QWidget):
                 continue
             major = delta % 15 == 0
             p.drawLine(
-                QPointF(x, heading_rect.top() + 19),
-                QPointF(x, heading_rect.top() + (7 if major else 12)),
+                QPointF(x, heading_rect.top() + 21),
+                QPointF(x, heading_rect.top() + (7 if major else 13)),
             )
             if major:
                 hdg = int(round((self._heading + delta) / 5.0) * 5) % 360
@@ -301,9 +304,10 @@ class PrimaryFlightDisplay(QWidget):
             True,
         )
         self._text(
-            p, w - 105, footer_y, f"↕ V/S {self._vertical_speed:+.2f} m/s", 8, self.TEXT, True
+            p, w - 145, footer_y, f"↕ V/S {self._vertical_speed:+.2f} m/s", 8, self.CYAN, True
         )
-        self._text(p, w - 65, 48, "SIM", 7, self.YELLOW, True)
+        self._rounded_panel(p, QRectF(w - 53, 50, 42, 18), "#332d1d", "#8d7842", 8)
+        self._text(p, w - 45, 63, "SIM", 7, self.YELLOW, True)
 
     def _draw_tape(
         self, p, rect, title, value, scale, minimum, unit, decimals=1, direction=1
