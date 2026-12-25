@@ -155,6 +155,7 @@ class MapBuilderPage(QWidget):
         models = []
         for path in sorted(TERRAIN_DIR.glob("*.glb"), key=lambda p: p.name.lower()):
             item = by_file.get(path.name, {})
+            saved_position = item.get("position", [0.0, -1.42, 0.0])
             models.append(
                 {
                     "title": item.get(
@@ -164,9 +165,10 @@ class MapBuilderPage(QWidget):
                     "url": QUrl.fromLocalFile(str(path.resolve())).toString(),
                     "bounds": item.get("bounds", {}),
                     "source_format": item.get("source_format", "GLB"),
-                    "position": item.get("position", [0.0, -1.42, 0.0]),
+                    "position": saved_position,
                     "base_position": item.get(
-                        "base_position", item.get("position", [0.0, -1.42, 0.0])
+                        "base_position",
+                        [saved_position[0], saved_position[1] + 1.42, saved_position[2]],
                     ),
                     "world_offset": item.get("world_offset", [0.0, 0.0, 0.0]),
                     "yaw_deg": item.get("yaw_deg", 0.0),
