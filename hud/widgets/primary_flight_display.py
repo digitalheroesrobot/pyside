@@ -303,39 +303,44 @@ class PrimaryFlightDisplay(QWidget):
         p.setBrush(QColor(self.YELLOW))
         p.setPen(Qt.PenStyle.NoPen)
         p.drawPolygon(
-            QPolygonF([
-                QPointF(hsi_cx - 5, hsi_cy - hsi_radius + 8),
-                QPointF(hsi_cx + 5, hsi_cy - hsi_radius + 8),
-                QPointF(hsi_cx, hsi_cy - hsi_radius + 15),
-            ])
+            QPolygonF(
+                [
+                    QPointF(hsi_cx - 5, hsi_cy - hsi_radius + 8),
+                    QPointF(hsi_cx + 5, hsi_cy - hsi_radius + 8),
+                    QPointF(hsi_cx, hsi_cy - hsi_radius + 15),
+                ]
+            )
         )
         heading_box = QRectF(hsi_cx - 26, hsi_cy - 12, 52, 24)
         p.setPen(QPen(QColor(self.CYAN), 1))
         p.setBrush(QColor("#102b38"))
         p.drawRoundedRect(heading_box, 4, 4)
         self._text(
-            p, heading_box.left() + 5, heading_box.top() + 16,
-            f"{self._heading:03.0f}°", 9, self.CYAN, True
+            p,
+            heading_box.left() + 5,
+            heading_box.top() + 16,
+            f"{self._heading:03.0f}°",
+            9,
+            self.CYAN,
+            True,
         )
 
         # Compact numeric attitude and vertical-speed readouts flank the HSI.
         footer_y = h - 43
+        self._text(p, 13, footer_y - 4, f"ROLL  {self._roll:+.1f}°", 8, self.TEXT, True)
         self._text(
-            p, 13, footer_y - 4,
-            f"ROLL  {self._roll:+.1f}°", 8, self.TEXT, True
+            p, 13, footer_y + 12, f"PITCH {self._pitch:+.1f}°", 8, self.TEXT, True
         )
         self._text(
-            p, 13, footer_y + 12,
-            f"PITCH {self._pitch:+.1f}°", 8, self.TEXT, True
+            p,
+            w - 126,
+            footer_y - 4,
+            f"V/S {self._vertical_speed:+.2f}",
+            8,
+            self.CYAN,
+            True,
         )
-        self._text(
-            p, w - 126, footer_y - 4,
-            f"V/S {self._vertical_speed:+.2f}", 8, self.CYAN, True
-        )
-        self._text(
-            p, w - 126, footer_y + 12,
-            "m/s  ·  SIM", 7, self.MUTED, True
-        )
+        self._text(p, w - 126, footer_y + 12, "m/s  ·  SIM", 7, self.MUTED, True)
 
     def _draw_tape(
         self, p, rect, title, value, scale, minimum, unit, decimals=1, direction=1
