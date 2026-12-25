@@ -24,9 +24,7 @@ class BatteryStatusWidget(QWidget):
         if not 0.0 <= value <= 100.0:
             raise ValueError("battery state of charge must be between 0 and 100")
         self._soc = value
-        self.setAccessibleDescription(
-            f"{value:.0f} percent simulated battery charge"
-        )
+        self.setAccessibleDescription(f"{value:.0f} percent simulated battery charge")
         self.update()
 
     def paintEvent(self, event):
