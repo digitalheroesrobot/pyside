@@ -1,209 +1,83 @@
-"""Geographic map HUD with live vehicle tracking and selectable imagery."""
+"""Three-dimensional world-frame position and trajectory HUD."""
 
 import math
-import os
+from collections import deque
 
-from PySide6.QtCore import QSize, QUrl
-from PySide6.QtWidgets import (
-    QFrame,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QPushButton,
-    QSizePolicy,
-    QVBoxLayout,
-    QWidget,
-)
-
-try:
-    from PySide6.QtWebEngineCore import QWebEngineSettings
-    from PySide6.QtWebEngineWidgets import QWebEngineView
-except ImportError:
-    QWebEngineSettings = None
-    QWebEngineView = None
-
-
-_MAP_HTML = r"""<!doctype html>
-<html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>
-html,body,#map{height:100%;width:100%;margin:0;background:#07131c}
-.leaflet-container{background:#07131c;font-family:monospace}
-.leaflet-control-attribution{background:rgba(3,12,19,.78)!important;color:#8daab6!important}
-.leaflet-control-attribution a{color:#55eaff!important}
-.leaflet-control-zoom a{background:#081b27!important;color:#55eaff!important;border:1px solid #286071!important}
-.vehicle-icon{width:34px;height:34px;position:relative}
-.vehicle-dot{position:absolute;left:12px;top:12px;width:10px;height:10px;border-radius:50%;
- background:#ff304b;border:2px solid #fff;box-shadow:0 0 7px #ff304b,0 0 18px #ff304b,0 0 30px #ff304b}
-.vehicle-ring{position:absolute;inset:1px;border:2px solid rgba(255,48,75,.9);border-radius:50%;
- box-shadow:0 0 12px #ff304b;animation:pulse 1.1s ease-out infinite}
-.vehicle-arrow{position:absolute;left:13px;top:-2px;width:0;height:0;
- border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:12px solid #ff5268;
- filter:drop-shadow(0 0 4px #ff304b)}
-@keyframes pulse{0%{transform:scale(.55);opacity:1}100%{transform:scale(1.55);opacity:0}}
-.hud-tag{position:absolute;z-index:800;top:10px;left:50%;transform:translateX(-50%);
- padding:5px 10px;border:1px solid rgba(85,234,255,.65);background:rgba(3,17,27,.78);
- color:#75efff;letter-spacing:2px;font:700 10px monospace;white-space:nowrap;
- box-shadow:0 0 12px rgba(85,234,255,.2);pointer-events:none}
-.hud-crosshair{position:absolute;z-index:800;left:50%;top:50%;width:26px;height:26px;
- transform:translate(-50%,-50%);pointer-events:none;opacity:.55}
-.hud-crosshair:before,.hud-crosshair:after{content:'';position:absolute;background:#55eaff}
-.hud-crosshair:before{width:26px;height:1px;top:13px}.hud-crosshair:after{height:26px;width:1px;left:13px}
-.leaflet-tile{filter:saturate(.82) contrast(1.08) brightness(.83)}
-</style></head><body>
-<div id="map"></div><div class="hud-tag" id="mapStatus">GPS HOME NOT SET · MAP PREVIEW</div>
-<div class="hud-crosshair"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-(function(){
- if(!window.L){document.getElementById('mapStatus').textContent='MAP LIBRARY UNAVAILABLE';return;}
- const map=L.map('map',{zoomControl:true,attributionControl:true}).setView([20,0],2);
- const street=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-   maxZoom:19,attribution:'© OpenStreetMap contributors'});
- const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
-   maxZoom:19,attribution:'Imagery © Esri'});
- street.addTo(map);
- L.control.layers({'STREET MAP':street,'SATELLITE':satellite},{},{position:'topright',collapsed:false}).addTo(map);
- const icon=L.divIcon({className:'',html:'<div class="vehicle-icon"><div class="vehicle-ring"></div><div class="vehicle-arrow"></div><div class="vehicle-dot"></div></div>',iconSize:[34,34],iconAnchor:[17,17]});
- const marker=L.marker([0,0],{icon}).addTo(map);
- let origin=null, firstFix=true;
- window.setMapHome=function(lat,lon){
-   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return false;
-   origin={lat,lon};map.setView([lat,lon],17);marker.setLatLng([lat,lon]);
-   document.getElementById('mapStatus').textContent='GNSS SIMULATION · HOME '+lat.toFixed(5)+', '+lon.toFixed(5);
-   firstFix=false;return true;
- };
- window.setVehiclePosition=function(east,north,alt,heading){
-   if(!origin||![east,north,alt,heading].every(Number.isFinite))return;
-   const lat=origin.lat+north/111320;
-   const lon=origin.lon+east/(111320*Math.max(.01,Math.cos(origin.lat*Math.PI/180)));
-   marker.setLatLng([lat,lon]);
-   const el=marker.getElement();if(el){const arrow=el.querySelector('.vehicle-arrow');if(arrow)arrow.style.transform='rotate('+heading+'deg)';}
-   document.getElementById('mapStatus').textContent='GNSS SIM · '+lat.toFixed(6)+', '+lon.toFixed(6)+' · ALT '+alt.toFixed(1)+' M';
-   if(firstFix){map.setView([lat,lon],17);firstFix=false;}
- };
- window.setMapHome(0,0);
- document.getElementById('mapStatus').textContent='SET GPS HOME COORDINATES TO GEO-REFERENCE DRONE';
- setTimeout(()=>map.invalidateSize(),250);
-})();
-</script></body></html>"""
+from PySide6.QtCore import QPointF, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 
 class VehiclePositionDisplay(QWidget):
-    """Satellite/street map with a georeferenced ENU vehicle marker."""
+    """Render world XYZ position, altitude and recent vehicle trajectory."""
 
     CYAN = "#55eaff"
+    MUTED = "#7395a5"
+    BG = "#06121c"
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._position = (0.0, 0.0, 0.0)
         self._heading = 0.0
-        self._map_ready = False
-        self._home = None
-        self.setMinimumHeight(300)
+        self._trail = deque(maxlen=1800)
+        self._last_trail_position = None
+        self._trail_distance = 0.025
+        self.setMinimumHeight(285)
         self.setMinimumWidth(300)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(5)
+        layout.setSpacing(4)
+
         toolbar = QHBoxLayout()
-        title = QLabel("GEOGRAPHIC TRACKING")
-        title.setStyleSheet("color:#55eaff;font:800 9px monospace;letter-spacing:2px;")
+        title = QLabel("WORLD POSITION")
+        title.setStyleSheet(
+            "color:#55eaff;font:900 9px monospace;letter-spacing:2px;"
+        )
         toolbar.addWidget(title)
         toolbar.addStretch(1)
-        self.lat_input = QLineEdit(os.getenv("AEROS_HOME_LATITUDE", ""))
-        self.lon_input = QLineEdit(os.getenv("AEROS_HOME_LONGITUDE", ""))
-        for field, hint in ((self.lat_input, "HOME LAT"), (self.lon_input, "HOME LON")):
-            field.setPlaceholderText(hint)
-            field.setFixedWidth(108)
-            field.setStyleSheet(
-                "QLineEdit{background:#091923;color:#e8f7fb;border:1px solid #286071;"
-                "border-radius:3px;padding:5px;font:10px monospace;}"
-            )
-            toolbar.addWidget(field)
-        self.home_button = QPushButton("SET GPS HOME")
-        self.home_button.setStyleSheet(
-            "QPushButton{background:#0b2934;color:#65efff;border:1px solid #3bcde2;"
-            "padding:5px 9px;font:800 9px monospace;}"
-            "QPushButton:hover{background:#124252;}"
+        self.clear_button = QPushButton("CLEAR PATH")
+        self.clear_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.clear_button.setStyleSheet(
+            "QPushButton{background:#0a202c;color:#8defff;border:1px solid #28576a;"
+            "padding:4px 8px;font:800 8px monospace;letter-spacing:1px;}"
+            "QPushButton:hover{background:#12394a;border-color:#55eaff;}"
         )
-        self.home_button.clicked.connect(self._set_home_from_fields)
-        toolbar.addWidget(self.home_button)
+        self.clear_button.clicked.connect(self.clear_path)
+        toolbar.addWidget(self.clear_button)
         layout.addLayout(toolbar)
 
-        self.status = QLabel("MAP INITIALIZING · ENTER GPS HOME COORDINATES")
-        self.status.setStyleSheet(
-            "color:#f0c56b;font:700 8px monospace;letter-spacing:1px;"
+        self.readout = QLabel("X +0.000 M   Y +0.000 M   Z +0.000 M")
+        self.readout.setStyleSheet(
+            "color:#e4faff;background:#081b27;border:1px solid #1c4354;"
+            "padding:6px 8px;font:800 10px 'DejaVu Sans Mono',monospace;"
+            "letter-spacing:.4px;"
         )
-        layout.addWidget(self.status)
+        layout.addWidget(self.readout)
 
-        self.web = None
-        if QWebEngineView is None:
-            fallback = QLabel("QtWebEngine is required for geographic map tiles.")
-            fallback.setStyleSheet("color:#f0c56b;padding:20px;")
-            layout.addWidget(fallback, 1)
-            return
+        self.scene = _WorldTrajectoryView(self)
+        layout.addWidget(self.scene, 1)
 
-        self.web = QWebEngineView(self)
-        self.web.setMinimumHeight(245)
-        self.web.setStyleSheet("background:#07131c;border:1px solid #286071;")
-        settings = self.web.settings()
-        settings.setAttribute(
-            QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True
+        footer = QHBoxLayout()
+        self.altitude_label = QLabel("ALTITUDE  +0.000 M")
+        self.altitude_label.setStyleSheet(
+            "color:#8cefff;font:800 8px monospace;letter-spacing:1px;"
         )
-        settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
-        self.web.loadFinished.connect(self._on_map_ready)
-        self.web.setHtml(_MAP_HTML, QUrl("https://aeros-map.local/"))
-        layout.addWidget(self.web, 1)
-
-        env_lat = os.getenv("AEROS_HOME_LATITUDE")
-        env_lon = os.getenv("AEROS_HOME_LONGITUDE")
-        if env_lat and env_lon:
-            self._set_home_from_fields()
+        footer.addWidget(self.altitude_label)
+        footer.addStretch(1)
+        self.path_label = QLabel("PATH  0.00 M")
+        self.path_label.setStyleSheet(
+            "color:#a7ff78;font:800 8px monospace;letter-spacing:1px;"
+        )
+        footer.addWidget(self.path_label)
+        layout.addLayout(footer)
 
     def sizeHint(self):
         return QSize(560, 330)
 
-    def _on_map_ready(self, ok):
-        self._map_ready = bool(ok)
-        if not ok:
-            self.status.setText("MAP LOAD FAILED · CHECK INTERNET CONNECTION")
-            return
-        if self._home:
-            self._publish_home()
-        self._publish_position()
-
-    def _set_home_from_fields(self):
-        try:
-            lat = float(self.lat_input.text().strip())
-            lon = float(self.lon_input.text().strip())
-            if not (
-                math.isfinite(lat)
-                and math.isfinite(lon)
-                and -90 <= lat <= 90
-                and -180 <= lon <= 180
-            ):
-                raise ValueError
-        except ValueError:
-            self.status.setText(
-                "ENTER VALID HOME LATITUDE (-90..90) AND LONGITUDE (-180..180)"
-            )
-            return
-        self._home = (lat, lon)
-        self.status.setText(
-            f"GPS HOME SET · {lat:.6f}, {lon:.6f} · SIMULATED ENU TRACK"
-        )
-        self._publish_home()
-        self._publish_position()
-
-    def _publish_home(self):
-        if self._map_ready and self.web and self._home:
-            lat, lon = self._home
-            self.web.page().runJavaScript(f"window.setMapHome({lat:.9f},{lon:.9f});")
-
     def set_position(self, position, heading_deg):
+        """Update from the simulator's world-frame XYZ position and yaw."""
         if len(position) != 3:
             raise ValueError("position must contain world X, Y, and Z")
         values = tuple(float(value) for value in position)
@@ -211,13 +85,163 @@ class VehiclePositionDisplay(QWidget):
             raise ValueError("vehicle position values must be finite")
         self._position = values
         self._heading = float(heading_deg) % 360.0
-        self._publish_position()
 
-    def _publish_position(self):
-        if not self._map_ready or not self.web or not self._home:
-            return
-        east, north, up = self._position[1], self._position[0], self._position[2]
-        self.web.page().runJavaScript(
-            "window.setVehiclePosition("
-            f"{east:.6f},{north:.6f},{up:.6f},{self._heading:.4f});"
+        previous = self._last_trail_position
+        if previous is None:
+            self._trail.append(values)
+            self._last_trail_position = values
+        else:
+            distance = math.sqrt(sum((values[i] - previous[i]) ** 2 for i in range(3)))
+            if distance >= self._trail_distance:
+                self._trail.append(values)
+                self._last_trail_position = values
+
+        self.readout.setText(
+            f"X {values[0]:+08.3f} M    Y {values[1]:+08.3f} M    Z {values[2]:+08.3f} M"
         )
+        self.altitude_label.setText(f"ALTITUDE  {values[2]:+.3f} M")
+        self.path_label.setText(f"PATH  {self._path_length():.2f} M")
+        self.scene.set_vehicle_state(values, self._heading, tuple(self._trail))
+
+    def clear_path(self):
+        self._trail.clear()
+        self._trail.append(self._position)
+        self._last_trail_position = self._position
+        self.path_label.setText("PATH  0.00 M")
+        self.scene.set_vehicle_state(self._position, self._heading, tuple(self._trail))
+
+    def _path_length(self):
+        points = tuple(self._trail)
+        return sum(
+            math.sqrt(sum((points[i][axis] - points[i - 1][axis]) ** 2 for axis in range(3)))
+            for i in range(1, len(points))
+        )
+
+
+class _WorldTrajectoryView(QWidget):
+    """Oblique 3D world grid with a luminous live marker and trajectory."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._position = (0.0, 0.0, 0.0)
+        self._heading = 0.0
+        self._trail = ()
+        self.setMinimumHeight(205)
+        self.setStyleSheet("background:#04101a;border:1px solid #1b4355;border-radius:3px;")
+
+    def set_vehicle_state(self, position, heading, trail):
+        self._position = position
+        self._heading = heading
+        self._trail = trail
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        p.fillRect(self.rect(), QColor(self.BG if hasattr(self, "BG") else "#04101a"))
+
+        background = QLinearGradient(0, 0, 0, h)
+        background.setColorAt(0.0, QColor("#071a28"))
+        background.setColorAt(0.58, QColor("#06131e"))
+        background.setColorAt(1.0, QColor("#030b12"))
+        p.fillRect(self.rect(), background)
+
+        cx, ground_y = w * 0.5, h * 0.59
+        sx = min(w / 27.0, h / 13.0) * 0.76
+        sy = sx * 0.43
+        sz = sx * 1.12
+        current = self._position
+
+        def project(point):
+            dx = point[0] - current[0]
+            dy = point[1] - current[1]
+            dz = point[2] - current[2]
+            return QPointF(cx + (dx - dy) * sx, ground_y + (dx + dy) * sy - dz * sz)
+
+        # Subtle technical scan lines and world XY ground grid.
+        p.setPen(QPen(QColor(50, 133, 158, 24), 1))
+        for y in range(8, h, 8):
+            p.drawLine(0, y, w, y)
+
+        grid_extent = 12
+        for offset in range(-grid_extent, grid_extent + 1, 2):
+            major = offset % 4 == 0
+            color = QColor(67, 193, 218, 78 if major else 38)
+            p.setPen(QPen(color, 1.0 if major else 0.65))
+            p.drawLine(project((current[0] + offset, current[1] - grid_extent, 0)),
+                       project((current[0] + offset, current[1] + grid_extent, 0)))
+            p.drawLine(project((current[0] - grid_extent, current[1] + offset, 0)),
+                       project((current[0] + grid_extent, current[1] + offset, 0)))
+
+        # Highlight the world axes through the current ground projection.
+        origin_ground = project((current[0], current[1], 0))
+        p.setPen(QPen(QColor("#ffca70"), 1.3))
+        p.drawLine(project((current[0] - 12, current[1], 0)),
+                   project((current[0] + 12, current[1], 0)))
+        p.setPen(QPen(QColor("#55eaff"), 1.3))
+        p.drawLine(project((current[0], current[1] - 12, 0)),
+                   project((current[0], current[1] + 12, 0)))
+
+        # Vertical altitude guide from ground plane to the aircraft.
+        aircraft = project(current)
+        p.setPen(QPen(QColor(255, 204, 112, 95), 1.2, Qt.PenStyle.DashLine))
+        p.drawLine(origin_ground, aircraft)
+        p.setPen(QPen(QColor("#ffca70"), 1))
+        for tick in range(1, max(2, int(math.ceil(max(current[2], 0.0))) + 1)):
+            tick_point = project((current[0], current[1], float(tick)))
+            p.drawLine(QPointF(tick_point.x() - 5, tick_point.y()),
+                       QPointF(tick_point.x() + 5, tick_point.y()))
+
+        # Draw the accumulated path in world coordinates, preserving altitude.
+        if len(self._trail) > 1:
+            path_points = [project(point) for point in self._trail]
+            for index in range(1, len(path_points)):
+                alpha = int(35 + 205 * index / max(1, len(path_points) - 1))
+                p.setPen(QPen(QColor(92, 255, 191, alpha), 1.2, Qt.PenStyle.SolidLine,
+                              Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+                p.drawLine(path_points[index - 1], path_points[index])
+            p.setPen(QPen(QColor(110, 255, 194, 45), 7))
+            p.drawLine(path_points[-2], path_points[-1])
+
+        # Current vehicle marker and heading vector.
+        p.setPen(QPen(QColor(85, 234, 255, 55), 10))
+        p.drawEllipse(aircraft, 7, 7)
+        p.setPen(QPen(QColor("#55eaff"), 1.8))
+        p.setBrush(QColor(5, 34, 47, 245))
+        p.drawEllipse(aircraft, 5, 5)
+        p.setBrush(QColor("#eaffff"))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawEllipse(aircraft, 2, 2)
+
+        heading = math.radians(self._heading)
+        # World convention: +X forward, +Y right, +Z up.
+        nose = (current[0] + math.cos(heading) * 2.0,
+                current[1] + math.sin(heading) * 2.0, current[2])
+        p.setPen(QPen(QColor("#ffca70"), 2.0, Qt.PenStyle.SolidLine,
+                      Qt.PenCapStyle.RoundCap))
+        p.drawLine(aircraft, project(nose))
+
+        # Axis labels and compact scale cues.
+        p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+        p.setPen(QColor("#ffca70"))
+        x_label = project((current[0] + 10, current[1], 0))
+        p.drawText(QPointF(x_label.x() - 7, x_label.y() - 5), "X")
+        p.setPen(QColor("#55eaff"))
+        y_label = project((current[0], current[1] + 10, 0))
+        p.drawText(QPointF(y_label.x() + 5, y_label.y() + 2), "Y")
+        p.setPen(QColor("#ffca70"))
+        p.drawText(QPointF(origin_ground.x() + 9, origin_ground.y() + 4), "Z / ALT")
+
+        # Corner HUD brackets and live frame label.
+        p.setPen(QPen(QColor(85, 234, 255, 135), 1.2))
+        corner = 12
+        for x, y, dx, dy in ((8, 8, 1, 1), (w - 8, 8, -1, 1),
+                             (8, h - 8, 1, -1), (w - 8, h - 8, -1, -1)):
+            p.drawLine(x, y, x + dx * corner, y)
+            p.drawLine(x, y, x, y + dy * corner)
+        p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+        p.setPen(QColor("#7fa6b8"))
+        p.drawText(17, h - 15, "WORLD XY PLANE  /  Z ALTITUDE")
+        p.drawText(w - 98, h - 15, "LIVE TRACK")
+        p.end()
