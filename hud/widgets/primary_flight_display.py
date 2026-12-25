@@ -1,7 +1,7 @@
 """Compact aviation-style primary flight display for the AEROS flight deck."""
 
 from PySide6.QtCore import Qt, QRectF, QSize
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPointF, QPolygonF
 from PySide6.QtWidgets import QWidget
 
 
@@ -104,9 +104,9 @@ class PrimaryFlightDisplay(QWidget):
         p.drawLine(int(cx), int(cy - 6), int(cx), int(cy + 7))
         p.setBrush(QColor("#f2c94c"))
         p.drawPolygon(QPolygonF([
-            (cx - 5, cy - horizon_h / 2 - 2),
-            (cx + 5, cy - horizon_h / 2 - 2),
-            (cx, cy - horizon_h / 2 + 6),
+            QPointF(cx - 5, cy - horizon_h / 2 - 2),
+            QPointF(cx + 5, cy - horizon_h / 2 - 2),
+            QPointF(cx, cy - horizon_h / 2 + 6),
         ]))
 
         # Left tape: ground speed (not IAS; no pitot sensor is modeled).
