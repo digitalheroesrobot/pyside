@@ -369,35 +369,45 @@ document.getElementById('modelSub').textContent=(gltf.animations?.length||0)+' A
 document.getElementById('modelName').textContent=entry.title.toUpperCase();
 [...document.querySelectorAll('.model-card')].forEach((el,n)=>el.classList.toggle('selected',n===i));
 loading.style.display='none';},undefined,error=>{loading.textContent='MODEL LOAD ERROR / '+entry.title.toUpperCase();console.error(error)})}
-function updateDroneTracking(){
+let droneTrackFilter=null;
+function updateDroneTracking(dt){
  const frame=document.getElementById('trackFrame');
  const reticle=document.getElementById('trackReticle');
  const data=document.getElementById('trackData');
- if(!current){frame.style.display=reticle.style.display=data.style.display='none';return;}
+ if(!current){frame.style.display=reticle.style.display=data.style.display='none';droneTrackFilter=null;return;}
  const rect=stage.getBoundingClientRect(),w=rect.width,h=rect.height;
  const bounds=new THREE.Box3().setFromObject(current);
- const center=bounds.getCenter(new THREE.Vector3()).project(camera);
- const corners=[];
- for(let x=0;x<2;x++)for(let y=0;y<2;y++)for(let z=0;z<2;z++){
-  const p=new THREE.Vector3(x?bounds.max.x:bounds.min.x,y?bounds.max.y:bounds.min.y,z?bounds.max.z:bounds.min.z).project(camera);
-  if(p.z<1)corners.push({x:(p.x*.5+.5)*w,y:(-p.y*.5+.5)*h});
+ const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+ const worldCenter=sphere.center;
+ const projected=worldCenter.clone().project(camera);
+ if(projected.z>=1||projected.z<=-1){frame.style.display=reticle.style.display=data.style.display='none';droneTrackFilter=null;return;}
+ const cameraCenter=camera.worldToLocal(worldCenter.clone());
+ const depth=Math.max(.01,-cameraCenter.z);
+ const radiusPx=camera.isPerspectiveCamera
+  ? sphere.radius*h/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*depth)
+  : sphere.radius*h/(camera.top-camera.bottom);
+ const cx=(projected.x*.5+.5)*w,cy=(-projected.y*.5+.5)*h;
+ const half=Math.max(24,Math.min(Math.max(w,h)*.45,radiusPx*1.12));
+ const target={cx,cy,left:cx-half,top:cy-half,size:half*2};
+ if(!droneTrackFilter)droneTrackFilter={...target};
+ else{
+  const alpha=1-Math.exp(-Math.max(0,Math.min(dt,.05))/0.22);
+  for(const key of ['cx','cy','left','top','size'])droneTrackFilter[key]+=(target[key]-droneTrackFilter[key])*alpha;
  }
- if(center.z>=1||!corners.length){frame.style.display=reticle.style.display=data.style.display='none';return;}
- const cx=(center.x*.5+.5)*w,cy=(-center.y*.5+.5)*h;
- const minX=Math.max(5,Math.min(...corners.map(p=>p.x))),maxX=Math.min(w-5,Math.max(...corners.map(p=>p.x)));
- const minY=Math.max(5,Math.min(...corners.map(p=>p.y))),maxY=Math.min(h-5,Math.max(...corners.map(p=>p.y)));
- const bw=Math.max(44,Math.min(w-10,maxX-minX)),bh=Math.max(44,Math.min(h-10,maxY-minY));
+ const q=droneTrackFilter;
+ const boxSize=Math.max(44,Math.min(Math.max(w,h),q.size));
+ const left=Math.max(5,Math.min(w-boxSize-5,q.cx-boxSize*.5));
+ const top=Math.max(5,Math.min(h-boxSize-5,q.cy-boxSize*.5));
  frame.style.display=reticle.style.display=data.style.display='block';
- frame.style.left=Math.max(5,Math.min(w-bw-5,minX))+'px';
- frame.style.top=Math.max(5,Math.min(h-bh-5,minY))+'px';
- frame.style.width=bw+'px';frame.style.height=bh+'px';
- reticle.style.left=cx+'px';reticle.style.top=cy+'px';
- const dataLeft=Math.min(w-205,Math.max(12,maxX+22));
- const dataTop=Math.max(12,Math.min(h-116,minY-4));
+ frame.style.left=left+'px';frame.style.top=top+'px';
+ frame.style.width=boxSize+'px';frame.style.height=boxSize+'px';
+ reticle.style.left=q.cx+'px';reticle.style.top=q.cy+'px';
+ const dataLeft=Math.min(w-205,Math.max(12,left+boxSize+18));
+ const dataTop=Math.max(12,Math.min(h-116,top));
  data.style.left=dataLeft+'px';data.style.top=dataTop+'px';
 }
 function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}updateDroneTracking();renderer.render(scene,camera)}frame();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}updateDroneTracking(dt);renderer.render(scene,camera)}frame();
 function setModels(items){models=items;const gallery=document.getElementById('gallery');gallery.innerHTML='';items.forEach((m,i)=>{const b=document.createElement('button');b.className='model-card';b.innerHTML='<span class="num">PLATFORM '+String(i+1).padStart(2,'0')+'</span><span class="name"></span>';b.querySelector('.name').textContent=m.title;b.addEventListener('click',()=>showModel(i));gallery.appendChild(b)});loading.style.display='none';if(items.length)showModel(0);else loading.textContent='NO GLB FILES FOUND IN models/drone/glb/'}
 window.__aerosApplyDroneModels=setModels;
 if(window.__aerosPendingModels)window.__aerosApplyDroneModels(window.__aerosPendingModels);
