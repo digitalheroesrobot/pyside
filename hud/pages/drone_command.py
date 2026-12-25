@@ -651,9 +651,9 @@ class DroneCommandPage(QWidget):
     def _stop_button_move(self, action):
         self._buttons_down.discard(action)
 
-    def _sync_viewer(self):
+    def _sync_viewer(self, state=None):
         if hasattr(self, "viewer") and hasattr(self.viewer, "set_flight_state"):
-            s = self.simulator.state
+            s = state if state is not None else self.simulator.state
             self.viewer.set_flight_state(
                 {
                     "armed": self._armed,
@@ -787,7 +787,9 @@ class DroneCommandPage(QWidget):
         self._forward, self._lateral, self._vertical_speed = state.velocity
         speed = math.hypot(state.velocity[0], state.velocity[1])
         battery = round(100.0 * self.battery_model.state_of_charge)
-        roll, pitch, yaw = (math.degrees(v) for v in self.navigation_ekf.euler())
+        # Publish the same simulator-state snapshot to the 3D model and PFD.
+        # EKF estimates remain available separately in Engineering Telemetry.
+        roll, pitch, yaw = (math.degrees(v) for v in state.euler)
         self.pfd.set_flight_data(
             roll=roll,
             pitch=pitch,
@@ -795,6 +797,8 @@ class DroneCommandPage(QWidget):
             ground_speed=speed,
             altitude=self._altitude,
             vertical_speed=self._vertical_speed,
+            armed=self._armed,
+            flight_mode=self._flight_mode,
         )
         for axis, value in zip(("x", "y", "z"), state.position):
             self.position_labels[axis].setText(f"{value:+.3f} m")
@@ -809,4 +813,4 @@ class DroneCommandPage(QWidget):
         )
         self.mode_pill.setText("FLIGHT MODE / " + self._flight_mode)
         self._update_engineering_telemetry(state, observation, self._battery_state)
-        self._sync_viewer()
+        self._sync_viewer(state)
