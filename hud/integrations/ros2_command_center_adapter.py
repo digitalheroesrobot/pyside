@@ -22,7 +22,7 @@ class Ros2SnapshotAdapter(QObject):
         self._node = None
         self._subscription = None
         self._timer = QTimer(self)
-        self._timer.setInterval(20)
+        self._timer.setInterval(50)
         self._timer.timeout.connect(self._spin_once)
         self._initialized_here = False
 
