@@ -3,7 +3,14 @@
 import math
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QVBoxLayout,
+    QWidget,
+)
 
 from hud.widgets.radar_components import CircularRadar
 
@@ -73,11 +80,17 @@ class RadarDashboardPage(QWidget):
         header = QHBoxLayout()
         title_stack = QVBoxLayout()
         title_stack.setSpacing(2)
-        title_stack.addWidget(self._label("AEROS  /  AIR SURVEILLANCE RADAR", "#d7f0d4", 16))
-        title_stack.addWidget(self._label(
-            "TACTICAL OPERATIONS DISPLAY     PPI / 360 DEG     NORTH-UP",
-            "#719578", 7, False
-        ))
+        title_stack.addWidget(
+            self._label("AEROS  /  AIR SURVEILLANCE RADAR", "#d7f0d4", 16)
+        )
+        title_stack.addWidget(
+            self._label(
+                "TACTICAL OPERATIONS DISPLAY     PPI / 360 DEG     NORTH-UP",
+                "#719578",
+                7,
+                False,
+            )
+        )
         header.addLayout(title_stack)
         header.addStretch()
         header.addWidget(self._label("RADAR SET 01", "#a8c7a8", 8))
@@ -94,7 +107,7 @@ class RadarDashboardPage(QWidget):
         # Main CRT / PPI scope, deliberately dominant.
         scope_panel, scope_layout = self._panel(
             "PRIMARY RADAR  /  PLAN POSITION INDICATOR",
-            "SEARCH MODE     RANGE 08 NM     BEARING 000-359 DEG     DISPLAY INTENSITY 72%"
+            "SEARCH MODE     RANGE 08 NM     BEARING 000-359 DEG     DISPLAY INTENSITY 72%",
         )
         scope_panel.setStyleSheet(
             "QFrame{background:#050b07;border:2px solid #53644b;border-radius:3px;}"
@@ -124,7 +137,8 @@ class RadarDashboardPage(QWidget):
         body.addLayout(side, 3)
 
         tracks_panel, tracks_layout = self._panel(
-            "AIR TRACKS  /  PLOT SUMMARY", "TRACK NO.     BEARING       RANGE       SPEED       IFF"
+            "AIR TRACKS  /  PLOT SUMMARY",
+            "TRACK NO.     BEARING       RANGE       SPEED       IFF",
         )
         self.track_values = []
         for track, bearing, rng, speed, iff, color in (
@@ -136,7 +150,9 @@ class RadarDashboardPage(QWidget):
             ("T06", "341", "4.4", "078", "FR", "#82d99a"),
         ):
             row = QFrame()
-            row.setStyleSheet("QFrame{background:#0b1710;border-bottom:1px solid #263d2a;}")
+            row.setStyleSheet(
+                "QFrame{background:#0b1710;border-bottom:1px solid #263d2a;}"
+            )
             cells = QHBoxLayout(row)
             cells.setContentsMargins(5, 5, 5, 5)
             cells.setSpacing(3)
@@ -179,14 +195,21 @@ class RadarDashboardPage(QWidget):
         self.altitude_cell, self.altitude_value = self._metric("ALTITUDE", "126", "M")
         self.speed_cell, self.speed_value = self._metric("GROUND SPEED", "042", "KM/H")
         self.link_cell, self.link_value = self._metric("DATA LINK", "94", "%")
-        for cell in (self.heading_cell, self.altitude_cell, self.speed_cell, self.link_cell):
+        for cell in (
+            self.heading_cell,
+            self.altitude_cell,
+            self.speed_cell,
+            self.link_cell,
+        ):
             metric_row.addWidget(cell, 1)
         footer_layout.addLayout(metric_row)
         root.addWidget(footer_panel)
 
         note = self._label(
             "AEROS SURVEILLANCE CONSOLE   /   DEMONSTRATION CONTACTS - NOT CONNECTED TO A LIVE RADAR",
-            "#58745d", 7, False
+            "#58745d",
+            7,
+            False,
         )
         root.addWidget(note)
 
