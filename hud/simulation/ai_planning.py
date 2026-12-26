@@ -44,7 +44,7 @@ def _astar_with_count(grid, start, goal):
 
 def rrt_star_3d(grid, start, goal, iterations=1800, step_size=3.0,
                 neighbor_radius=5.0, goal_bias=0.12, seed=23):
-    """RRT* with bounded iterations, collision-checked edges and tree rewiring."""
+    """RRT* with bounded iterations, collision-checked edges and safe rewiring."""
     start, goal = tuple(start), tuple(goal)
     if not grid.is_free(start) or not grid.is_free(goal):
         raise ValueError("start and goal must be free voxels")
@@ -54,19 +54,21 @@ def rrt_star_3d(grid, start, goal, iterations=1800, step_size=3.0,
     nodes = [start]
     parents = [-1]
     costs = [0.0]
-    goal_index = None
-
-    def distance(a, b):
-        return math.dist(a, b)
+    children = [set()]
+    goal_parent = None
+    goal_cost = math.inf
 
     for _ in range(iterations):
         sample = goal if rng.random() < goal_bias else (
             rng.randrange(grid.width), rng.randrange(grid.height),
             rng.randrange(grid.depth),
         )
-        nearest_index = min(range(len(nodes)), key=lambda i: distance(nodes[i], sample))
+        nearest_index = min(
+            range(len(nodes)),
+            key=lambda i: math.dist(nodes[i], sample),
+        )
         nearest = nodes[nearest_index]
-        span = distance(nearest, sample)
+        span = math.dist(nearest, sample)
         if span <= 1e-9:
             continue
         scale = min(1.0, step_size / span)
@@ -81,13 +83,13 @@ def rrt_star_3d(grid, start, goal, iterations=1800, step_size=3.0,
 
         near = [
             i for i, point in enumerate(nodes)
-            if distance(point, candidate) <= neighbor_radius
+            if math.dist(point, candidate) <= neighbor_radius
             and line_is_free_3d(grid, point, candidate)
         ]
         best_parent = nearest_index
-        best_cost = costs[nearest_index] + distance(nearest, candidate)
+        best_cost = costs[nearest_index] + math.dist(nearest, candidate)
         for index in near:
-            proposed = costs[index] + distance(nodes[index], candidate)
+            proposed = costs[index] + math.dist(nodes[index], candidate)
             if proposed < best_cost:
                 best_parent, best_cost = index, proposed
 
@@ -95,46 +97,53 @@ def rrt_star_3d(grid, start, goal, iterations=1800, step_size=3.0,
         nodes.append(candidate)
         parents.append(best_parent)
         costs.append(best_cost)
+        children.append(set())
+        children[best_parent].add(new_index)
 
         for index in near:
-            if index == best_parent or index == 0:
+            if index == best_parent:
                 continue
-            rewired_cost = best_cost + distance(candidate, nodes[index])
-            if rewired_cost + 1e-9 < costs[index]:
-                old_parent = parents[index]
-                if old_parent >= 0:
-                    parents[index] = new_index
-                    delta = rewired_cost - costs[index]
-                    costs[index] = rewired_cost
-                    stack = [index]
-                    while stack:
-                        current = stack.pop()
-                        for child, parent in enumerate(parents):
-                            if parent == current:
-                                costs[child] += delta
-                                stack.append(child)
+            ancestor = best_parent
+            creates_cycle = False
+            while ancestor >= 0:
+                if ancestor == index:
+                    creates_cycle = True
+                    break
+                ancestor = parents[ancestor]
+            if creates_cycle:
+                continue
+            rewired_cost = best_cost + math.dist(candidate, nodes[index])
+            if rewired_cost + 1e-9 >= costs[index]:
+                continue
+            old_parent = parents[index]
+            if old_parent >= 0:
+                children[old_parent].discard(index)
+            parents[index] = new_index
+            children[new_index].add(index)
+            delta = rewired_cost - costs[index]
+            costs[index] = rewired_cost
+            stack = list(children[index])
+            while stack:
+                descendant = stack.pop()
+                costs[descendant] += delta
+                stack.extend(children[descendant])
 
-        if distance(candidate, goal) <= step_size and line_is_free_3d(
+        if math.dist(candidate, goal) <= step_size and line_is_free_3d(
             grid, candidate, goal
         ):
-            candidate_cost = best_cost + distance(candidate, goal)
-            if goal_index is None:
-                goal_index = len(nodes)
-                nodes.append(goal)
-                parents.append(new_index)
-                costs.append(candidate_cost)
-            elif candidate_cost < costs[goal_index]:
-                parents[goal_index] = new_index
-                costs[goal_index] = candidate_cost
+            candidate_cost = best_cost + math.dist(candidate, goal)
+            if candidate_cost < goal_cost:
+                goal_parent, goal_cost = new_index, candidate_cost
 
-    if goal_index is None:
+    if goal_parent is None:
         return [], len(nodes)
     path = []
-    index = goal_index
+    index = goal_parent
     while index >= 0:
         path.append(nodes[index])
         index = parents[index]
     path.reverse()
+    path.append(goal)
     return path, len(nodes)
 
 
@@ -148,6 +157,31 @@ def potential_field_3d(grid, start, goal, max_steps=2500,
     current, goal = tuple(start), tuple(goal)
     if not grid.is_free(current) or not grid.is_free(goal):
         raise ValueError("start and goal must be free voxels")
+    radius = int(math.ceil(influence_radius))
+    offsets = [
+        (dx, dy, dz)
+        for dx in range(-radius, radius + 1)
+        for dy in range(-radius, radius + 1)
+        for dz in range(-radius, radius + 1)
+        if 0.0 < math.sqrt(dx * dx + dy * dy + dz * dz) < influence_radius
+    ]
+    field = {}
+    for x in range(grid.width):
+        for y in range(grid.height):
+            for z in range(grid.depth):
+                cell = (x, y, z)
+                if not grid.is_free(cell):
+                    continue
+                repulsion = 0.0
+                for dx, dy, dz in offsets:
+                    obstacle = (x + dx, y + dy, z + dz)
+                    if obstacle in grid.blocked:
+                        distance = math.sqrt(dx * dx + dy * dy + dz * dz)
+                        repulsion += repulsion_gain * (
+                            1.0 / distance - 1.0 / influence_radius
+                        ) ** 2
+                field[cell] = repulsion
+
     visited = {current}
     path = [current]
     expanded = 0
@@ -159,16 +193,8 @@ def potential_field_3d(grid, start, goal, max_steps=2500,
             expanded += 1
             if neighbor in visited:
                 continue
-            goal_distance = math.dist(neighbor, goal)
-            repulsion = 0.0
-            for obstacle in grid.blocked:
-                distance = math.dist(neighbor, obstacle)
-                if distance < influence_radius:
-                    repulsion += repulsion_gain * (
-                        1.0 / max(distance, 0.5) - 1.0 / influence_radius
-                    ) ** 2
-            score = goal_distance + repulsion
-            candidates.append((score, goal_distance, neighbor))
+            score = math.dist(neighbor, goal) + field.get(neighbor, 0.0)
+            candidates.append((score, math.dist(neighbor, goal), neighbor))
         if not candidates:
             break
         candidates.sort()
