@@ -801,13 +801,11 @@ class HudMotorArray(QWidget):
         omega = list(motor_omega or ())[:4]
         thrust = list(motor_thrust or ())[:4]
         self._rpm = [
-            abs(float(omega[i])) * 60.0 / (2.0 * math.pi)
-            if i < len(omega) else 0.0
+            abs(float(omega[i])) * 60.0 / (2.0 * math.pi) if i < len(omega) else 0.0
             for i in range(4)
         ]
         self._thrust = [
-            max(0.0, float(thrust[i])) if i < len(thrust) else 0.0
-            for i in range(4)
+            max(0.0, float(thrust[i])) if i < len(thrust) else 0.0 for i in range(4)
         ]
         self._armed = bool(armed)
         self._throttle = max(0.0, min(100.0, float(throttle_percent)))
@@ -837,11 +835,17 @@ class HudMotorArray(QWidget):
         accent = QColor("#4cebd0") if self._armed else QColor("#668391")
         p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
         p.setPen(QColor("#8db6c4"))
-        p.drawText(QRectF(9, 7, w - 18, 12), Qt.AlignmentFlag.AlignLeft,
-                   "PROPULSION CONTROL  /  4-CHANNEL ESC")
+        p.drawText(
+            QRectF(9, 7, w - 18, 12),
+            Qt.AlignmentFlag.AlignLeft,
+            "PROPULSION CONTROL  /  4-CHANNEL ESC",
+        )
         p.setPen(accent)
-        p.drawText(QRectF(9, 20, w - 18, 12), Qt.AlignmentFlag.AlignLeft,
-                   "SYSTEM ARMED" if self._armed else "DRIVE SAFE  /  MOTORS DISARMED")
+        p.drawText(
+            QRectF(9, 20, w - 18, 12),
+            Qt.AlignmentFlag.AlignLeft,
+            "SYSTEM ARMED" if self._armed else "DRIVE SAFE  /  MOTORS DISARMED",
+        )
 
         margin = 8.0
         gap = 6.0
@@ -863,11 +867,17 @@ class HudMotorArray(QWidget):
 
             p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
             p.setPen(QColor("#8db6c4"))
-            p.drawText(QRectF(x + 6, y + 5, 35, 11), Qt.AlignmentFlag.AlignLeft,
-                       f"MOTOR 0{index + 1}")
+            p.drawText(
+                QRectF(x + 6, y + 5, 35, 11),
+                Qt.AlignmentFlag.AlignLeft,
+                f"MOTOR 0{index + 1}",
+            )
             p.setPen(color)
-            p.drawText(QRectF(x + tile_w - 44, y + 5, 38, 11),
-                       Qt.AlignmentFlag.AlignRight, "RUN" if running else "IDLE")
+            p.drawText(
+                QRectF(x + tile_w - 44, y + 5, 38, 11),
+                Qt.AlignmentFlag.AlignRight,
+                "RUN" if running else "IDLE",
+            )
 
             # Tachometer arc: its sweep is normalized to the simulator's rotor limit.
             gauge = QRectF(x + 7, y + 20, 34, 34)
@@ -877,12 +887,18 @@ class HudMotorArray(QWidget):
             p.drawArc(gauge, 135 * 16, int(-270 * 16 * ratio))
             p.setPen(QColor("#dffaff"))
             p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
-            p.drawText(QRectF(x + 43, y + 23, max(25, tile_w - 49), 15),
-                       Qt.AlignmentFlag.AlignLeft, f"{rpm:,.0f}")
+            p.drawText(
+                QRectF(x + 43, y + 23, max(25, tile_w - 49), 15),
+                Qt.AlignmentFlag.AlignLeft,
+                f"{rpm:,.0f}",
+            )
             p.setPen(QColor("#688e9d"))
             p.setFont(QFont("DejaVu Sans Mono", 6))
-            p.drawText(QRectF(x + 43, y + 38, max(25, tile_w - 49), 10),
-                       Qt.AlignmentFlag.AlignLeft, "RPM")
+            p.drawText(
+                QRectF(x + 43, y + 38, max(25, tile_w - 49), 10),
+                Qt.AlignmentFlag.AlignLeft,
+                "RPM",
+            )
 
             bar_x, bar_y = x + 7, y + 59
             bar_w = max(20.0, tile_w - 14)
@@ -893,8 +909,11 @@ class HudMotorArray(QWidget):
             p.drawRoundedRect(QRectF(bar_x, bar_y, bar_w * ratio, 4), 2, 2)
             p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
             p.setPen(QColor("#9bc0cb"))
-            p.drawText(QRectF(x + 7, y + 65, tile_w - 14, 10),
-                       Qt.AlignmentFlag.AlignLeft, f"THRUST  {thrust:.2f} N")
+            p.drawText(
+                QRectF(x + 7, y + 65, tile_w - 14, 10),
+                Qt.AlignmentFlag.AlignLeft,
+                f"THRUST  {thrust:.2f} N",
+            )
 
         # Electrical bus and mechanical output strip.
         bus_y = start_y + 2 * (tile_h + 5.0) + 3.0
@@ -902,8 +921,11 @@ class HudMotorArray(QWidget):
         p.drawLine(8, int(bus_y), w - 8, int(bus_y))
         p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
         p.setPen(QColor("#668e9e"))
-        p.drawText(QRectF(9, bus_y + 5, w - 18, 10), Qt.AlignmentFlag.AlignLeft,
-                   "DC BUS  /  LIVE ELECTRICAL LOAD")
+        p.drawText(
+            QRectF(9, bus_y + 5, w - 18, 10),
+            Qt.AlignmentFlag.AlignLeft,
+            "DC BUS  /  LIVE ELECTRICAL LOAD",
+        )
         col_w = max(45.0, (w - 18.0) / 3.0)
         metrics = (
             ("BUS VOLTAGE", f"{self._voltage:.2f}", "V"),
@@ -913,18 +935,24 @@ class HudMotorArray(QWidget):
         for i, (label, value, unit) in enumerate(metrics):
             x = 9 + i * col_w
             p.setPen(QColor("#668e9e"))
-            p.drawText(QRectF(x, bus_y + 18, col_w - 4, 9),
-                       Qt.AlignmentFlag.AlignLeft, label)
+            p.drawText(
+                QRectF(x, bus_y + 18, col_w - 4, 9), Qt.AlignmentFlag.AlignLeft, label
+            )
             p.setFont(QFont("DejaVu Sans Mono", 9, QFont.Weight.Bold))
             p.setPen(QColor("#dffaff"))
-            p.drawText(QRectF(x, bus_y + 29, col_w - 4, 13),
-                       Qt.AlignmentFlag.AlignLeft, f"{value} {unit}")
+            p.drawText(
+                QRectF(x, bus_y + 29, col_w - 4, 13),
+                Qt.AlignmentFlag.AlignLeft,
+                f"{value} {unit}",
+            )
             p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
 
         footer_y = min(h - 13.0, bus_y + 47.0)
         p.setPen(QColor("#4cebd0"))
         p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-        p.drawText(QRectF(9, footer_y, w - 18, 10),
-                   Qt.AlignmentFlag.AlignLeft,
-                   f"TOTAL THRUST  {self._total_thrust:.2f} N    /    THROTTLE  {self._throttle:.0f}%")
+        p.drawText(
+            QRectF(9, footer_y, w - 18, 10),
+            Qt.AlignmentFlag.AlignLeft,
+            f"TOTAL THRUST  {self._total_thrust:.2f} N    /    THROTTLE  {self._throttle:.0f}%",
+        )
         p.end()
