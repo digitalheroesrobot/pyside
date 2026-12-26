@@ -460,6 +460,163 @@ class HudCommunicationIndicator(QWidget):
         )
 
 
+
+
+class HudSignalGraph(QWidget):
+    """Scrolling telemetry oscilloscope driven by real flight-state samples."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from collections import deque
+        self._samples = deque(maxlen=150)
+        self._phase = 0.0
+        self.setMinimumHeight(142)
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._animate)
+        self._timer.start(50)
+
+    def add_sample(self, altitude, vertical_speed, ground_speed):
+        self._samples.append((float(altitude), float(vertical_speed), float(ground_speed)))
+        self.update()
+
+    def _animate(self):
+        self._phase = (self._phase + 1.8) % 1000.0
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        p.fillRect(self.rect(), QColor("#04121d"))
+        p.setPen(QPen(QColor("#17485b"), 1))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 5, 5)
+        p.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
+        p.setPen(QColor("#d7f8ff"))
+        p.drawText(QRectF(10, 7, w - 20, 14), Qt.AlignmentFlag.AlignLeft, "FLIGHT TELEMETRY / LIVE TRACE")
+        p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+        x = 10
+        for label, color in (("ALTITUDE", QColor("#49e6d0")), ("VERT SPEED", QColor("#55cfff")), ("GROUND SPEED", QColor("#a89bff"))):
+            p.setPen(color)
+            p.drawText(QRectF(x, 24, 95, 12), Qt.AlignmentFlag.AlignLeft, label)
+            x += 105
+        left, right, top, bottom = 10.0, max(11.0, w - 10.0), 43.0, h - 12.0
+        plot_h = max(1.0, bottom - top)
+        p.setPen(QPen(QColor(45, 103, 125, 90), 1, Qt.PenStyle.DotLine))
+        for i in range(5):
+            y = top + plot_h * i / 4.0
+            p.drawLine(QPointF(left, y), QPointF(right, y))
+        for i in range(11):
+            x = left + (right - left) * i / 10.0
+            p.drawLine(QPointF(x, top), QPointF(x, bottom))
+        if len(self._samples) >= 2:
+            channels = ((0, 20.0, QColor("#49e6d0")), (1, 3.0, QColor("#55cfff")), (2, 15.0, QColor("#a89bff")))
+            count = len(self._samples)
+            for index, scale, color in channels:
+                points = QPolygonF()
+                for sample_index, sample in enumerate(self._samples):
+                    value = max(-scale, min(scale, sample[index]))
+                    normalized = max(0.0, min(1.0, value / scale)) if index != 1 else (value + scale) / (2.0 * scale)
+                    px = left + (right - left) * sample_index / max(1, count - 1)
+                    py = bottom - normalized * plot_h
+                    points.append(QPointF(px, py))
+                p.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 45), 5))
+                p.drawPolyline(points)
+                p.setPen(QPen(color, 1.5))
+                p.drawPolyline(points)
+        else:
+            p.setPen(QColor("#638b9b"))
+            p.setFont(QFont("DejaVu Sans Mono", 8))
+            p.drawText(QRectF(left, top + 8, right - left, 18), Qt.AlignmentFlag.AlignCenter, "ACQUIRING TELEMETRY SAMPLES")
+        cursor_x = left + ((self._phase % 100.0) / 100.0) * (right - left)
+        p.setPen(QPen(QColor(66, 240, 200, 100), 1, Qt.PenStyle.DashLine))
+        p.drawLine(QPointF(cursor_x, top), QPointF(cursor_x, bottom))
+        p.end()
+
+
+class HudVoiceCommandPanel(QWidget):
+    """Voice-command reception display with an explicit audio-engine connection state."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._phase = 0.0
+        self._listening = False
+        self._audio_level = 0.0
+        self._recognized_text = "VOICE ENGINE NOT CONNECTED"
+        self._status = "STANDBY"
+        self.setMinimumHeight(142)
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._animate)
+        self._timer.start(40)
+
+    def set_listening(self, active):
+        self._listening = bool(active)
+        self._status = "LISTENING" if self._listening else "STANDBY"
+        if not self._listening:
+            self._audio_level = 0.0
+        self.update()
+
+    def set_audio_level(self, level):
+        """Accept normalized microphone amplitude from an audio input adapter."""
+        self._audio_level = max(0.0, min(1.0, float(level)))
+        self.update()
+
+    def set_recognized_text(self, text, status="COMMAND RECEIVED"):
+        self._recognized_text = str(text or "NO SPEECH DETECTED")
+        self._status = str(status).upper()
+        self.update()
+
+    def _animate(self):
+        self._phase = (self._phase + 0.12) % (math.pi * 2.0)
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        p.fillRect(self.rect(), QColor("#04121d"))
+        p.setPen(QPen(QColor("#17485b"), 1))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 5, 5)
+        active_color = QColor("#49e6d0") if self._listening else QColor("#6b8c9a")
+        pulse = 0.5 + 0.5 * math.sin(self._phase)
+        p.setPen(QPen(QColor(active_color.red(), active_color.green(), active_color.blue(), int(45 + pulse * 65)), 1))
+        p.setBrush(QColor(active_color.red(), active_color.green(), active_color.blue(), 20))
+        p.drawEllipse(QPointF(25, 25), 12 + pulse * 3, 12 + pulse * 3)
+        p.setPen(QPen(active_color, 2))
+        p.drawLine(QPointF(25, 17), QPointF(25, 31))
+        p.drawArc(QRectF(19, 23, 12, 13), 0, -180 * 16)
+        p.drawLine(QPointF(25, 36), QPointF(25, 40))
+        p.drawLine(QPointF(20, 40), QPointF(30, 40))
+        p.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
+        p.setPen(QColor("#d7f8ff"))
+        p.drawText(QRectF(48, 10, max(40, w - 58), 14), Qt.AlignmentFlag.AlignLeft, "VOICE COMMAND INPUT")
+        p.setPen(active_color)
+        p.drawText(QRectF(48, 26, max(40, w - 58), 12), Qt.AlignmentFlag.AlignLeft, self._status)
+        center_y = 73.0
+        bar_count = 30
+        usable = max(1.0, w - 24.0)
+        bar_gap = 2.0
+        bar_w = max(1.0, (usable - (bar_count - 1) * bar_gap) / bar_count)
+        for i in range(bar_count):
+            envelope = 0.25 + 0.75 * abs(math.sin(i * 0.55 + self._phase * 2.0))
+            level = self._audio_level * envelope if self._listening else 0.025 * envelope
+            bar_h = 4.0 + level * 32.0
+            x = 12.0 + i * (bar_w + bar_gap)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(active_color.red(), active_color.green(), active_color.blue(), 65 if not self._listening else 100 + int(140 * level)))
+            p.drawRoundedRect(QRectF(x, center_y - bar_h / 2.0, bar_w, bar_h), 1.5, 1.5)
+        p.setPen(QPen(QColor("#17485b"), 1))
+        p.drawLine(10, 99, w - 10, 99)
+        p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+        p.setPen(QColor("#638b9b"))
+        p.drawText(QRectF(10, 105, 65, 13), Qt.AlignmentFlag.AlignLeft, "LAST COMMAND")
+        p.setPen(QColor("#d7f8ff") if self._listening else QColor("#8ba5af"))
+        display_text = self._recognized_text
+        if len(display_text) > 34:
+            display_text = display_text[:31] + "..."
+        p.drawText(QRectF(83, 105, max(20, w - 93), 13), Qt.AlignmentFlag.AlignLeft, display_text)
+        p.end()
+
+
 class HudMotorArray(QWidget):
     """Four animated rotor indicators driven by simulated motor speed."""
 
