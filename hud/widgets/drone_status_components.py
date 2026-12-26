@@ -783,7 +783,7 @@ class HudMotorArray(QWidget):
         self._power = 0.0
         self._total_thrust = 0.0
         self._phase = 0.0
-        self.setMinimumHeight(430)
+        self.setMinimumHeight(470)
         self.setMinimumWidth(0)
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._animate)
@@ -889,12 +889,12 @@ class HudMotorArray(QWidget):
                 f"{value} {unit}",
             )
 
-        # The motor cutaway occupies the dominant central area.
-        diagram_top = 96.0
-        diagram_bottom = h - 112.0
+        # The motor cutaway is deliberately compact, leaving room for four live flow lanes.
+        diagram_top = 101.0
+        diagram_bottom = h - 165.0
         cx = w * 0.5
         cy = (diagram_top + diagram_bottom) * 0.5
-        radius = max(48.0, min(w * 0.405, (diagram_bottom - diagram_top) * 0.455))
+        radius = max(42.0, min(w * 0.315, (diagram_bottom - diagram_top) * 0.405))
         outer = radius
         rotor_angle = sum(self._angles) / 4.0
 
@@ -1048,36 +1048,50 @@ class HudMotorArray(QWidget):
             ),
         )
 
-        # Center readout is integrated into the bearing, not floating outside it.
-        p.setFont(QFont(mono, max(6, int(outer * 0.105)), QFont.Weight.Bold))
-        p.setPen(bright)
-        p.drawText(
-            QRectF(cx - outer * 0.25, cy - outer * 0.055, outer * 0.50, outer * 0.13),
-            Qt.AlignmentFlag.AlignCenter,
-            f"{rpm_avg:,.0f}",
-        )
-        p.setFont(QFont(mono, max(5, int(outer * 0.055)), QFont.Weight.Bold))
-        p.setPen(cyan)
-        p.drawText(
-            QRectF(cx - outer * 0.22, cy + outer * 0.075, outer * 0.44, outer * 0.09),
-            Qt.AlignmentFlag.AlignCenter,
-            "RPM",
-        )
+        # Keep the rotating assembly visually clean: no text or numeric overlays.
 
-        # Compact engineering callouts above and below the motor section.
+        # RPM readout and stator/rotor key stay outside the rotating assembly.
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
         p.setPen(amber)
-        p.drawText(
-            QRectF(8, diagram_top - 1, w - 16, 10),
-            Qt.AlignmentFlag.AlignCenter,
-            "01  STATOR / 12-SLOT COPPER WINDINGS",
-        )
+        p.drawText(QRectF(10, diagram_top - 2, w * 0.48, 10),
+                   Qt.AlignmentFlag.AlignLeft, "STATOR / COPPER")
         p.setPen(blue)
-        p.drawText(
-            QRectF(8, diagram_bottom + 1, w - 16, 10),
-            Qt.AlignmentFlag.AlignCenter,
-            "02  ROTOR / 14-POLE PERMANENT MAGNET",
-        )
+        p.drawText(QRectF(w * 0.52, diagram_top - 2, w * 0.46 - 10, 10),
+                   Qt.AlignmentFlag.AlignRight, "ROTOR / MAGNET")
+        p.setPen(bright)
+        p.setFont(QFont(mono, 7, QFont.Weight.Bold))
+        p.drawText(QRectF(10, diagram_bottom + 2, w - 20, 12),
+                   Qt.AlignmentFlag.AlignCenter, f"AVERAGE ROTOR SPEED  {rpm_avg:,.0f} RPM")
+
+        # Four animated flow ribbons visualize each motor's independent rotation.
+        flow_top = diagram_bottom + 19.0
+        flow_bottom = h - 105.0
+        lane_h = max(10.0, (flow_bottom - flow_top) / 4.0)
+        p.setFont(QFont(mono, 5, QFont.Weight.Bold))
+        for index in range(4):
+            y = flow_top + index * lane_h
+            active = self._rpm[index] > 20.0
+            lane_color = cyan if active else QColor("#405b69")
+            p.setPen(QPen(dim, 1))
+            p.setBrush(QColor("#071925"))
+            p.drawRoundedRect(QRectF(34, y + 1, w - 46, max(7.0, lane_h - 3)), 3, 3)
+            p.setPen(muted)
+            p.drawText(QRectF(10, y, 22, lane_h - 1),
+                       Qt.AlignmentFlag.AlignVCenter, f"M{index + 1}")
+            bar_x = 37.0
+            bar_w = max(12.0, w - 52.0)
+            segment_count = 9
+            segment_gap = 3.0
+            segment_w = max(2.0, (bar_w - segment_gap * (segment_count - 1)) / segment_count)
+            speed_ratio = max(0.0, min(1.0, self._rpm[index] / self._max_rpm))
+            for segment in range(segment_count):
+                sx = bar_x + segment * (segment_w + segment_gap)
+                phase = (self._angles[index] * 1.8 + segment * 0.72) % math.tau
+                pulse = 0.22 + 0.78 * (0.5 + 0.5 * math.sin(phase))
+                alpha = int(35 + 205 * pulse * speed_ratio) if active else 35
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(lane_color.red(), lane_color.green(), lane_color.blue(), alpha))
+                p.drawRoundedRect(QRectF(sx, y + 3, segment_w, max(4.0, lane_h - 7)), 2, 2)
 
         # Four live ESC channels, each with RPM and proportional output.
         strip_y = h - 82.0
