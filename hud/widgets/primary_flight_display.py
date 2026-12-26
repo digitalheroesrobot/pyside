@@ -262,6 +262,12 @@ class PrimaryFlightDisplay(QWidget):
             p.drawLine(QPointF(-half_width, yy), QPointF(half_width, yy))
             p.drawLine(QPointF(-half_width, yy), QPointF(-half_width + 4, yy - 3))
             p.drawLine(QPointF(half_width - 4, yy - 3), QPointF(half_width, yy))
+            # Numeric pitch graduations are attached to each ladder line.
+            p.setPen(QColor(255, 238, 190, 235))
+            p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+            label = f"{pitch_mark:+d}°"
+            p.drawText(QRectF(-attitude_radius + 2, yy - 8, 31, 15), Qt.AlignmentFlag.AlignCenter, label)
+            p.drawText(QRectF(attitude_radius - 33, yy - 8, 31, 15), Qt.AlignmentFlag.AlignCenter, label)
         p.restore()
 
         # Fixed bank-angle scale; the top pointer rotates with aircraft roll.
@@ -291,6 +297,20 @@ class PrimaryFlightDisplay(QWidget):
                     attitude_cy + math.sin(angle) * outer,
                 ),
             )
+        # Numeric bank-angle graduations make the fixed scale readable at a glance.
+        p.setPen(QColor(220, 246, 242, 235))
+        p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+        for bank_value in (-60, -45, -30, 30, 45, 60):
+            bank_rad = math.radians(bank_value - 90)
+            label_radius = attitude_radius + 9
+            label_x = attitude_cx + math.cos(bank_rad) * label_radius
+            label_y = attitude_cy + math.sin(bank_rad) * label_radius
+            p.drawText(
+                QRectF(label_x - 12, label_y - 7, 24, 14),
+                Qt.AlignmentFlag.AlignCenter,
+                str(abs(bank_value)),
+            )
+        # The live roll angle is shown numerically beside the roll pointer.
         roll_angle = math.radians(self._roll - 90)
         pointer_tip = QPointF(
             attitude_cx + math.cos(roll_angle) * (attitude_radius - 2),
