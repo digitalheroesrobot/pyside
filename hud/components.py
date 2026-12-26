@@ -102,6 +102,7 @@ class Drone3DView(QFrame):
     """3D drone renderer controlled by the dedicated Settings page."""
 
     droneModelsReady = Signal(list)
+    droneSelectionChanged = Signal(int)
 
     CATEGORY_LABELS = {
         "cinema-octocopter": "CINEMA / HEAVY-LIFT OCTOCOPTER",
@@ -136,7 +137,7 @@ class Drone3DView(QFrame):
 
         if not WEBENGINE_AVAILABLE:
             fallback = QLabel(
-                "3D GLB VIEWER REQUIRES PYSide6 QtWebEngine.\n"
+                "3D GLB VIEWER REQUIRES PYSide6 QtWebEngine.\\n"
                 "Install project requirements and restart the application."
             )
             fallback.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -175,6 +176,7 @@ class Drone3DView(QFrame):
             self.web.page().runJavaScript(
                 f"window.selectDroneModel && window.selectDroneModel({index});"
             )
+        self.droneSelectionChanged.emit(index)
 
     def set_tracking_graphic_style(self, style):
         """Select a reusable tracking graphic in the 3D viewer."""
