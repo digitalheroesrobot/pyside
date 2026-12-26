@@ -96,7 +96,9 @@ export class TrackingHud {
   }
 
   setStyle(style) {
-    const next = Object.prototype.hasOwnProperty.call(TRACKING_GRAPHICS, style)\n      ? style\n      : "classic";
+    const next = Object.prototype.hasOwnProperty.call(TRACKING_GRAPHICS, style)
+      ? style
+      : "classic";
     if (this.style === next && this.root.firstElementChild) return;
     this.style = next;
     this.root.innerHTML = `<div class="tracking-component ${next}">${TRACKING_GRAPHICS[next]}</div>`;
