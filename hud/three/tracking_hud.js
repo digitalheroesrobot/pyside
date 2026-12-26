@@ -35,7 +35,11 @@ const STYLE_TEXT = `
 .tracking-component .scan-center{fill:#eaffff;stroke:#4ceaff;stroke-width:2;filter:drop-shadow(0 0 5px #4ceaff)}
 .tracking-component .scan-caption{position:absolute;top:calc(50% + 94px);left:50%;transform:translateX(-50%);font:800 8px/1 ui-monospace,monospace;letter-spacing:2.2px;color:#78f1ff;white-space:nowrap;text-shadow:0 0 9px #32cde8}
 .tracking-component.digital .track-group{background:linear-gradient(100deg,rgba(3,17,26,.72),rgba(3,17,26,.12));border-top-color:rgba(83,234,255,.65);border-left-color:rgba(83,234,255,.65)}
-.tracking-component.aeros .track-frame{border:0;background:linear-gradient(180deg,rgba(0,22,38,.08),transparent 25%,transparent 76%,rgba(0,22,38,.14))}
+.tracking-component.aeros,.tracking-component.aeros .track-frame{background:transparent!important}
+.tracking-component.aeros .track-frame{border:1px solid rgba(120,234,255,.34);box-shadow:inset 0 0 0 1px rgba(120,234,255,.035)}
+.tracking-component.aeros .track-frame:before,.tracking-component.aeros .track-frame:after{content:'';position:absolute;left:8%;right:8%;height:1px;background:linear-gradient(90deg,transparent,rgba(120,234,255,.55) 18%,rgba(120,234,255,.18) 50%,rgba(120,234,255,.55) 82%,transparent);pointer-events:none}
+.tracking-component.aeros .track-frame:before{top:12%}
+.tracking-component.aeros .track-frame:after{bottom:20%}
 .tracking-component.aeros .track-corner{width:clamp(26px,5vw,54px);height:clamp(26px,5vw,54px);border-color:#78eaff;border-width:2px;filter:drop-shadow(0 0 7px rgba(70,215,255,.95))}
 .tracking-component.aeros .track-corner.tl{left:13%;top:17%}.tracking-component.aeros .track-corner.tr{right:13%;top:17%}.tracking-component.aeros .track-corner.bl{left:13%;bottom:25%}.tracking-component.aeros .track-corner.br{right:13%;bottom:25%}
 .tracking-component.aeros .aeros-reticle{position:absolute;left:50%;top:47%;width:min(36%,190px);aspect-ratio:1;transform:translate(-50%,-50%);filter:drop-shadow(0 0 7px rgba(74,222,255,.8))}
@@ -51,8 +55,10 @@ const STYLE_TEXT = `
 .tracking-component.aeros .aeros-leader{height:1px;width:100%;margin:5px 0;background:linear-gradient(90deg,transparent,#62dff7);opacity:.75}
 .tracking-component.aeros .aeros-side.right .aeros-leader{background:linear-gradient(90deg,#62dff7,transparent)}
 .tracking-component.aeros .track-data{bottom:5%;left:18%;right:18%;gap:18px}
-.tracking-component.aeros .track-group{padding:5px 9px;background:linear-gradient(90deg,rgba(3,18,29,.58),rgba(3,18,29,.08));border-top:1px solid rgba(93,221,250,.65);border-left:0}
+.tracking-component.aeros .track-group{padding:5px 9px;background:transparent!important;border-top:1px solid rgba(93,221,250,.65);border-left:0;box-shadow:none}
 .tracking-component.aeros .track-group:before,.tracking-component.aeros .track-group:after{display:none}
+.tracking-component.aeros .track-data{background:transparent!important}
+.tracking-component.aeros .track-label,.tracking-component.aeros .track-value{background:transparent}
 .tracking-component.aeros .track-label{font-size:8px;letter-spacing:2px;color:#83eaff}
 .tracking-component.aeros .track-value{font-size:clamp(8px,1vw,11px);color:#d5f9ff}
 @media(max-width:620px){.tracking-component.aeros .aeros-side{font-size:6px;letter-spacing:0}.tracking-component.aeros .track-data{left:12%;right:12%;gap:4px}.tracking-component.aeros .track-label{font-size:6px}.tracking-component.aeros .track-value{font-size:6px}.tracking-component.aeros .track-corner.tl{left:8%}.tracking-component.aeros .track-corner.tr{right:8%}.tracking-component.aeros .track-corner.bl{left:8%}.tracking-component.aeros .track-corner.br{right:8%}}
