@@ -245,7 +245,9 @@ class PrimaryFlightDisplay(QWidget):
         p.setClipPath(attitude_clip)
         p.translate(attitude_cx, attitude_cy)
         p.rotate(-self._roll)
-        pitch_offset = max(-attitude_radius * 1.8, min(attitude_radius * 1.8, self._pitch * 1.55))
+        pitch_offset = max(
+            -attitude_radius * 1.8, min(attitude_radius * 1.8, self._pitch * 1.55)
+        )
         p.setPen(QPen(QColor(255, 220, 125, 230), 1.5))
         p.drawLine(
             QPointF(-attitude_radius * 1.4, pitch_offset),
@@ -280,8 +282,14 @@ class PrimaryFlightDisplay(QWidget):
             inner = attitude_radius - (10 if bank_mark % 30 == 0 else 6)
             outer = attitude_radius
             p.drawLine(
-                QPointF(attitude_cx + math.cos(angle) * inner, attitude_cy + math.sin(angle) * inner),
-                QPointF(attitude_cx + math.cos(angle) * outer, attitude_cy + math.sin(angle) * outer),
+                QPointF(
+                    attitude_cx + math.cos(angle) * inner,
+                    attitude_cy + math.sin(angle) * inner,
+                ),
+                QPointF(
+                    attitude_cx + math.cos(angle) * outer,
+                    attitude_cy + math.sin(angle) * outer,
+                ),
             )
         roll_angle = math.radians(self._roll - 90)
         pointer_tip = QPointF(
