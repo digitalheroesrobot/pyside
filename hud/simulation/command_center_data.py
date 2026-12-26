@@ -38,10 +38,12 @@ def normalize_snapshot(payload, source="EXTERNAL"):
             if isinstance(point, (list, tuple)) and len(point) >= 2:
                 clean_points.append([float(point[0]), float(point[1])])
         if len(clean_points) >= 2:
-            routes.append({
-                "asset_id": str(raw.get("asset_id", "")),
-                "points": clean_points,
-            })
+            routes.append(
+                {
+                    "asset_id": str(raw.get("asset_id", "")),
+                    "points": clean_points,
+                }
+            )
 
     zones = []
     for raw in payload.get("zones", []):
@@ -49,19 +51,27 @@ def normalize_snapshot(payload, source="EXTERNAL"):
             continue
         if not all(key in raw for key in ("x", "y", "radius")):
             continue
-        zones.append({
-            "name": str(raw.get("name", "ZONE")),
-            "x": float(raw["x"]),
-            "y": float(raw["y"]),
-            "radius": max(0.0, float(raw["radius"])),
-            "severity": str(raw.get("severity", "CAUTION")).upper(),
-        })
+        zones.append(
+            {
+                "name": str(raw.get("name", "ZONE")),
+                "x": float(raw["x"]),
+                "y": float(raw["y"]),
+                "radius": max(0.0, float(raw["radius"])),
+                "severity": str(raw.get("severity", "CAUTION")).upper(),
+            }
+        )
 
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    now = (
+        datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    )
     return {
         "assets": assets,
-        "alerts": [dict(item) for item in payload.get("alerts", []) if isinstance(item, dict)],
-        "events": [dict(item) for item in payload.get("events", []) if isinstance(item, dict)],
+        "alerts": [
+            dict(item) for item in payload.get("alerts", []) if isinstance(item, dict)
+        ],
+        "events": [
+            dict(item) for item in payload.get("events", []) if isinstance(item, dict)
+        ],
         "routes": routes,
         "zones": zones,
         "source": str(payload.get("source", source)).upper(),

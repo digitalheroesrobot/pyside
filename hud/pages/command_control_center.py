@@ -83,16 +83,42 @@ class TacticalOverview(QWidget):
         }
         # Geofences are shown as translucent operational boundaries.
         for zone in self.zones:
-            zx = margin + 35 + (max(0.0, min(1000.0, float(zone.get("x", 0.0))))) / 1000 * max(1, w - 2 * (margin + 35))
-            zy = h - margin - 35 - (max(0.0, min(700.0, float(zone.get("y", 0.0))))) / 700 * max(1, h - 2 * (margin + 35))
-            zone_radius = max(8, float(zone.get("radius", 50.0)) / 1000 * max(1, w - 2 * (margin + 35)))
-            zone_color = QColor("#ff6578" if str(zone.get("severity", "CAUTION")).upper() == "RESTRICTED" else "#ffc36a")
+            zx = (
+                margin
+                + 35
+                + (max(0.0, min(1000.0, float(zone.get("x", 0.0)))))
+                / 1000
+                * max(1, w - 2 * (margin + 35))
+            )
+            zy = (
+                h
+                - margin
+                - 35
+                - (max(0.0, min(700.0, float(zone.get("y", 0.0)))))
+                / 700
+                * max(1, h - 2 * (margin + 35))
+            )
+            zone_radius = max(
+                8,
+                float(zone.get("radius", 50.0)) / 1000 * max(1, w - 2 * (margin + 35)),
+            )
+            zone_color = QColor(
+                "#ff6578"
+                if str(zone.get("severity", "CAUTION")).upper() == "RESTRICTED"
+                else "#ffc36a"
+            )
             painter.setPen(QPen(zone_color, 1, Qt.PenStyle.DashLine))
-            painter.setBrush(QBrush(QColor(zone_color.red(), zone_color.green(), zone_color.blue(), 22)))
+            painter.setBrush(
+                QBrush(
+                    QColor(zone_color.red(), zone_color.green(), zone_color.blue(), 22)
+                )
+            )
             painter.drawEllipse(QPointF(zx, zy), zone_radius, zone_radius)
             painter.setPen(QPen(zone_color, 1))
             painter.setFont(QFont("DejaVu Sans", 7, QFont.Weight.Bold))
-            painter.drawText(int(zx + zone_radius + 3), int(zy), str(zone.get("name", "ZONE")))
+            painter.drawText(
+                int(zx + zone_radius + 3), int(zy), str(zone.get("name", "ZONE"))
+            )
 
         # Planned paths and historical trails are deliberately separate layers.
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -100,12 +126,33 @@ class TacticalOverview(QWidget):
             points = route.get("points", [])
             if len(points) < 2:
                 continue
-            route_color = QColor("#62d7ff" if route.get("asset_id") == self.selected_id else "#356d86")
-            painter.setPen(QPen(route_color, 2 if route.get("asset_id") == self.selected_id else 1, Qt.PenStyle.DashLine))
+            route_color = QColor(
+                "#62d7ff" if route.get("asset_id") == self.selected_id else "#356d86"
+            )
+            painter.setPen(
+                QPen(
+                    route_color,
+                    2 if route.get("asset_id") == self.selected_id else 1,
+                    Qt.PenStyle.DashLine,
+                )
+            )
             projected = []
             for point in points:
-                px = margin + 35 + (max(0.0, min(1000.0, float(point[0])))) / 1000 * max(1, w - 2 * (margin + 35))
-                py = h - margin - 35 - (max(0.0, min(700.0, float(point[1])))) / 700 * max(1, h - 2 * (margin + 35))
+                px = (
+                    margin
+                    + 35
+                    + (max(0.0, min(1000.0, float(point[0]))))
+                    / 1000
+                    * max(1, w - 2 * (margin + 35))
+                )
+                py = (
+                    h
+                    - margin
+                    - 35
+                    - (max(0.0, min(700.0, float(point[1]))))
+                    / 700
+                    * max(1, h - 2 * (margin + 35))
+                )
                 projected.append(QPointF(px, py))
             painter.drawPolyline(QPolygonF(projected))
 
@@ -115,8 +162,21 @@ class TacticalOverview(QWidget):
                 painter.setPen(QPen(QColor("#397b8d"), 1, Qt.PenStyle.DotLine))
                 trail_points = []
                 for point in trail:
-                    tx = margin + 35 + (max(0.0, min(1000.0, float(point[0])))) / 1000 * max(1, w - 2 * (margin + 35))
-                    ty = h - margin - 35 - (max(0.0, min(700.0, float(point[1])))) / 700 * max(1, h - 2 * (margin + 35))
+                    tx = (
+                        margin
+                        + 35
+                        + (max(0.0, min(1000.0, float(point[0]))))
+                        / 1000
+                        * max(1, w - 2 * (margin + 35))
+                    )
+                    ty = (
+                        h
+                        - margin
+                        - 35
+                        - (max(0.0, min(700.0, float(point[1]))))
+                        / 700
+                        * max(1, h - 2 * (margin + 35))
+                    )
                     trail_points.append(QPointF(tx, ty))
                 painter.drawPolyline(QPolygonF(trail_points))
 
@@ -241,8 +301,32 @@ class CommandControlCenterPage(QWidget):
             "assets": [dict(item) for item in self._demo_assets],
             "alerts": [],
             "events": [],
-            "routes": [{"asset_id": "UAV-01", "points": [[185, 260], [260, 310], [360, 340], [455, 390]]}, {"asset_id": "UGV-01", "points": [[720, 185], [670, 230], [610, 270], [550, 315]]}],
-            "zones": [{"name": "RESTRICTED A", "x": 590, "y": 390, "radius": 85, "severity": "RESTRICTED"}, {"name": "CAUTION B", "x": 285, "y": 490, "radius": 65, "severity": "CAUTION"}],
+            "routes": [
+                {
+                    "asset_id": "UAV-01",
+                    "points": [[185, 260], [260, 310], [360, 340], [455, 390]],
+                },
+                {
+                    "asset_id": "UGV-01",
+                    "points": [[720, 185], [670, 230], [610, 270], [550, 315]],
+                },
+            ],
+            "zones": [
+                {
+                    "name": "RESTRICTED A",
+                    "x": 590,
+                    "y": 390,
+                    "radius": 85,
+                    "severity": "RESTRICTED",
+                },
+                {
+                    "name": "CAUTION B",
+                    "x": 285,
+                    "y": 490,
+                    "radius": 65,
+                    "severity": "CAUTION",
+                },
+            ],
             "source": "SIMULATED",
             "received_at": "",
         }
@@ -408,20 +492,30 @@ class CommandControlCenterPage(QWidget):
         self.mission_progress_bar.setTextVisible(False)
         detail_box.addWidget(self.mission_progress_bar)
         self.mission_progress_text = QLabel("-- %")
-        self.mission_progress_text.setStyleSheet("color:#a9dce5;font-size:9px;font-weight:900;")
+        self.mission_progress_text.setStyleSheet(
+            "color:#a9dce5;font-size:9px;font-weight:900;"
+        )
         detail_box.addWidget(self.mission_progress_text)
         detail_box.addWidget(QLabel("ASSIGN DEMO MISSION"))
         self.mission_selector = QComboBox()
-        self.mission_selector.addItems([
-            "PERIMETER SURVEY", "AREA MAPPING", "INSPECTION ROUTE",
-            "PICK & PLACE CELL", "HARBOR PATROL", "RETURN TO BASE"
-        ])
+        self.mission_selector.addItems(
+            [
+                "PERIMETER SURVEY",
+                "AREA MAPPING",
+                "INSPECTION ROUTE",
+                "PICK & PLACE CELL",
+                "HARBOR PATROL",
+                "RETURN TO BASE",
+            ]
+        )
         detail_box.addWidget(self.mission_selector)
         self.assign_button = QPushButton("ASSIGN TO SELECTED ASSET")
         self.assign_button.clicked.connect(self._assign_demo_mission)
         detail_box.addWidget(self.assign_button)
         self.assignment_note = QLabel("LOCAL DEMO ONLY / NO VEHICLE COMMAND")
-        self.assignment_note.setStyleSheet("color:#a8875b;font-size:7px;font-weight:800;")
+        self.assignment_note.setStyleSheet(
+            "color:#a8875b;font-size:7px;font-weight:800;"
+        )
         detail_box.addWidget(self.assignment_note)
         detail_box.addStretch()
         self.ack_button = QPushButton("ACKNOWLEDGE DEMO ALERT")
@@ -519,7 +613,12 @@ class CommandControlCenterPage(QWidget):
             self._selected_id = self.asset_list.currentItem().data(
                 Qt.ItemDataRole.UserRole
             )
-        self.tactical_map.set_state(assets, self._selected_id, snapshot.get("routes", []), snapshot.get("zones", []))
+        self.tactical_map.set_state(
+            assets,
+            self._selected_id,
+            snapshot.get("routes", []),
+            snapshot.get("zones", []),
+        )
 
         lines = []
         for alert in snapshot.get("alerts", []):
@@ -533,21 +632,39 @@ class CommandControlCenterPage(QWidget):
         source = str(snapshot.get("source", "SIMULATED")).upper()
         if source == "SIMULATED":
             self.demo_badge.setText("●  SIMULATED DATA  /  NO LIVE CONNECTION")
-            self.demo_badge.setStyleSheet("color:#ffc36a;font-size:9px;font-weight:1000;letter-spacing:1px;padding:7px;border:1px solid #76552d;")
+            self.demo_badge.setStyleSheet(
+                "color:#ffc36a;font-size:9px;font-weight:1000;letter-spacing:1px;padding:7px;border:1px solid #76552d;"
+            )
         else:
             self.demo_badge.setText(f"●  LIVE DATA  /  {source}")
-            self.demo_badge.setStyleSheet("color:#62f5d0;font-size:9px;font-weight:1000;letter-spacing:1px;padding:7px;border:1px solid #286b5d;")
+            self.demo_badge.setStyleSheet(
+                "color:#62f5d0;font-size:9px;font-weight:1000;letter-spacing:1px;padding:7px;border:1px solid #286b5d;"
+            )
         self.assign_button.setEnabled(not self._external_data)
-        self.assignment_note.setText("LOCAL DEMO ONLY / NO VEHICLE COMMAND" if not self._external_data else "LIVE FEED / COMMAND TRANSMISSION DISABLED")
-        received = snapshot.get("received_at") or datetime.utcnow().isoformat(timespec="seconds") + "Z"
-        self.map_clock.setText(str(received)[11:19] + " UTC" if "T" in str(received) else str(received))
+        self.assignment_note.setText(
+            "LOCAL DEMO ONLY / NO VEHICLE COMMAND"
+            if not self._external_data
+            else "LIVE FEED / COMMAND TRANSMISSION DISABLED"
+        )
+        received = (
+            snapshot.get("received_at")
+            or datetime.utcnow().isoformat(timespec="seconds") + "Z"
+        )
+        self.map_clock.setText(
+            str(received)[11:19] + " UTC" if "T" in str(received) else str(received)
+        )
         self._update_details()
 
     def _on_asset_selected(self, current, previous):
         if current is None:
             return
         self._selected_id = current.data(Qt.ItemDataRole.UserRole)
-        self.tactical_map.set_state(self._snapshot.get("assets", []), self._selected_id, self._snapshot.get("routes", []), self._snapshot.get("zones", []))
+        self.tactical_map.set_state(
+            self._snapshot.get("assets", []),
+            self._selected_id,
+            self._snapshot.get("routes", []),
+            self._snapshot.get("zones", []),
+        )
         self._update_details()
 
     def _update_details(self):
@@ -585,7 +702,14 @@ class CommandControlCenterPage(QWidget):
         """Update only the local demo model; never publish a vehicle command."""
         if self._external_data:
             return
-        asset = next((a for a in self._snapshot.get("assets", []) if a.get("id") == self._selected_id), None)
+        asset = next(
+            (
+                a
+                for a in self._snapshot.get("assets", [])
+                if a.get("id") == self._selected_id
+            ),
+            None,
+        )
         if not asset:
             return
         mission = self.mission_selector.currentText()
@@ -594,15 +718,17 @@ class CommandControlCenterPage(QWidget):
         asset["status"] = "ACTIVE"
         for demo_asset in self._demo_assets:
             if demo_asset.get("id") == self._selected_id:
-                demo_asset.update({
-                    "mission": mission,
-                    "mission_progress": 0,
-                    "status": "ACTIVE",
-                })
+                demo_asset.update(
+                    {
+                        "mission": mission,
+                        "mission_progress": 0,
+                        "status": "ACTIVE",
+                    }
+                )
                 break
-        self._snapshot.setdefault("events", []).append({
-            "message": f"Demo mission '{mission}' assigned to {self._selected_id}"
-        })
+        self._snapshot.setdefault("events", []).append(
+            {"message": f"Demo mission '{mission}' assigned to {self._selected_id}"}
+        )
         self._refresh(self._snapshot)
 
     def _toggle_ros_connection(self):
@@ -626,9 +752,12 @@ class CommandControlCenterPage(QWidget):
         try:
             self._timer.stop()
             from hud.integrations.ros2_command_center_adapter import Ros2SnapshotAdapter
+
             self._ros_adapter = Ros2SnapshotAdapter(self)
             self._ros_adapter.snapshot_received.connect(self.set_snapshot)
-            self._ros_adapter.connection_changed.connect(self._on_ros_connection_changed)
+            self._ros_adapter.connection_changed.connect(
+                self._on_ros_connection_changed
+            )
             self._ros_adapter.start()
             self.ros_button.setText("DISCONNECT ROS 2")
         except Exception as exc:
@@ -636,16 +765,22 @@ class CommandControlCenterPage(QWidget):
             self._external_data = False
             self._timer.start(900)
             self.demo_badge.setText(f"●  ROS 2 UNAVAILABLE  /  {type(exc).__name__}")
-            self.demo_badge.setStyleSheet("color:#ff9b83;font-size:9px;font-weight:1000;padding:7px;border:1px solid #854b40;")
+            self.demo_badge.setStyleSheet(
+                "color:#ff9b83;font-size:9px;font-weight:1000;padding:7px;border:1px solid #854b40;"
+            )
 
     def _on_ros_connection_changed(self, connected, message):
         if connected:
             self.ros_button.setText("DISCONNECT ROS 2")
             self.demo_badge.setText("●  ROS 2 SUBSCRIBED  /  WAITING FOR DATA")
-            self.demo_badge.setStyleSheet("color:#70c9d9;font-size:9px;font-weight:1000;padding:7px;border:1px solid #285364;")
+            self.demo_badge.setStyleSheet(
+                "color:#70c9d9;font-size:9px;font-weight:1000;padding:7px;border:1px solid #285364;"
+            )
         else:
             self.demo_badge.setText(f"●  ROS 2 LINK LOST  /  {message}")
-            self.demo_badge.setStyleSheet("color:#ff9b83;font-size:9px;font-weight:1000;padding:7px;border:1px solid #854b40;")
+            self.demo_badge.setStyleSheet(
+                "color:#ff9b83;font-size:9px;font-weight:1000;padding:7px;border:1px solid #854b40;"
+            )
 
     def _acknowledge_demo_alert(self):
         alerts = self._snapshot.get("alerts", [])
@@ -669,7 +804,9 @@ class CommandControlCenterPage(QWidget):
             asset["link"] = max(
                 60, min(99, asset["link"] + math.sin(self._phase * 0.8 + index) * 0.7)
             )
-            asset["mission_progress"] = min(100, float(asset.get("mission_progress", 0)) + 0.035)
+            asset["mission_progress"] = min(
+                100, float(asset.get("mission_progress", 0)) + 0.035
+            )
             trail = list(asset.get("trail", []))
             trail.append([round(asset["x"], 2), round(asset["y"], 2)])
             asset["trail"] = trail[-24:]
