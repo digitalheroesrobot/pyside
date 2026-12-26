@@ -687,7 +687,9 @@ class DroneCommandPage(QWidget):
             "motor_omega": tuple(state.motor_omega),
             "armed": self._armed,
             "flight_mode": self._flight_mode,
-            "throttle_percent": self.throttle.value() if hasattr(self, "throttle") else 0,
+            "throttle_percent": self.throttle.value()
+            if hasattr(self, "throttle")
+            else 0,
             "battery_percent": 100.0 * self.battery_model.state_of_charge,
         }
 

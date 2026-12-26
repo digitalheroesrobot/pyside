@@ -6,7 +6,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from hud.widgets.drone_status_components import (
-    DroneWireframeView, HudDataPanel, HudTelemetryFooter
+    DroneWireframeView,
+    HudDataPanel,
+    HudTelemetryFooter,
 )
 
 
@@ -32,16 +34,24 @@ class DroneStatusPage(QWidget):
 
         header = QHBoxLayout()
         brand = QLabel("AEROS  /  UAV SYSTEM DIAGNOSTICS")
-        brand.setStyleSheet("color:#d9f8ff;font-size:18px;font-weight:1000;letter-spacing:2.4px;")
+        brand.setStyleSheet(
+            "color:#d9f8ff;font-size:18px;font-weight:1000;letter-spacing:2.4px;"
+        )
         header.addWidget(brand)
         header.addStretch()
         self.status = QLabel("●  TELEMETRY LINK / SIM")
-        self.status.setStyleSheet("color:#63f5d2;font-size:9px;font-weight:900;letter-spacing:1px;")
+        self.status.setStyleSheet(
+            "color:#63f5d2;font-size:9px;font-weight:900;letter-spacing:1px;"
+        )
         header.addWidget(self.status)
         root.addLayout(header)
 
-        subtitle = QLabel("AIRFRAME DIGITAL TWIN  /  LIVE FLIGHT STATE  /  SENSOR & PROPULSION TELEMETRY")
-        subtitle.setStyleSheet("color:#578397;font-size:8px;font-weight:800;letter-spacing:1.1px;")
+        subtitle = QLabel(
+            "AIRFRAME DIGITAL TWIN  /  LIVE FLIGHT STATE  /  SENSOR & PROPULSION TELEMETRY"
+        )
+        subtitle.setStyleSheet(
+            "color:#578397;font-size:8px;font-weight:800;letter-spacing:1.1px;"
+        )
         root.addWidget(subtitle)
 
         main = QGridLayout()
@@ -85,15 +95,23 @@ class DroneStatusPage(QWidget):
 
         self.footer = HudTelemetryFooter()
         for key, label in (
-            ("x", "WORLD X / M"), ("y", "WORLD Y / M"), ("z", "WORLD Z / M"),
-            ("vx", "VELOCITY X"), ("vy", "VELOCITY Y"), ("vz", "VELOCITY Z"),
+            ("x", "WORLD X / M"),
+            ("y", "WORLD Y / M"),
+            ("z", "WORLD Z / M"),
+            ("vx", "VELOCITY X"),
+            ("vy", "VELOCITY Y"),
+            ("vz", "VELOCITY Z"),
             ("motors", "MOTOR RPM AVG"),
         ):
             self.footer.add_field(key, label)
         root.addWidget(self.footer)
 
-        note = QLabel("LIVE DATA SOURCE: AEROS QUADROTOR SIMULATOR  /  NOT CONNECTED TO A PHYSICAL AIRCRAFT")
-        note.setStyleSheet("color:#466b7d;font-size:7px;font-weight:800;letter-spacing:.8px;")
+        note = QLabel(
+            "LIVE DATA SOURCE: AEROS QUADROTOR SIMULATOR  /  NOT CONNECTED TO A PHYSICAL AIRCRAFT"
+        )
+        note.setStyleSheet(
+            "color:#466b7d;font-size:7px;font-weight:800;letter-spacing:.8px;"
+        )
         root.addWidget(note)
 
     def set_telemetry(self, data):
@@ -132,16 +150,17 @@ class DroneStatusPage(QWidget):
             self.footer.set_value(key, f"{float(value):+.3f}")
         for key, value in zip(("vx", "vy", "vz"), vel):
             self.footer.set_value(key, f"{float(value):+.3f}")
-        self.footer.set_value("motors", f"{sum(rpm)/max(1,len(rpm)):.0f}")
+        self.footer.set_value("motors", f"{sum(rpm) / max(1, len(rpm)):.0f}")
         armed = bool(data.get("armed"))
-        self.status.setText("●  MOTORS ARMED / LIVE SIM" if armed else "●  TELEMETRY LINK / SIM")
+        self.status.setText(
+            "●  MOTORS ARMED / LIVE SIM" if armed else "●  TELEMETRY LINK / SIM"
+        )
         self.status.setStyleSheet(
             "color:#ffca75;font-size:9px;font-weight:900;letter-spacing:1px;"
-            if armed else
-            "color:#63f5d2;font-size:9px;font-weight:900;letter-spacing:1px;"
+            if armed
+            else "color:#63f5d2;font-size:9px;font-weight:900;letter-spacing:1px;"
         )
 
     @property
     def _left_keys(self):
         return {"altitude", "speed", "vertical", "heading", "roll", "pitch"}
-
