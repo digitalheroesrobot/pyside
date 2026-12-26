@@ -36,6 +36,10 @@ class TacticalOverview(QWidget):
         self.selected_id = None
         self.routes = []
         self.zones = []
+        self._sweep_angle = 0.0
+        self._sweep_timer = QTimer(self)
+        self._sweep_timer.timeout.connect(self._advance_sweep)
+        self._sweep_timer.start(45)
         self.setMinimumHeight(350)
 
     def set_state(self, assets, selected_id=None, routes=None, zones=None):
@@ -43,6 +47,10 @@ class TacticalOverview(QWidget):
         self.selected_id = selected_id
         self.routes = list(routes or [])
         self.zones = list(zones or [])
+        self.update()
+
+    def _advance_sweep(self):
+        self._sweep_angle = (self._sweep_angle + 2.4) % 360.0
         self.update()
 
     def paintEvent(self, event):
@@ -74,6 +82,16 @@ class TacticalOverview(QWidget):
             painter.drawEllipse(QPointF(cx, cy), radius, radius)
         painter.drawLine(int(cx - 145), int(cy), int(cx + 145), int(cy))
         painter.drawLine(int(cx), int(cy - 145), int(cx), int(cy + 145))
+
+        # Rotating tactical sweep and short trailing beam.
+        painter.save()
+        painter.translate(cx, cy)
+        painter.rotate(self._sweep_angle)
+        painter.setPen(QPen(QColor(80, 235, 220, 105), 2))
+        painter.drawLine(0, 0, 0, -145)
+        painter.setPen(QPen(QColor(80, 235, 220, 35), 5))
+        painter.drawLine(0, 0, 28, -142)
+        painter.restore()
 
         palette = {
             "NOMINAL": QColor("#58e6c1"),
