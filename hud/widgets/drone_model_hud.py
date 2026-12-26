@@ -30,7 +30,9 @@ class DroneModelHudView(QFrame):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         if QWebEngineView is None:
-            fallback = QLabel("QtWebEngine is required to render the selected GLB airframe.")
+            fallback = QLabel(
+                "QtWebEngine is required to render the selected GLB airframe."
+            )
             fallback.setAlignment(Qt.AlignmentFlag.AlignCenter)
             fallback.setStyleSheet("color:#f1c76b;padding:20px;")
             layout.addWidget(fallback)
