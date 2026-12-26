@@ -35,6 +35,27 @@ const STYLE_TEXT = `
 .tracking-component .scan-center{fill:#eaffff;stroke:#4ceaff;stroke-width:2;filter:drop-shadow(0 0 5px #4ceaff)}
 .tracking-component .scan-caption{position:absolute;top:calc(50% + 94px);left:50%;transform:translateX(-50%);font:800 8px/1 ui-monospace,monospace;letter-spacing:2.2px;color:#78f1ff;white-space:nowrap;text-shadow:0 0 9px #32cde8}
 .tracking-component.digital .track-group{background:linear-gradient(100deg,rgba(3,17,26,.72),rgba(3,17,26,.12));border-top-color:rgba(83,234,255,.65);border-left-color:rgba(83,234,255,.65)}
+.tracking-component.aeros .track-frame{border:0;background:linear-gradient(180deg,rgba(0,22,38,.08),transparent 25%,transparent 76%,rgba(0,22,38,.14))}
+.tracking-component.aeros .track-corner{width:clamp(26px,5vw,54px);height:clamp(26px,5vw,54px);border-color:#78eaff;border-width:2px;filter:drop-shadow(0 0 7px rgba(70,215,255,.95))}
+.tracking-component.aeros .track-corner.tl{left:13%;top:17%}.tracking-component.aeros .track-corner.tr{right:13%;top:17%}.tracking-component.aeros .track-corner.bl{left:13%;bottom:25%}.tracking-component.aeros .track-corner.br{right:13%;bottom:25%}
+.tracking-component.aeros .aeros-reticle{position:absolute;left:50%;top:47%;width:min(36%,190px);aspect-ratio:1;transform:translate(-50%,-50%);filter:drop-shadow(0 0 7px rgba(74,222,255,.8))}
+.tracking-component.aeros .aeros-reticle svg{width:100%;height:100%;overflow:visible}
+.tracking-component.aeros .aeros-ring{fill:none;stroke:#7cecff;stroke-width:1;opacity:.78}
+.tracking-component.aeros .aeros-ring.dashed{stroke-dasharray:2 6;opacity:.85}
+.tracking-component.aeros .aeros-tick{stroke:#9af2ff;stroke-width:1.5;stroke-linecap:square}
+.tracking-component.aeros .aeros-cross{stroke:#f0fdff;stroke-width:1.25}
+.tracking-component.aeros .aeros-center{fill:#f2ffff;filter:drop-shadow(0 0 5px #65eaff)}
+.tracking-component.aeros .aeros-side{position:absolute;top:32%;width:18%;font:700 9px/1.8 ui-monospace,monospace;letter-spacing:1px;color:#83eaff;text-shadow:0 0 8px rgba(65,220,255,.65)}
+.tracking-component.aeros .aeros-side.left{left:3%}.tracking-component.aeros .aeros-side.right{right:3%;text-align:right}
+.tracking-component.aeros .aeros-side span{display:block;white-space:nowrap}
+.tracking-component.aeros .aeros-leader{height:1px;width:100%;margin:5px 0;background:linear-gradient(90deg,transparent,#62dff7);opacity:.75}
+.tracking-component.aeros .aeros-side.right .aeros-leader{background:linear-gradient(90deg,#62dff7,transparent)}
+.tracking-component.aeros .track-data{bottom:5%;left:18%;right:18%;gap:18px}
+.tracking-component.aeros .track-group{padding:5px 9px;background:linear-gradient(90deg,rgba(3,18,29,.58),rgba(3,18,29,.08));border-top:1px solid rgba(93,221,250,.65);border-left:0}
+.tracking-component.aeros .track-group:before,.tracking-component.aeros .track-group:after{display:none}
+.tracking-component.aeros .track-label{font-size:8px;letter-spacing:2px;color:#83eaff}
+.tracking-component.aeros .track-value{font-size:clamp(8px,1vw,11px);color:#d5f9ff}
+@media(max-width:620px){.tracking-component.aeros .aeros-side{font-size:6px;letter-spacing:0}.tracking-component.aeros .track-data{left:12%;right:12%;gap:4px}.tracking-component.aeros .track-label{font-size:6px}.tracking-component.aeros .track-value{font-size:6px}.tracking-component.aeros .track-corner.tl{left:8%}.tracking-component.aeros .track-corner.tr{right:8%}.tracking-component.aeros .track-corner.bl{left:8%}.tracking-component.aeros .track-corner.br{right:8%}}
 @media(max-width:620px){.tracking-component .track-data{left:6px;right:6px;bottom:6px;gap:5px}.tracking-component .track-group{padding:5px 3px 4px 7px}.tracking-component .track-label{font-size:7px;letter-spacing:1px;margin-bottom:5px}.tracking-component .track-value{font-size:clamp(6px,1.35vw,9px)}.tracking-component .track-value em{font-size:6px}.tracking-component .track-corner{width:17px;height:17px}.tracking-component .scan-caption{top:calc(50% + 72px);font-size:7px}}
 `;
 const DATA_MARKUP = `
@@ -69,9 +90,23 @@ const DIGITAL_MARKUP = `
   ${DATA_MARKUP}
 </div>`;
 
+const AEROS_MARKUP = `
+<div class="track-frame">
+  <i class="track-corner tl"></i><i class="track-corner tr"></i><i class="track-corner bl"></i><i class="track-corner br"></i>
+  <div class="aeros-side left"><span>ALT / REL</span><span>--.-- M</span><div class="aeros-leader"></div><span>SPD / VEL</span><span>--.-- M/S</span></div>
+  <div class="aeros-side right"><span>HDG / YAW</span><span>--- DEG</span><div class="aeros-leader"></div><span>TRACK / LOCK</span><span>ACTIVE</span></div>
+  <div class="aeros-reticle"><svg viewBox="0 0 200 200" role="presentation" aria-hidden="true">
+    <circle class="aeros-ring dashed" cx="100" cy="100" r="88"/><circle class="aeros-ring" cx="100" cy="100" r="70"/><circle class="aeros-ring dashed" cx="100" cy="100" r="48"/>
+    <path class="aeros-tick" d="M100 2v17 M100 181v17 M2 100h17 M181 100h17 M31 31l12 12 M157 157l12 12 M169 31l-12 12 M43 157l-12 12 M100 27v8 M100 165v8 M27 100h8 M165 100h8 M60 60l7 7 M133 133l7 7 M140 60l-7 7 M67 133l-7 7"/>
+    <path class="aeros-cross" d="M100 72v20 M100 108v20 M72 100h20 M108 100h20"/><circle class="aeros-center" cx="100" cy="100" r="2.8"/>
+  </svg></div>
+  ${DATA_MARKUP}
+</div>`;
+
 const TRACKING_GRAPHICS = Object.freeze({
   classic: CLASSIC_MARKUP,
-  digital: DIGITAL_MARKUP
+  digital: DIGITAL_MARKUP,
+  aeros: AEROS_MARKUP
 });
 
 export class TrackingHud {
