@@ -75,12 +75,17 @@ const DIGITAL_MARKUP = `
   ${DATA_MARKUP}
 </div>`;
 
+const TRACKING_GRAPHICS = Object.freeze({
+  classic: CLASSIC_MARKUP,
+  digital: DIGITAL_MARKUP
+});
+
 export class TrackingHud {
   constructor(root) {
     this.root = root;
     this.style = "classic";
-    this.position = "x: +0.00  y: +0.00  z: +0.00";
-    this.velocity = "x: +0.00  y: +0.00  z: +0.00";
+    this.position = "x: +0.00  y: +0.00  z: +0.00 m";
+    this.velocity = "x: +0.00  y: +0.00  z: +0.00 m/s";
     if (!document.getElementById("aeros-tracking-hud-style")) {
       const style = document.createElement("style");
       style.id = "aeros-tracking-hud-style";
@@ -91,10 +96,10 @@ export class TrackingHud {
   }
 
   setStyle(style) {
-    const next = style === "digital" ? "digital" : "classic";
+    const next = Object.prototype.hasOwnProperty.call(TRACKING_GRAPHICS, style)\n      ? style\n      : "classic";
     if (this.style === next && this.root.firstElementChild) return;
     this.style = next;
-    this.root.innerHTML = `<div class="tracking-component ${next}">${next === "digital" ? DIGITAL_MARKUP : CLASSIC_MARKUP}</div>`;
+    this.root.innerHTML = `<div class="tracking-component ${next}">${TRACKING_GRAPHICS[next]}</div>`;
     this.component = this.root.firstElementChild;
     this.setReadout("pos", this.position);
     this.setReadout("vel", this.velocity);
