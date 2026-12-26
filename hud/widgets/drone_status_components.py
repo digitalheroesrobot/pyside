@@ -14,11 +14,15 @@ class DroneWireframeView(QWidget):
         super().__init__(parent)
         self.telemetry = {}
         self.phase = 0.0
+        self._prop_angles = [0.0, 0.0, 0.0, 0.0]
         self.setMinimumSize(420, 350)
 
     def set_telemetry(self, data):
         self.telemetry = dict(data or {})
         self.phase += 0.025
+        motor_speeds = self.telemetry.get("motor_omega", (0, 0, 0, 0))
+        for index, omega in enumerate(motor_speeds[:4]):
+            self._prop_angles[index] += float(omega) / 30.0
         self.update()
 
     @staticmethod
@@ -54,10 +58,6 @@ class DroneWireframeView(QWidget):
                        QPointF(cx + math.cos(a)*r2, cy + math.sin(a)*r2))
 
         roll, pitch, yaw = self.telemetry.get("euler", (0, 0, 0))
-        # Add a slow display-only yaw drift only while the vehicle is disarmed;
-        # armed mode always follows the physical simulated attitude exactly.
-        if not self.telemetry.get("armed", False):
-            yaw += self.phase * .08
         points = {
             "body_front": (0.62, 0, 0.02), "body_back": (-0.48, 0, -0.02),
             "body_left": (0, -0.32, 0), "body_right": (0, 0.32, 0),
@@ -98,7 +98,7 @@ class DroneWireframeView(QWidget):
             p.drawEllipse(center, 8, 8)
             p.setPen(QPen(QColor(75, 207, 255, 125), 1, Qt.PenStyle.DashLine))
             p.drawEllipse(center, 19, 19)
-            angle = self.phase * 1.4 + i * math.pi / 2
+            angle = self._prop_angles[i]
             p.setPen(QPen(QColor(113, 230, 255, 170), 1.2))
             for blade in range(2):
                 a = angle + blade * math.pi
