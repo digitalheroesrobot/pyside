@@ -805,14 +805,11 @@ class HudMotorArray(QWidget):
             for i in range(4)
         ]
         self._thrust = [
-            max(0.0, float(thrust[i])) if i < len(thrust) else 0.0
-            for i in range(4)
+            max(0.0, float(thrust[i])) if i < len(thrust) else 0.0 for i in range(4)
         ]
         self._armed = bool(armed)
         self._throttle = max(0.0, min(100.0, float(throttle_percent)))
-        self._max_rpm = max(
-            1.0, abs(float(max_rotor_speed)) * 60.0 / (2.0 * math.pi)
-        )
+        self._max_rpm = max(1.0, abs(float(max_rotor_speed)) * 60.0 / (2.0 * math.pi))
         bus = electrical or {}
         self._voltage = float(bus.get("voltage_v", 0.0))
         self._current = float(bus.get("current_a", 0.0))
@@ -869,13 +866,19 @@ class HudMotorArray(QWidget):
         for x, label, value, unit, color in metrics:
             p.setFont(QFont(mono, 6, QFont.Weight.Bold))
             p.setPen(QColor("#638b9b"))
-            p.drawText(QRectF(x, metric_y, cell_w, 9), Qt.AlignmentFlag.AlignLeft, label)
+            p.drawText(
+                QRectF(x, metric_y, cell_w, 9), Qt.AlignmentFlag.AlignLeft, label
+            )
             p.setFont(QFont(mono, 11, QFont.Weight.Bold))
             p.setPen(QColor(color))
-            p.drawText(QRectF(x, metric_y + 10, cell_w, 16), Qt.AlignmentFlag.AlignLeft, value)
+            p.drawText(
+                QRectF(x, metric_y + 10, cell_w, 16), Qt.AlignmentFlag.AlignLeft, value
+            )
             p.setFont(QFont(mono, 6, QFont.Weight.Bold))
             p.setPen(QColor("#638b9b"))
-            p.drawText(QRectF(x, metric_y + 27, cell_w, 8), Qt.AlignmentFlag.AlignLeft, unit)
+            p.drawText(
+                QRectF(x, metric_y + 27, cell_w, 8), Qt.AlignmentFlag.AlignLeft, unit
+            )
 
         # Perspective motor assembly: a cast-metal cylindrical housing viewed obliquely.
         # The rear shell is offset to create visible depth behind the front rotor bell.
@@ -889,7 +892,9 @@ class HudMotorArray(QWidget):
         rear = QPointF(cx - depth_x * 0.58, cy - face_ry * 0.58)
 
         # Soft floor shadow and a volumetric cyan backlight.
-        shadow_gradient = QRadialGradient(QPointF(cx, cy + face_ry * 1.35), face_rx * 2.0)
+        shadow_gradient = QRadialGradient(
+            QPointF(cx, cy + face_ry * 1.35), face_rx * 2.0
+        )
         shadow_gradient.setColorAt(0.0, QColor(30, 174, 205, 78))
         shadow_gradient.setColorAt(1.0, QColor(3, 11, 20, 0))
         p.setPen(Qt.PenStyle.NoPen)
@@ -913,7 +918,9 @@ class HudMotorArray(QWidget):
         p.drawPolygon(barrel)
 
         # Rear end cap and cooling fins add a machined, layered silhouette.
-        rear_gradient = QLinearGradient(rear.x() - face_rx, rear.y(), rear.x() + face_rx, rear.y())
+        rear_gradient = QLinearGradient(
+            rear.x() - face_rx, rear.y(), rear.x() + face_rx, rear.y()
+        )
         rear_gradient.setColorAt(0.0, QColor("#101b26"))
         rear_gradient.setColorAt(0.5, QColor("#627d88"))
         rear_gradient.setColorAt(1.0, QColor("#172b38"))
@@ -945,7 +952,14 @@ class HudMotorArray(QWidget):
         p.drawEllipse(front, face_rx, face_ry)
 
         # Copper stator windings remain stationary beneath the rotating outer bell.
-        p.setPen(QPen(QColor("#b66c39"), max(2.0, face_rx * 0.075), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.setPen(
+            QPen(
+                QColor("#b66c39"),
+                max(2.0, face_rx * 0.075),
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+            )
+        )
         for coil in range(12):
             a = math.radians(coil * 30.0)
             inner_x = face_rx * 0.43
@@ -953,8 +967,12 @@ class HudMotorArray(QWidget):
             outer_x = face_rx * 0.70
             outer_y = face_ry * 0.70
             p.drawLine(
-                QPointF(front.x() + math.cos(a) * inner_x, front.y() + math.sin(a) * inner_y),
-                QPointF(front.x() + math.cos(a) * outer_x, front.y() + math.sin(a) * outer_y),
+                QPointF(
+                    front.x() + math.cos(a) * inner_x, front.y() + math.sin(a) * inner_y
+                ),
+                QPointF(
+                    front.x() + math.cos(a) * outer_x, front.y() + math.sin(a) * outer_y
+                ),
             )
         p.setPen(QPen(QColor("#f0ad67"), 1.0))
         p.setBrush(Qt.BrushStyle.NoBrush)
@@ -967,10 +985,23 @@ class HudMotorArray(QWidget):
         rotor_angle = sum(self._angles) / max(1, len(self._angles))
         for slot in range(10):
             a = rotor_angle + slot * math.tau / 10.0
-            p.setPen(QPen(QColor("#5ad9ee"), 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.setPen(
+                QPen(
+                    QColor("#5ad9ee"),
+                    2.0,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                )
+            )
             p.drawLine(
-                QPointF(front.x() + math.cos(a) * face_rx * 0.34, front.y() + math.sin(a) * face_ry * 0.34),
-                QPointF(front.x() + math.cos(a) * face_rx * 0.52, front.y() + math.sin(a) * face_ry * 0.52),
+                QPointF(
+                    front.x() + math.cos(a) * face_rx * 0.34,
+                    front.y() + math.sin(a) * face_ry * 0.34,
+                ),
+                QPointF(
+                    front.x() + math.cos(a) * face_rx * 0.52,
+                    front.y() + math.sin(a) * face_ry * 0.52,
+                ),
             )
 
         # Central bearing, raised shaft and hexagonal propeller mount.
@@ -991,19 +1022,42 @@ class HudMotorArray(QWidget):
 
         # A small perspective shaft projects toward the viewer at the lower-right.
         shaft_end = QPointF(front.x() + face_rx * 0.72, front.y() + face_ry * 0.58)
-        p.setPen(QPen(QColor("#0a1822"), max(5.0, face_rx * 0.16), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.setPen(
+            QPen(
+                QColor("#0a1822"),
+                max(5.0, face_rx * 0.16),
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+            )
+        )
         p.drawLine(front, shaft_end)
-        p.setPen(QPen(QColor("#b5dce2"), max(2.0, face_rx * 0.065), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.setPen(
+            QPen(
+                QColor("#b5dce2"),
+                max(2.0, face_rx * 0.065),
+                Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap,
+            )
+        )
         p.drawLine(front, shaft_end)
         p.setPen(QPen(QColor("#e0faff"), 1.0))
         p.setBrush(QColor("#355969"))
         p.drawEllipse(shaft_end, max(3.0, face_rx * 0.085), max(2.5, face_ry * 0.085))
 
         # Rotational energy arc and a moving specular highlight.
-        arc_rect = QRectF(front.x() - face_rx * 1.16, front.y() - face_ry * 1.16, face_rx * 2.32, face_ry * 2.32)
+        arc_rect = QRectF(
+            front.x() - face_rx * 1.16,
+            front.y() - face_ry * 1.16,
+            face_rx * 2.32,
+            face_ry * 2.32,
+        )
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(accent, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        p.drawArc(arc_rect, int((150 - math.degrees(rotor_angle)) * 16), int(-260 * max(0.06, spin_ratio) * 16))
+        p.drawArc(
+            arc_rect,
+            int((150 - math.degrees(rotor_angle)) * 16),
+            int(-260 * max(0.06, spin_ratio) * 16),
+        )
         highlight_angle = rotor_angle
         highlight = QPointF(
             front.x() + math.cos(highlight_angle) * face_rx * 0.91,
@@ -1017,10 +1071,18 @@ class HudMotorArray(QWidget):
         info_y = min(h - 119.0, cy + face_ry * 1.78)
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
         p.setPen(QColor("#638b9b"))
-        p.drawText(QRectF(12, info_y, w - 24, 9), Qt.AlignmentFlag.AlignCenter, "LIVE ELECTRICAL / MECHANICAL OUTPUT")
+        p.drawText(
+            QRectF(12, info_y, w - 24, 9),
+            Qt.AlignmentFlag.AlignCenter,
+            "LIVE ELECTRICAL / MECHANICAL OUTPUT",
+        )
         p.setFont(QFont(mono, 8, QFont.Weight.Bold))
         p.setPen(QColor("#4cebd0"))
-        p.drawText(QRectF(12, info_y + 10, w - 24, 12), Qt.AlignmentFlag.AlignCenter, f"THRUST  {self._total_thrust:.2f} N   /   CURRENT  {self._current:.2f} A")
+        p.drawText(
+            QRectF(12, info_y + 10, w - 24, 12),
+            Qt.AlignmentFlag.AlignCenter,
+            f"THRUST  {self._total_thrust:.2f} N   /   CURRENT  {self._current:.2f} A",
+        )
 
         # Four independently measured ESC channels.
         strip_y = h - 72.0
@@ -1028,7 +1090,11 @@ class HudMotorArray(QWidget):
         p.drawLine(12, strip_y - 8, w - 12, strip_y - 8)
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
         p.setPen(QColor("#688f9f"))
-        p.drawText(QRectF(12, strip_y - 1, w - 24, 9), Qt.AlignmentFlag.AlignLeft, "ESC / FOUR MOTOR CHANNELS")
+        p.drawText(
+            QRectF(12, strip_y - 1, w - 24, 9),
+            Qt.AlignmentFlag.AlignLeft,
+            "ESC / FOUR MOTOR CHANNELS",
+        )
         cell_gap = 5.0
         cell_w = max(24.0, (w - 24.0 - cell_gap * 3) / 4.0)
         for index in range(4):
@@ -1042,10 +1108,18 @@ class HudMotorArray(QWidget):
             p.drawRoundedRect(QRectF(x, y, cell_w, 42), 3, 3)
             p.setFont(QFont(mono, 6, QFont.Weight.Bold))
             p.setPen(QColor("#84aebb"))
-            p.drawText(QRectF(x + 3, y + 4, cell_w - 6, 9), Qt.AlignmentFlag.AlignCenter, f"M{index + 1}")
+            p.drawText(
+                QRectF(x + 3, y + 4, cell_w - 6, 9),
+                Qt.AlignmentFlag.AlignCenter,
+                f"M{index + 1}",
+            )
             p.setFont(QFont(mono, 7, QFont.Weight.Bold))
             p.setPen(color)
-            p.drawText(QRectF(x + 2, y + 15, cell_w - 4, 11), Qt.AlignmentFlag.AlignCenter, f"{self._rpm[index] / 1000.0:.1f}k")
+            p.drawText(
+                QRectF(x + 2, y + 15, cell_w - 4, 11),
+                Qt.AlignmentFlag.AlignCenter,
+                f"{self._rpm[index] / 1000.0:.1f}k",
+            )
             bx, by, bw = x + 4, y + 32, max(4.0, cell_w - 8)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor("#173746"))
