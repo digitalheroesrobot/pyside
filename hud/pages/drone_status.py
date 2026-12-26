@@ -1,24 +1,24 @@
-"""Live drone status dashboard with a central 3D wireframe airframe."""
+"""Live drone status dashboard with the selected GLB rendered as a rotating HUD."""
 
 import math
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from hud.widgets.drone_status_components import (
-    DroneWireframeView,
-    HudDataPanel,
-    HudTelemetryFooter,
-)
+from hud.widgets.drone_model_hud import DroneModelHudView
+from hud.widgets.drone_status_components import HudDataPanel, HudTelemetryFooter
 
 
 class DroneStatusPage(QWidget):
-    """Displays the current simulated vehicle state from DroneCommandPage."""
+    """Displays the selected airframe geometry and current simulated vehicle state."""
 
     def __init__(self, drone_page, parent=None):
         super().__init__(parent)
         self.drone_page = drone_page
         self._build_ui()
+        viewer = self.drone_page.viewer
+        viewer.droneModelsReady.connect(self._sync_airframe_models)
+        viewer.droneSelectionChanged.connect(self.airframe.set_selected_model)
+        self._sync_airframe_models(viewer.drone_models)
         self.drone_page.flightTelemetryUpdated.connect(self.set_telemetry)
         self.set_telemetry(self.drone_page.current_telemetry())
 
@@ -47,7 +47,7 @@ class DroneStatusPage(QWidget):
         root.addLayout(header)
 
         subtitle = QLabel(
-            "AIRFRAME DIGITAL TWIN  /  LIVE FLIGHT STATE  /  SENSOR & PROPULSION TELEMETRY"
+            "SELECTED AIRFRAME GEOMETRY  /  LIVE FLIGHT STATE  /  SENSOR & PROPULSION TELEMETRY"
         )
         subtitle.setStyleSheet(
             "color:#578397;font-size:8px;font-weight:800;letter-spacing:1.1px;"
@@ -73,8 +73,8 @@ class DroneStatusPage(QWidget):
         left.add_bar("throttle", "Throttle demand")
         main.addWidget(left, 0, 0)
 
-        center = HudDataPanel("02 / Airframe wireframe")
-        self.airframe = DroneWireframeView()
+        center = HudDataPanel("02 / Selected airframe geometry")
+        self.airframe = DroneModelHudView()
         center.layout_box.addWidget(self.airframe, 1)
         main.addWidget(center, 0, 1)
 
@@ -107,12 +107,16 @@ class DroneStatusPage(QWidget):
         root.addWidget(self.footer)
 
         note = QLabel(
-            "LIVE DATA SOURCE: AEROS QUADROTOR SIMULATOR  /  NOT CONNECTED TO A PHYSICAL AIRCRAFT"
+            "AIRFRAME: ORIGINAL SELECTED GLB / GEOMETRY-ONLY HUD / SIMULATOR TELEMETRY"
         )
         note.setStyleSheet(
             "color:#466b7d;font-size:7px;font-weight:800;letter-spacing:.8px;"
         )
         root.addWidget(note)
+
+    def _sync_airframe_models(self, models):
+        viewer = self.drone_page.viewer
+        self.airframe.set_models(models, viewer._selected_drone_index)
 
     def set_telemetry(self, data):
         """Update all HUD instruments from one simulator snapshot."""
@@ -145,7 +149,6 @@ class DroneStatusPage(QWidget):
             target.set_value(key, value, unit)
         self.left_panel.set_bar("throttle", float(data.get("throttle_percent", 0)))
         self.right_panel.set_bar("battery_bar", battery)
-        self.airframe.set_telemetry(data)
         for key, value in zip(("x", "y", "z"), pos):
             self.footer.set_value(key, f"{float(value):+.3f}")
         for key, value in zip(("vx", "vy", "vz"), vel):
