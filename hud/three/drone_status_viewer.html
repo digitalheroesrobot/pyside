@@ -5,18 +5,39 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
-#stage{position:absolute;inset:0;overflow:hidden}
-canvas{display:block;width:100%;height:100%;outline:none}
-#hud{position:absolute;inset:0;pointer-events:none;color:#65dff5;font:700 9px 'DejaVu Sans Mono',monospace;letter-spacing:1.3px}
+#stage{position:absolute;inset:0;overflow:hidden;background:transparent}
+canvas{display:block;width:100%;height:100%;outline:none;filter:drop-shadow(0 0 7px #00cfff55)}
+#hud{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:#65dff5;font:700 9px 'DejaVu Sans Mono',monospace;letter-spacing:1.3px}
+#hud:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 5px,#38dfff08 6px 7px);opacity:.55}
+#hud:after{content:"";position:absolute;left:0;right:0;top:-20%;height:18%;background:linear-gradient(180deg,transparent,#24dfff12,transparent);animation:scan 6s linear infinite}
+@keyframes scan{to{top:110%}}
+#halo{position:absolute;left:50%;top:50%;width:min(82%,430px);aspect-ratio:1;transform:translate(-50%,-50%);border:1px solid #25b9df25;border-radius:50%;box-shadow:0 0 30px #00cfff12,inset 0 0 30px #00cfff0b}
+#halo:before{content:"";position:absolute;inset:5%;border:1px dashed #55dcf533;border-radius:50%;animation:orbit 36s linear infinite}
+#halo:after{content:"";position:absolute;inset:13%;border:1px solid #42cde51c;border-radius:50%;clip-path:polygon(0 0,100% 0,100% 36%,96% 36%,96% 4%,4% 4%,4% 96%,96% 96%,96% 64%,100% 64%,100% 100%,0 100%)}
+@keyframes orbit{to{transform:rotate(360deg)}}
+.hud-mark{position:absolute;background:#5eeaff;box-shadow:0 0 8px #00d9ff}
+#cross-v{left:50%;top:9%;height:82%;width:1px;opacity:.13}
+#cross-h{top:50%;left:7%;width:86%;height:1px;opacity:.13}
+#target-dot{position:absolute;left:50%;top:50%;width:4px;height:4px;border-radius:50%;background:#b7f8ff;box-shadow:0 0 9px 3px #00cfff;transform:translate(-50%,-50%)}
+.side-readout{position:absolute;top:40%;width:92px;color:#55d9f2;font-size:8px;line-height:1.9;text-shadow:0 0 7px #00aacc}
+.side-readout.left{left:26px}.side-readout.right{right:26px;text-align:right}
+.side-readout b{display:block;color:#c4f8ff;font-size:12px;letter-spacing:1px}
+#telemetry-line{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);width:45%;height:1px;background:linear-gradient(90deg,transparent,#45dff5aa,transparent)}
+#top span:first-child:before{content:"◈ ";color:#b7f8ff}
+#model{color:#baf7ff;text-shadow:0 0 8px #00cfff}
 .corner{position:absolute;width:34px;height:34px;border-color:#57dff4;border-style:solid;filter:drop-shadow(0 0 5px #24bce9)}
 .tl{top:14px;left:14px;border-width:1px 0 0 1px}.tr{top:14px;right:14px;border-width:1px 1px 0 0}
 .bl{bottom:14px;left:14px;border-width:0 0 1px 1px}.br{bottom:14px;right:14px;border-width:0 1px 1px 0}
 #top{position:absolute;top:20px;left:58px;right:58px;display:flex;justify-content:space-between;color:#8beeff}
 #bottom{position:absolute;bottom:22px;left:58px;right:58px;display:flex;justify-content:space-between;color:#68cce3}
-#reticle{position:absolute;left:50%;top:50%;width:min(74%,360px);aspect-ratio:1;transform:translate(-50%,-50%);border:1px solid #1a8eae55;border-radius:50%;box-shadow:0 0 18px #1388aa22}
-#reticle:before,#reticle:after{content:"";position:absolute;background:#2aabc455}
-#reticle:before{left:50%;top:-8%;height:116%;width:1px}
-#reticle:after{top:50%;left:-8%;width:116%;height:1px}
+#reticle{position:absolute;left:50%;top:50%;width:min(66%,330px);aspect-ratio:1;transform:translate(-50%,-50%);border:1px solid #1a8eae38;border-radius:50%;box-shadow:0 0 25px #1388aa16,inset 0 0 22px #1388aa10}
+#reticle:before,#reticle:after{content:"";position:absolute;background:#2aabc433}
+#reticle:before{left:50%;top:-10%;height:120%;width:1px}
+#reticle:after{top:50%;left:-10%;width:120%;height:1px}
+#reticle i{position:absolute;inset:9%;border:1px dashed #4cd9ee38;border-radius:50%}
+#reticle i:before,#reticle i:after{content:"";position:absolute;background:#72efff;box-shadow:0 0 7px #00cfff}
+#reticle i:before{width:18px;height:1px;left:-9px;top:50%}
+#reticle i:after{width:1px;height:18px;left:50%;top:-9px}
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:#70dff2;background:#030b14;font:800 10px 'DejaVu Sans Mono',monospace;letter-spacing:2px}
 </style>
 </head>
@@ -24,9 +45,12 @@ canvas{display:block;width:100%;height:100%;outline:none}
 <div id="stage"></div>
 <div id="hud">
  <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
- <div id="top"><span>AEROS / AIRFRAME GEOMETRY</span><span id="model">MODEL ACQUISITION</span></div>
- <div id="reticle"></div>
- <div id="bottom"><span>VECTOR MESH / AUTO ROTATION</span><span id="meshCount">-- MESHES</span></div>
+ <div id="halo"></div><i class="hud-mark" id="cross-v"></i><i class="hud-mark" id="cross-h"></i><i id="target-dot"></i>
+ <div id="top"><span>AEROS / AIRFRAME SCAN</span><span id="model">MODEL ACQUISITION</span></div>
+ <div class="side-readout left">GEOMETRY<b>3D / VECTOR</b>SCAN MODE<b>ACTIVE</b></div>
+ <div class="side-readout right">MESH COUNT<b id="meshCount">--</b>ROTATION<b>360° / LOOP</b></div>
+ <div id="reticle"><i></i></div><div id="telemetry-line"></div>
+ <div id="bottom"><span>HOLOGRAPHIC AIRFRAME / AUTO ROTATION</span><span>SYS / NOMINAL</span></div>
 </div>
 <div id="loading">WAITING FOR SELECTED AIRFRAME</div>
 <script>
@@ -52,9 +76,11 @@ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreferenc
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
 renderer.setClearColor(0x000000,0);
 stage.appendChild(renderer.domElement);
+scene.background=null;
 scene.add(new THREE.HemisphereLight(0xb9f5ff,0x071824,2.1));
 const key=new THREE.DirectionalLight(0x7beaff,2.2);key.position.set(4,5,6);scene.add(key);
 const rim=new THREE.DirectionalLight(0x258dff,1.8);rim.position.set(-5,1,-4);scene.add(rim);
+const glow=new THREE.PointLight(0x00cfff,1.8,8);glow.position.set(0,1.8,1.5);scene.add(glow);
 const root=new THREE.Group();scene.add(root);
 const loader=new GLTFLoader();
 let active=null,models=[],selected=-1,meshTotal=0;
@@ -83,11 +109,12 @@ function loadModel(index){
   model.traverse(o=>{
    if(!o.isMesh)return;
    meshTotal++;
-   o.material=new THREE.MeshBasicMaterial({color:0x62e8ff,wireframe:true,transparent:true,opacity:.82,depthWrite:false});
-   const edges=new THREE.EdgesGeometry(o.geometry,18);
-   const outline=new THREE.LineSegments(edges,new THREE.LineBasicMaterial({color:0xb5f8ff,transparent:true,opacity:.9}));
-   outline.renderOrder=3;
-   o.add(outline);
+   o.material=new THREE.MeshBasicMaterial({color:0x32dfff,wireframe:true,transparent:true,opacity:.92,depthWrite:false,blending:THREE.AdditiveBlending});
+   const edges=new THREE.EdgesGeometry(o.geometry,12);
+   const bloom=new THREE.LineSegments(edges,new THREE.LineBasicMaterial({color:0x00aaff,transparent:true,opacity:.24,depthWrite:false,blending:THREE.AdditiveBlending}));
+   bloom.scale.setScalar(1.002);bloom.renderOrder=2;o.add(bloom);
+   const outline=new THREE.LineSegments(edges,new THREE.LineBasicMaterial({color:0xc4fbff,transparent:true,opacity:.96,depthWrite:false,blending:THREE.AdditiveBlending}));
+   outline.renderOrder=3;o.add(outline);
   });
   const span=Math.max(size.x,size.y,size.z,0.1);
   model.scale.setScalar(2.5/span);
@@ -98,7 +125,7 @@ function loadModel(index){
   camera.position.set(distance*.72,distance*.48,distance);
   camera.lookAt(0,0,0);
   document.getElementById('model').textContent=entry.title.toUpperCase();
-  document.getElementById('meshCount').textContent=meshTotal+' MESHES';
+  document.getElementById('meshCount').textContent=String(meshTotal).padStart(2,'0');
   document.getElementById('loading').style.display='none';
  },undefined,error=>{
   document.getElementById('loading').textContent='AIRFRAME LOAD FAILED';
@@ -110,7 +137,7 @@ window.__selectAirframe=loadModel;
 if(window.__pendingModels.length)window.__setAirframeModels(window.__pendingModels,window.__pendingIndex);
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(stage);resize();
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(active)root.rotation.y+=dt*.32;renderer.render(scene,camera);}
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(active){root.rotation.y+=dt*.32;root.rotation.x=Math.sin(clock.elapsedTime*.22)*.035;root.rotation.z=Math.sin(clock.elapsedTime*.16)*.018;}renderer.render(scene,camera);}
 frame();
 </script>
 </body>
