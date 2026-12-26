@@ -801,19 +801,15 @@ class HudMotorArray(QWidget):
         omega = list(motor_omega or ())[:4]
         thrust = list(motor_thrust or ())[:4]
         self._rpm = [
-            abs(float(omega[i])) * 60.0 / (2.0 * math.pi)
-            if i < len(omega) else 0.0
+            abs(float(omega[i])) * 60.0 / (2.0 * math.pi) if i < len(omega) else 0.0
             for i in range(4)
         ]
         self._thrust = [
-            max(0.0, float(thrust[i])) if i < len(thrust) else 0.0
-            for i in range(4)
+            max(0.0, float(thrust[i])) if i < len(thrust) else 0.0 for i in range(4)
         ]
         self._armed = bool(armed)
         self._throttle = max(0.0, min(100.0, float(throttle_percent)))
-        self._max_rpm = max(
-            1.0, abs(float(max_rotor_speed)) * 60.0 / (2.0 * math.pi)
-        )
+        self._max_rpm = max(1.0, abs(float(max_rotor_speed)) * 60.0 / (2.0 * math.pi))
         bus = electrical or {}
         self._voltage = float(bus.get("voltage_v", 0.0))
         self._current = float(bus.get("current_a", 0.0))
@@ -847,11 +843,17 @@ class HudMotorArray(QWidget):
         # Header and operational state.
         p.setFont(QFont(mono, 7, QFont.Weight.Bold))
         p.setPen(QColor("#9bc7d3"))
-        p.drawText(QRectF(11, 8, w - 22, 11), Qt.AlignmentFlag.AlignLeft,
-                   "AEROS  /  PROPULSION SYSTEM")
+        p.drawText(
+            QRectF(11, 8, w - 22, 11),
+            Qt.AlignmentFlag.AlignLeft,
+            "AEROS  /  PROPULSION SYSTEM",
+        )
         p.setPen(cyan)
-        p.drawText(QRectF(11, 21, w - 22, 11), Qt.AlignmentFlag.AlignLeft,
-                   "SYSTEM ARMED" if self._armed else "SYSTEM SAFE")
+        p.drawText(
+            QRectF(11, 21, w - 22, 11),
+            Qt.AlignmentFlag.AlignLeft,
+            "SYSTEM ARMED" if self._armed else "SYSTEM SAFE",
+        )
         p.setPen(QPen(line, 1))
         p.drawLine(10, 38, w - 10, 38)
 
@@ -872,12 +874,16 @@ class HudMotorArray(QWidget):
             p.drawRoundedRect(QRectF(x, y, box_w, 29), 3, 3)
             p.setFont(QFont(mono, 5, QFont.Weight.Bold))
             p.setPen(muted)
-            p.drawText(QRectF(x + 6, y + 3, box_w - 12, 8),
-                       Qt.AlignmentFlag.AlignLeft, label)
+            p.drawText(
+                QRectF(x + 6, y + 3, box_w - 12, 8), Qt.AlignmentFlag.AlignLeft, label
+            )
             p.setFont(QFont(mono, 10, QFont.Weight.Bold))
             p.setPen(QColor(color))
-            p.drawText(QRectF(x + 6, y + 12, box_w - 12, 14),
-                       Qt.AlignmentFlag.AlignLeft, f"{value} {unit}")
+            p.drawText(
+                QRectF(x + 6, y + 12, box_w - 12, 14),
+                Qt.AlignmentFlag.AlignLeft,
+                f"{value} {unit}",
+            )
 
         # Orthographic 2D motor cutaway: no perspective, shading, or 3D illusion.
         # Fixed stator teeth and copper windings surround the independently rotating rotor.
@@ -895,10 +901,18 @@ class HudMotorArray(QWidget):
             ux, uy = math.cos(angle), math.sin(angle)
             inner = radius * 0.79
             outer = radius * 1.18
-            p.setPen(QPen(QColor("#5d8190"), 3.0, Qt.PenStyle.SolidLine,
-                          Qt.PenCapStyle.SquareCap))
-            p.drawLine(QPointF(cx + ux * inner, cy + uy * inner),
-                       QPointF(cx + ux * outer, cy + uy * outer))
+            p.setPen(
+                QPen(
+                    QColor("#5d8190"),
+                    3.0,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.SquareCap,
+                )
+            )
+            p.drawLine(
+                QPointF(cx + ux * inner, cy + uy * inner),
+                QPointF(cx + ux * outer, cy + uy * outer),
+            )
             coil_x, coil_y = cx + ux * radius * 1.08, cy + uy * radius * 1.08
             p.setPen(QPen(QColor("#d58a4d"), 1.5))
             p.setBrush(Qt.BrushStyle.NoBrush)
@@ -912,10 +926,18 @@ class HudMotorArray(QWidget):
         for index in range(8):
             angle = rotor_angle + index * math.tau / 8.0
             ux, uy = math.cos(angle), math.sin(angle)
-            p.setPen(QPen(QColor("#5ad9ee") if index % 2 == 0 else QColor("#367c9a"),
-                          4.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-            p.drawLine(QPointF(cx + ux * radius * 0.53, cy + uy * radius * 0.53),
-                       QPointF(cx + ux * radius * 0.70, cy + uy * radius * 0.70))
+            p.setPen(
+                QPen(
+                    QColor("#5ad9ee") if index % 2 == 0 else QColor("#367c9a"),
+                    4.0,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                )
+            )
+            p.drawLine(
+                QPointF(cx + ux * radius * 0.53, cy + uy * radius * 0.53),
+                QPointF(cx + ux * radius * 0.70, cy + uy * radius * 0.70),
+            )
 
         # Inner stator aperture, shaft and center bearing.
         p.setPen(QPen(QColor("#8bc9d5"), 1.2))
@@ -925,31 +947,49 @@ class HudMotorArray(QWidget):
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawEllipse(QPointF(cx, cy), radius * 0.20, radius * 0.20)
         p.setPen(QPen(QColor("#e0fbff"), 1.0))
-        p.drawLine(QPointF(cx - radius * 0.13, cy),
-                   QPointF(cx + radius * 0.13, cy))
-        p.drawLine(QPointF(cx, cy - radius * 0.13),
-                   QPointF(cx, cy + radius * 0.13))
+        p.drawLine(QPointF(cx - radius * 0.13, cy), QPointF(cx + radius * 0.13, cy))
+        p.drawLine(QPointF(cx, cy - radius * 0.13), QPointF(cx, cy + radius * 0.13))
 
         # Rotation direction, tachometer arc and index marker.
         p.setPen(QPen(cyan, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        p.drawArc(QRectF(cx - radius * 1.40, cy - radius * 1.40,
-                         radius * 2.80, radius * 2.80),
-                  35 * 16, int(-285 * max(0.04, ratio) * 16))
+        p.drawArc(
+            QRectF(
+                cx - radius * 1.40, cy - radius * 1.40, radius * 2.80, radius * 2.80
+            ),
+            35 * 16,
+            int(-285 * max(0.04, ratio) * 16),
+        )
         marker_angle = rotor_angle - math.pi / 2.0
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(cyan)
-        p.drawEllipse(QPointF(cx + math.cos(marker_angle) * radius * 1.40,
-                              cy + math.sin(marker_angle) * radius * 1.40), 3.0, 3.0)
+        p.drawEllipse(
+            QPointF(
+                cx + math.cos(marker_angle) * radius * 1.40,
+                cy + math.sin(marker_angle) * radius * 1.40,
+            ),
+            3.0,
+            3.0,
+        )
 
         # Engineering labels and leader lines.
         p.setFont(QFont(mono, 5, QFont.Weight.Bold))
         p.setPen(QColor("#d58a4d"))
-        p.drawText(QRectF(10, cy - 5, max(34.0, cx - radius * 1.5 - 12), 10),
-                   Qt.AlignmentFlag.AlignLeft, "STATOR")
+        p.drawText(
+            QRectF(10, cy - 5, max(34.0, cx - radius * 1.5 - 12), 10),
+            Qt.AlignmentFlag.AlignLeft,
+            "STATOR",
+        )
         p.setPen(QColor("#62d9ec"))
-        p.drawText(QRectF(cx + radius * 1.5 + 3, cy - 5,
-                          max(30.0, w - (cx + radius * 1.5) - 12), 10),
-                   Qt.AlignmentFlag.AlignLeft, "ROTOR")
+        p.drawText(
+            QRectF(
+                cx + radius * 1.5 + 3,
+                cy - 5,
+                max(30.0, w - (cx + radius * 1.5) - 12),
+                10,
+            ),
+            Qt.AlignmentFlag.AlignLeft,
+            "ROTOR",
+        )
 
         # Motor cutaway legend and live thrust.
         legend_y = min(h - 111.0, cy + radius * 1.52)
@@ -957,16 +997,24 @@ class HudMotorArray(QWidget):
         p.drawLine(11, legend_y - 3, w - 11, legend_y - 3)
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
         p.setPen(QColor("#d58a4d"))
-        p.drawText(QRectF(12, legend_y + 1, w * 0.46, 10),
-                   Qt.AlignmentFlag.AlignLeft, "FIXED / WINDINGS")
+        p.drawText(
+            QRectF(12, legend_y + 1, w * 0.46, 10),
+            Qt.AlignmentFlag.AlignLeft,
+            "FIXED / WINDINGS",
+        )
         p.setPen(QColor("#62d9ec"))
-        p.drawText(QRectF(w * 0.51, legend_y + 1, w * 0.46 - 12, 10),
-                   Qt.AlignmentFlag.AlignLeft, "ROTATING / BELL")
+        p.drawText(
+            QRectF(w * 0.51, legend_y + 1, w * 0.46 - 12, 10),
+            Qt.AlignmentFlag.AlignLeft,
+            "ROTATING / BELL",
+        )
         p.setFont(QFont(mono, 8, QFont.Weight.Bold))
         p.setPen(QColor("#4cebd0"))
-        p.drawText(QRectF(12, legend_y + 13, w - 24, 13),
-                   Qt.AlignmentFlag.AlignCenter,
-                   f"TOTAL THRUST  {self._total_thrust:.2f} N")
+        p.drawText(
+            QRectF(12, legend_y + 13, w - 24, 13),
+            Qt.AlignmentFlag.AlignCenter,
+            f"TOTAL THRUST  {self._total_thrust:.2f} N",
+        )
 
         # Four independent ESC channels with proportional output bars.
         strip_y = h - 72.0
@@ -974,8 +1022,11 @@ class HudMotorArray(QWidget):
         p.drawLine(11, strip_y - 6, w - 11, strip_y - 6)
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
         p.setPen(muted)
-        p.drawText(QRectF(12, strip_y, w - 24, 9),
-                   Qt.AlignmentFlag.AlignLeft, "ESC TELEMETRY  /  FOUR CHANNELS")
+        p.drawText(
+            QRectF(12, strip_y, w - 24, 9),
+            Qt.AlignmentFlag.AlignLeft,
+            "ESC TELEMETRY  /  FOUR CHANNELS",
+        )
         cell_gap = 5.0
         cell_w = (w - 24.0 - cell_gap * 3) / 4.0
         for index in range(4):
@@ -989,12 +1040,18 @@ class HudMotorArray(QWidget):
             p.drawRoundedRect(QRectF(x, y, cell_w, 42), 3, 3)
             p.setFont(QFont(mono, 6, QFont.Weight.Bold))
             p.setPen(muted)
-            p.drawText(QRectF(x + 2, y + 4, cell_w - 4, 9),
-                       Qt.AlignmentFlag.AlignCenter, f"M{index + 1}")
+            p.drawText(
+                QRectF(x + 2, y + 4, cell_w - 4, 9),
+                Qt.AlignmentFlag.AlignCenter,
+                f"M{index + 1}",
+            )
             p.setFont(QFont(mono, 7, QFont.Weight.Bold))
             p.setPen(color)
-            p.drawText(QRectF(x + 1, y + 15, cell_w - 2, 11),
-                       Qt.AlignmentFlag.AlignCenter, f"{self._rpm[index] / 1000.0:.1f}k")
+            p.drawText(
+                QRectF(x + 1, y + 15, cell_w - 2, 11),
+                Qt.AlignmentFlag.AlignCenter,
+                f"{self._rpm[index] / 1000.0:.1f}k",
+            )
             bx, by, bw = x + 4, y + 32, max(4.0, cell_w - 8)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor("#173746"))
@@ -1004,7 +1061,9 @@ class HudMotorArray(QWidget):
 
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
         p.setPen(muted)
-        p.drawText(QRectF(12, h - 12, w - 24, 9),
-                   Qt.AlignmentFlag.AlignLeft,
-                   f"THROTTLE {self._throttle:.0f}%   /   {'ARMED' if self._armed else 'SAFE'}")
+        p.drawText(
+            QRectF(12, h - 12, w - 24, 9),
+            Qt.AlignmentFlag.AlignLeft,
+            f"THROTTLE {self._throttle:.0f}%   /   {'ARMED' if self._armed else 'SAFE'}",
+        )
         p.end()
