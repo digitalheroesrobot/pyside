@@ -182,11 +182,25 @@ class CircularGauge(QWidget):
         self.unit = unit
         self.maximum = max(float(maximum), 0.001)
         self.value = float(value)
+        self._target_value = self.value
+        self._animation_timer = QTimer(self)
+        self._animation_timer.setInterval(16)
+        self._animation_timer.timeout.connect(self._advance_value)
         self.setMinimumSize(112, 112)
         self.setMaximumHeight(170)
 
     def set_value(self, value):
-        self.value = max(0.0, min(self.maximum, float(value)))
+        self._target_value = max(0.0, min(self.maximum, float(value)))
+        if not self._animation_timer.isActive():
+            self._animation_timer.start()
+
+    def _advance_value(self):
+        delta = self._target_value - self.value
+        if abs(delta) < 0.08:
+            self.value = self._target_value
+            self._animation_timer.stop()
+        else:
+            self.value += delta * 0.24
         self.update()
 
     def paintEvent(self, event):
