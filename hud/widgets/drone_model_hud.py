@@ -3,6 +3,7 @@
 import json
 
 from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 try:
@@ -24,8 +25,9 @@ class DroneModelHudView(QFrame):
         self._selected_index = 0
         self.setMinimumSize(420, 350)
         self.setObjectName("DroneModelHudView")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setStyleSheet(
-            "QFrame#DroneModelHudView{background:#030b14;border:1px solid #17465a;border-radius:5px;}"
+            "QFrame#DroneModelHudView{background:transparent;border:0;}"
         )
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -39,6 +41,9 @@ class DroneModelHudView(QFrame):
             layout.addWidget(fallback)
             return
         self.web = QWebEngineView(self)
+        self.web.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.web.setStyleSheet("background:transparent;border:0;")
+        self.web.page().setBackgroundColor(QColor(0, 0, 0, 0))
         self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         settings = self.web.settings()
         settings.setAttribute(
