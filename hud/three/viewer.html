@@ -393,7 +393,7 @@ function updateDroneTracking(dt){
  const target={cx,cy,width:Math.max(310,Math.min(w*.78,radiusPx*2.7)),height:Math.max(174,Math.min(h*.72,radiusPx*2.05))};
  if(!droneTrackFilter)droneTrackFilter={...target};
  else{
-  const alpha=1-Math.exp(-Math.max(0,Math.min(dt,.05))/.28);
+  const alpha=1-Math.exp(-Math.max(0,Math.min(dt,.05))/.025);
   for(const key of ['cx','cy','width','height'])droneTrackFilter[key]+=(target[key]-droneTrackFilter[key])*alpha;
  }
  const q=droneTrackFilter;
