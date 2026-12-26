@@ -685,6 +685,13 @@ class DroneCommandPage(QWidget):
             "velocity": tuple(state.velocity),
             "euler": tuple(state.euler),
             "motor_omega": tuple(state.motor_omega),
+            "motor_thrust": tuple(state.motor_thrust),
+            "max_rotor_speed": float(self.simulator.p.max_rotor_speed),
+            "electrical": {
+                "voltage_v": float(self._battery_state.terminal_voltage_v),
+                "current_a": float(self._battery_state.current_a),
+                "power_w": float(self._battery_state.power_w),
+            },
             "armed": self._armed,
             "flight_mode": self._flight_mode,
             "throttle_percent": self.throttle.value()
