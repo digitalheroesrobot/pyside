@@ -67,9 +67,12 @@ class CircularRadar(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, False)
         self._angle = 0.0
         self._contacts = [
-            (0.22, 0.68, 0.95), (0.70, 0.30, 0.78),
-            (0.78, 0.72, 0.62), (0.43, 0.22, 0.55),
-            (0.34, 0.82, 0.38), (0.61, 0.56, 0.88),
+            (0.22, 0.68, 0.95),
+            (0.70, 0.30, 0.78),
+            (0.78, 0.72, 0.62),
+            (0.43, 0.22, 0.55),
+            (0.34, 0.82, 0.38),
+            (0.61, 0.56, 0.88),
         ]
         self._range_nm = 8.0
         self._timer = QTimer(self)
@@ -79,9 +82,11 @@ class CircularRadar(QWidget):
     def set_contacts(self, contacts):
         """Set contacts as normalized (x, y, intensity) tuples in the 0..1 range."""
         self._contacts = [
-            (max(0.0, min(1.0, float(x))),
-             max(0.0, min(1.0, float(y))),
-             max(0.0, min(1.0, float(power))))
+            (
+                max(0.0, min(1.0, float(x))),
+                max(0.0, min(1.0, float(y))),
+                max(0.0, min(1.0, float(power))),
+            )
             for x, y, power in contacts
         ]
         self.update()
@@ -109,6 +114,7 @@ class CircularRadar(QWidget):
         painter.drawEllipse(center, radius, radius)
 
         from PySide6.QtGui import QPainterPath, QPolygonF
+
         path = QPainterPath()
         path.addEllipse(scope)
         painter.save()
@@ -122,7 +128,9 @@ class CircularRadar(QWidget):
             painter.drawEllipse(center, r, r)
             painter.setPen(QColor("#67977a"))
             painter.setFont(QFont("Monospace", 7, QFont.Weight.DemiBold))
-            painter.drawText(QPointF(cx + 5, cy - r + 12), f"{self._range_nm * fraction:g}")
+            painter.drawText(
+                QPointF(cx + 5, cy - r + 12), f"{self._range_nm * fraction:g}"
+            )
 
         # Azimuth spokes and compass bearings.
         for bearing in range(0, 360, 30):
@@ -131,8 +139,13 @@ class CircularRadar(QWidget):
             outer = radius
             p1 = QPointF(cx + math.cos(angle) * inner, cy + math.sin(angle) * inner)
             p2 = QPointF(cx + math.cos(angle) * outer, cy + math.sin(angle) * outer)
-            painter.setPen(QPen(QColor("#285a48" if bearing % 90 else "#39785b"),
-                                1.0, Qt.PenStyle.DotLine if bearing % 90 else Qt.PenStyle.SolidLine))
+            painter.setPen(
+                QPen(
+                    QColor("#285a48" if bearing % 90 else "#39785b"),
+                    1.0,
+                    Qt.PenStyle.DotLine if bearing % 90 else Qt.PenStyle.SolidLine,
+                )
+            )
             painter.drawLine(p1, p2)
 
         # Fine azimuth ticks around the perimeter.
@@ -141,8 +154,9 @@ class CircularRadar(QWidget):
             major = bearing % 30 == 0
             r1 = radius - (10 if major else 4)
             r2 = radius
-            painter.setPen(QPen(QColor("#70a889" if major else "#37634e"),
-                                1.4 if major else 0.7))
+            painter.setPen(
+                QPen(QColor("#70a889" if major else "#37634e"), 1.4 if major else 0.7)
+            )
             painter.drawLine(
                 QPointF(cx + math.cos(angle) * r1, cy + math.sin(angle) * r1),
                 QPointF(cx + math.cos(angle) * r2, cy + math.sin(angle) * r2),
@@ -189,10 +203,14 @@ class CircularRadar(QWidget):
             painter.drawText(QPointF(px + 7, py - 6), f"T{index:02d}")
 
         # Ownship symbol at the center.
-        ownship = QPolygonF([
-            QPointF(cx, cy - 10), QPointF(cx - 6, cy + 7),
-            QPointF(cx, cy + 3), QPointF(cx + 6, cy + 7),
-        ])
+        ownship = QPolygonF(
+            [
+                QPointF(cx, cy - 10),
+                QPointF(cx - 6, cy + 7),
+                QPointF(cx, cy + 3),
+                QPointF(cx + 6, cy + 7),
+            ]
+        )
         painter.setPen(QPen(QColor("#d8fff0"), 1.3))
         painter.setBrush(QColor("#64f5c0"))
         painter.drawPolygon(ownship)
@@ -206,14 +224,24 @@ class CircularRadar(QWidget):
         painter.drawEllipse(center, radius, radius)
         painter.setPen(QColor("#c0e9ce"))
         painter.setFont(QFont("Monospace", 9, QFont.Weight.Bold))
-        for label, dx, dy in (("N", 0, -radius - 13), ("E", radius + 13, 3),
-                              ("S", 0, radius + 17), ("W", -radius - 13, 3)):
-            painter.drawText(QRectF(cx + dx - 9, cy + dy - 7, 18, 14),
-                             Qt.AlignmentFlag.AlignCenter, label)
+        for label, dx, dy in (
+            ("N", 0, -radius - 13),
+            ("E", radius + 13, 3),
+            ("S", 0, radius + 17),
+            ("W", -radius - 13, 3),
+        ):
+            painter.drawText(
+                QRectF(cx + dx - 9, cy + dy - 7, 18, 14),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
         painter.setPen(QColor("#80b995"))
         painter.setFont(QFont("Monospace", 7, QFont.Weight.Bold))
-        painter.drawText(QRectF(cx - 70, cy + radius + 25, 140, 12),
-                         Qt.AlignmentFlag.AlignCenter, "PPI  /  RELATIVE BEARING")
+        painter.drawText(
+            QRectF(cx - 70, cy + radius + 25, 140, 12),
+            Qt.AlignmentFlag.AlignCenter,
+            "PPI  /  RELATIVE BEARING",
+        )
         painter.end()
 
 

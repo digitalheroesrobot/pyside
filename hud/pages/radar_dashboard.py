@@ -46,14 +46,18 @@ class RadarDashboardPage(QWidget):
         header = QHBoxLayout()
         heading = QVBoxLayout()
         heading.addWidget(self._label("AEROS  /  TACTICAL RADAR SYSTEM", "#d5f5df", 18))
-        heading.addWidget(self._label(
-            "SURVEILLANCE PPI  /  AIR TRACKING  /  SENSOR FUSION", "#668b75", 8
-        ))
+        heading.addWidget(
+            self._label(
+                "SURVEILLANCE PPI  /  AIR TRACKING  /  SENSOR FUSION", "#668b75", 8
+            )
+        )
         header.addLayout(heading)
         header.addStretch()
         header.addWidget(self._label("● RADAR ONLINE", "#70f5a4", 9))
         header.addSpacing(14)
-        header.addWidget(self._label("SIMULATION  |  NOT LIVE SENSOR DATA", "#e8b86d", 8))
+        header.addWidget(
+            self._label("SIMULATION  |  NOT LIVE SENSOR DATA", "#e8b86d", 8)
+        )
         root.addLayout(header)
 
         main = QGridLayout()
@@ -61,7 +65,9 @@ class RadarDashboardPage(QWidget):
         main.setVerticalSpacing(9)
         root.addLayout(main, 1)
 
-        scope_panel = HudSection("01 / Primary surveillance scope", "PPI  ·  8.0 NM RANGE  ·  NORTH-UP")
+        scope_panel = HudSection(
+            "01 / Primary surveillance scope", "PPI  ·  8.0 NM RANGE  ·  NORTH-UP"
+        )
         scope_panel.setStyleSheet("""
             QFrame#RadarHudSection {
                 background:#06110e;
@@ -87,7 +93,9 @@ class RadarDashboardPage(QWidget):
         scope_panel.body_layout.addLayout(scope_bottom)
         main.addWidget(scope_panel, 0, 0, 2, 2)
 
-        tracks_panel = HudSection("02 / Track management", "IDENTIFIED RETURNS  ·  SIMULATED")
+        tracks_panel = HudSection(
+            "02 / Track management", "IDENTIFIED RETURNS  ·  SIMULATED"
+        )
         self.track_rows = []
         for track, bearing, range_nm, speed, state in (
             ("T01", "032°", "2.4", "084 KT", "HOSTILE?"),
@@ -101,12 +109,23 @@ class RadarDashboardPage(QWidget):
             top = QHBoxLayout()
             top.addWidget(self._label(track, "#b8f4ca", 9))
             top.addStretch()
-            state_color = "#f1b46c" if "?" in state else "#82dba0" if state == "FRIENDLY" else "#b5d6c0"
+            state_color = (
+                "#f1b46c"
+                if "?" in state
+                else "#82dba0"
+                if state == "FRIENDLY"
+                else "#b5d6c0"
+            )
             top.addWidget(self._label(state, state_color, 7))
             row.addLayout(top)
-            row.addWidget(self._label(
-                f"BRG {bearing}     RNG {range_nm} NM     SPD {speed}", "#779986", 7, False
-            ))
+            row.addWidget(
+                self._label(
+                    f"BRG {bearing}     RNG {range_nm} NM     SPD {speed}",
+                    "#779986",
+                    7,
+                    False,
+                )
+            )
             tracks_panel.body_layout.addLayout(row)
             self.track_rows.append(row)
         tracks_panel.body_layout.addStretch()
@@ -126,7 +145,9 @@ class RadarDashboardPage(QWidget):
         flight_panel.body_layout.addLayout(gauges)
         main.addWidget(flight_panel, 1, 2, 1, 1)
 
-        bottom_panel = HudSection("04 / Sensor and system data", "TREND HISTORY  ·  SIMULATED STREAM")
+        bottom_panel = HudSection(
+            "04 / Sensor and system data", "TREND HISTORY  ·  SIMULATED STREAM"
+        )
         trend_row = QHBoxLayout()
         self.altitude_trend = MiniTrend("ALTITUDE", "#70e6a0")
         self.speed_trend = MiniTrend("VELOCITY", "#8bd6b0")
@@ -146,9 +167,15 @@ class RadarDashboardPage(QWidget):
         main.addWidget(bottom_panel, 2, 0, 1, 3)
 
         footer = QHBoxLayout()
-        footer.addWidget(self._label("AEROS TACTICAL DISPLAY  /  PPI SURVEILLANCE", "#496c57", 7))
+        footer.addWidget(
+            self._label("AEROS TACTICAL DISPLAY  /  PPI SURVEILLANCE", "#496c57", 7)
+        )
         footer.addStretch()
-        footer.addWidget(self._label("ALL CONTACTS AND TELEMETRY ARE DEMONSTRATION DATA", "#496c57", 7))
+        footer.addWidget(
+            self._label(
+                "ALL CONTACTS AND TELEMETRY ARE DEMONSTRATION DATA", "#496c57", 7
+            )
+        )
         root.addLayout(footer)
 
     def _update_demo_data(self):
