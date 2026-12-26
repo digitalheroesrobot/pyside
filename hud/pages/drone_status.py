@@ -91,13 +91,13 @@ class DroneStatusPage(QWidget):
         left.layout_box.addWidget(self.communication)
         main.addWidget(left, 0, 0)
 
-        center = HudDataPanel("02 / Selected airframe geometry")
+        center = HudDataPanel("02 / Electric propulsion engine")
         center.setMinimumWidth(0)
-        self.airframe = DroneModelHudView()
-        center.layout_box.addWidget(self.airframe, 1)
+        self.motor_array = HudMotorArray()
+        center.layout_box.addWidget(self.motor_array, 1)
         main.addWidget(center, 0, 1)
 
-        right = HudDataPanel("03 / Propulsion & power")
+        right = HudDataPanel("03 / Airframe & power")
         right.setMinimumWidth(0)
         self.right_panel = right
         for key, label, unit in (
@@ -107,13 +107,13 @@ class DroneStatusPage(QWidget):
         ):
             right.add_value(key, label, "--", unit)
         right.add_bar("battery_bar", "Battery reserve")
-        motor_title = QLabel("05 / PROPULSION SYSTEM")
-        motor_title.setStyleSheet(
+        airframe_title = QLabel("AIRFRAME MODEL")
+        airframe_title.setStyleSheet(
             "color:#70dff2;font-size:8px;font-weight:900;letter-spacing:1px;padding-top:7px;"
         )
-        right.layout_box.addWidget(motor_title)
-        self.motor_array = HudMotorArray()
-        right.layout_box.addWidget(self.motor_array, 1)
+        right.layout_box.addWidget(airframe_title)
+        self.airframe = DroneModelHudView()
+        right.layout_box.addWidget(self.airframe, 1)
         main.addWidget(right, 0, 2)
 
         signal_row = QHBoxLayout()
