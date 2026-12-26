@@ -55,11 +55,15 @@ class DroneStatusPage(QWidget):
         root.addWidget(subtitle)
 
         main = QGridLayout()
-        main.setHorizontalSpacing(9)
+        main.setHorizontalSpacing(7)
         main.setVerticalSpacing(9)
+        main.setColumnStretch(0, 2)
+        main.setColumnStretch(1, 6)
+        main.setColumnStretch(2, 2)
         root.addLayout(main, 1)
 
         left = HudDataPanel("01 / Flight dynamics")
+        left.setMinimumWidth(0)
         self.left_panel = left
         for key, label, unit in (
             ("altitude", "Altitude", "M"),
@@ -74,11 +78,13 @@ class DroneStatusPage(QWidget):
         main.addWidget(left, 0, 0)
 
         center = HudDataPanel("02 / Selected airframe geometry")
+        center.setMinimumWidth(0)
         self.airframe = DroneModelHudView()
         center.layout_box.addWidget(self.airframe, 1)
         main.addWidget(center, 0, 1)
 
         right = HudDataPanel("03 / Propulsion & power")
+        right.setMinimumWidth(0)
         self.right_panel = right
         for key, label, unit in (
             ("motor1", "Motor 01", "RPM"),
