@@ -108,7 +108,7 @@ class RadarDashboardPage(QWidget):
         scope_layout.addLayout(scope_info)
         self.radar = CircularRadar()
         self.radar.setMinimumSize(440, 440)
-        scope_layout.addWidget(self.radar, 1, alignment=0x84)
+        scope_layout.addWidget(self.radar, 1)
         scope_footer = QHBoxLayout()
         scope_footer.addWidget(self._label("OWN POSITION  ▲", "#8be5a0", 7))
         scope_footer.addStretch()
