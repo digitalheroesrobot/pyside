@@ -141,7 +141,48 @@ const AEROS_MARKUP = `
   ${DATA_MARKUP}
 </div>`;
 
-const TRACKING_GRAPHICS = Object.freeze({
+
+const THERMAL_MARKUP = `
+<div class="track-frame">
+  <svg class="thermal-overlay" viewBox="0 0 512 512" preserveAspectRatio="none" role="presentation" aria-hidden="true">
+    <g>
+      <path class="hot" d="M24 74H488M24 74V92M488 74V92"/>
+      <path class="soft" d="M24 82H105M407 82H488M24 430H488"/>
+      <path d="M24 74V116M488 74V116M24 430V398M488 430V398"/>
+      <path class="soft" d="M64 74v8M104 74v5M144 74v8M184 74v5M224 74v8M264 74v5M304 74v8M344 74v5M384 74v8M424 74v5M464 74v8"/>
+      <path class="dash" d="M256 106V406M78 256H434"/>
+      <path class="gate" d="M166 158V190M166 158H198M346 158H314M346 158V190M166 354V322M166 354H198M346 354H314M346 354V322"/>
+      <path class="soft" d="M180 174H332M180 338H332M180 174V338M332 174V338"/>
+      <path class="hot" d="M256 206V239M256 273V306M206 256H239M273 256H306"/>
+      <circle class="soft dash" cx="256" cy="256" r="68"/>
+      <circle class="center" cx="256" cy="256" r="3"/>
+      <path class="soft" d="M256 132v13M256 367v13M132 256h13M367 256h13"/>
+      <path d="M256 124l-5 8h10zM256 388l-5-8h10z"/>
+      <path class="soft" d="M24 130h20M24 174h12M24 218h20M24 262h12M24 306h20M24 350h12"/>
+      <path class="soft" d="M488 130h-20M488 174h-12M488 218h-20M488 262h-12M488 306h-20M488 350h-12"/>
+      <path class="hot" d="M24 454H488"/>
+    </g>
+  </svg>
+  <div class="thermal-left">
+    <div>AZ <span data-thermal-az>+000.0°</span></div>
+    <div>EL <span data-thermal-el>+00.0°</span></div>
+    <div class="muted">SENSOR / IR-W</div>
+    <div class="muted">TRACK / AUTO</div>
+  </div>
+  <div class="thermal-readout">
+    <div class="label">EO / IR SENSOR</div>
+    <div>ALT <span class="value" data-thermal-alt>0.00</span> M</div>
+    <div>SPD <span class="value" data-thermal-speed>0.00</span> M/S</div>
+    <div>LOCK <span class="value">ACTIVE</span></div>
+  </div>
+  <div class="thermal-bottom">
+    <span class="active">THERMAL / WHITE-HOT</span>
+    <span>GIMBAL TRACK</span>
+    <span>VIDEO / LIVE</span>
+  </div>
+  ${DATA_MARKUP}
+</div>`;
+\nconst TRACKING_GRAPHICS = Object.freeze({
   classic: CLASSIC_MARKUP,
   digital: DIGITAL_MARKUP,
   aeros: AEROS_MARKUP
@@ -191,7 +232,7 @@ export class TrackingHud {
     else this.velocity = value;
     const node = this.component?.querySelector(`[data-readout="${key}"]`);
     if (node) node.textContent = value;
-    this.updateAerosTelemetry();
+    this.updateAerosTelemetry();\n    this.updateThermalTelemetry();
   }
 
   updateAerosTelemetry() {
@@ -204,6 +245,21 @@ export class TrackingHud {
     const v = extract(this.velocity);
     const altitude = this.component.querySelector("[data-aeros-alt]");
     const speed = this.component.querySelector("[data-aeros-speed]");
+    if (altitude && p.length >= 3) altitude.textContent = Math.max(0, p[2]).toFixed(2);
+    if (speed && v.length >= 3) speed.textContent = Math.hypot(v[0], v[1], v[2]).toFixed(2);
+  }
+
+
+  updateThermalTelemetry() {
+    if (!this.component) return;
+    const extract = value => {
+      const matches = [...String(value).matchAll(/:\\s*([+-]?\\d+(?:\\.\\d+)?)/g)];
+      return matches.slice(0, 3).map(match => Number(match[1]));
+    };
+    const p = extract(this.position);
+    const v = extract(this.velocity);
+    const altitude = this.component.querySelector("[data-thermal-alt]");
+    const speed = this.component.querySelector("[data-thermal-speed]");
     if (altitude && p.length >= 3) altitude.textContent = Math.max(0, p[2]).toFixed(2);
     if (speed && v.length >= 3) speed.textContent = Math.hypot(v[0], v[1], v[2]).toFixed(2);
   }
