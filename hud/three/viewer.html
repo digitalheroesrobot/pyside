@@ -12,27 +12,6 @@ header{display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #2
 #stage{position:relative;min-height:0;overflow:hidden}#stage>canvas{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;outline:none}#toolbar{display:flex;align-items:center;gap:5px;pointer-events:auto}#loading{z-index:5}
 #overlay{position:absolute;inset:0;pointer-events:none}
 #droneTrackingHud{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;font-family:Inter,'Segoe UI',sans-serif;color:#e2f4cf}
-#trackFrame{position:absolute;display:none;border:1px solid rgba(76,225,245,.20);background:linear-gradient(135deg,rgba(28,219,255,.035),transparent 24%,transparent 76%,rgba(28,219,255,.035));filter:drop-shadow(0 0 7px rgba(36,220,255,.20))}
-.trackCorner{position:absolute;width:25px;height:25px;border-color:#54edff;border-style:solid;filter:drop-shadow(0 0 5px rgba(65,231,255,.9))}
-.trackCorner.tl{left:-1px;top:-1px;border-width:2px 0 0 2px}.trackCorner.tr{right:-1px;top:-1px;border-width:2px 2px 0 0}
-.trackCorner.bl{left:-1px;bottom:-1px;border-width:0 0 2px 2px}.trackCorner.br{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
-#trackReticle{position:absolute;left:50%;top:50%;width:62px;height:62px;transform:translate(-50%,-50%);display:block;filter:drop-shadow(0 0 7px rgba(65,239,255,.8))}
-.reticleRing{position:absolute;inset:9px;border:1px solid rgba(83,239,255,.95);border-radius:50%}
-.reticleRing:before{content:'';position:absolute;inset:7px;border:1px dashed rgba(83,239,255,.72);border-radius:50%}
-.reticleDiamond{position:absolute;left:25px;top:25px;width:12px;height:12px;border:1.5px solid #f7fbff;transform:rotate(45deg);background:rgba(61,235,255,.22);box-shadow:0 0 9px rgba(65,239,255,.9)}
-.reticleTick{position:absolute;background:#64f2ff;opacity:1;box-shadow:0 0 5px rgba(65,239,255,.9)}
-.reticleTick.top,.reticleTick.bottom{width:1px;height:10px;left:30px}.reticleTick.top{top:0}.reticleTick.bottom{bottom:0}
-.reticleTick.left,.reticleTick.right{height:1px;width:10px;top:30px}.reticleTick.left{left:0}.reticleTick.right{right:0}
-#trackData{position:absolute;left:16px;right:16px;bottom:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;pointer-events:none;text-shadow:0 1px 5px #000}
-.trackGroup{--hud-accent:#53eaff;position:relative;min-width:0;margin:0;padding:9px 10px 7px 13px;border:0;border-top:1px solid color-mix(in srgb,var(--hud-accent) 72%,transparent);border-left:1px solid color-mix(in srgb,var(--hud-accent) 75%,transparent);background:linear-gradient(105deg,rgba(5,18,27,.58),rgba(5,18,27,.08) 75%,transparent);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-.trackGroup:before{content:'';position:absolute;left:-1px;top:-1px;width:26px;height:2px;background:var(--hud-accent);box-shadow:0 0 8px var(--hud-accent)}
-.trackGroup:after{content:'';position:absolute;right:0;top:-1px;width:7px;height:7px;border-top:1px solid var(--hud-accent);border-right:1px solid var(--hud-accent);opacity:.9}
-.trackGroup:nth-of-type(1){--hud-accent:#55eaff}
-.trackGroup:nth-of-type(2){--hud-accent:#a7ff54}
-.trackLabel{font-size:9px;letter-spacing:2.5px;color:var(--hud-accent);font-weight:900;white-space:nowrap;margin-bottom:8px;text-shadow:0 0 9px rgba(83,234,255,.55)}
-.trackValue{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(9px,1.15vw,13px);line-height:1.4;font-weight:800;letter-spacing:-.55px;color:var(--hud-accent);font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 7px rgba(83,234,255,.55),0 0 16px rgba(83,234,255,.25)}
-.trackValue em{font-style:normal;color:#f5fbff;font-size:9px;margin-left:4px;letter-spacing:1px}
-@media(max-width:620px){#trackData{left:6px;right:6px;bottom:6px;gap:5px}.trackGroup{padding:5px 3px 4px 7px}.trackLabel{font-size:7px;letter-spacing:1px;margin-bottom:5px}.trackValue{font-size:clamp(6px,1.35vw,9px)}.trackValue em{font-size:6px}.trackCorner{width:17px;height:17px}}
 #worldLegend{display:none}
 button{border:1px solid #294353;background:rgba(12,28,39,.88);color:#c9dbe3;border-radius:5px;padding:8px 10px;font-size:9px;font-weight:800;letter-spacing:.7px;cursor:pointer}
 button:hover,button.active{border-color:#55d9ce;color:#75e7dc;background:#12302f}
@@ -74,20 +53,15 @@ window.setDroneModels = function (models) {
 <body><div id="app">
 <header><span class="brand">AEROS / 3D LAB</span><span class="heading">DRONE MODEL GALLERY</span><span class="spacer"></span><div id="toolbar"><button id="autoBtn" class="active">AUTO ROTATE</button><button id="wireBtn">WIREFRAME</button><button data-view="front">FRONT</button><button data-view="side">SIDE</button><button data-view="top">TOP</button><button id="resetBtn">RESET</button></div><span id="modelName">MODEL LIBRARY</span><span class="pill">GLB / PBR</span></header>
 <div id="modelType" hidden></div><div id="modelTitle" hidden></div><div id="modelSub" hidden></div><section id="stage">
-<div id="droneTrackingHud" aria-hidden="true">
-<div id="trackFrame">
-<i class="trackCorner tl"></i><i class="trackCorner tr"></i><i class="trackCorner bl"></i><i class="trackCorner br"></i>
-<div id="trackReticle"><i class="reticleRing"></i><i class="reticleDiamond"></i><i class="reticleTick top"></i><i class="reticleTick right"></i><i class="reticleTick bottom"></i><i class="reticleTick left"></i></div>
-<div id="trackData">
-<div class="trackGroup"><div class="trackLabel">POSITION</div><div class="trackValue" id="posReadout">x: +0.00  y: +0.00  z: +0.00 <em>m</em></div></div>
-<div class="trackGroup"><div class="trackLabel">VELOCITY</div><div class="trackValue" id="velReadout">x: +0.00  y: +0.00  z: +0.00 <em>m/s</em></div></div>
-</div></div></div>
+<div id="droneTrackingHud" aria-hidden="true"></div>
 <div id="loading">LOADING DRONE LIBRARY…</div></section>
 </div>
 <script type="module">
 import * as THREE from './three.module.min.js';
+import { TrackingHud } from './tracking_hud.js';
 import {GLTFLoader} from './GLTFLoader.js';
 const stage=document.getElementById('stage'), loading=document.getElementById('loading');
+const trackingHud=new TrackingHud(document.getElementById('droneTrackingHud'));
 const scene=new THREE.Scene(); scene.background=null;
 const camera=new THREE.PerspectiveCamera(34,1,.01,1000000); camera.position.set(4.4,3.0,5.2);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
@@ -114,7 +88,7 @@ let velocityX=0,velocityZ=0,accelX=0,accelZ=0;
 let pitchRate=0,rollRate=0,yawRate=0,rotorRpm=0;
 let verticalVelocity=0,verticalAcceleration=0,previousVerticalVelocity=0,previousVelocityX=0,previousVelocityZ=0,measuredAccelX=0,measuredAccelZ=0,telemetryElapsed=0;
 let worldAxes=null,homeMarker=null;
-const readout=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+const readout=(id,value)=>trackingHud.setReadout(id,value);
 function fmt3(a,b,c,unit){return `x: ${a>=0?"+":""}${a.toFixed(2)}  y: ${b>=0?"+":""}${b.toFixed(2)}  z: ${c>=0?"+":""}${c.toFixed(2)} ${unit==="M/S"?"m/s":"m"}`;}
 function createWorldReference(){
  if(worldAxes){scene.remove(worldAxes);}
@@ -403,15 +377,13 @@ document.getElementById('modelName').textContent=entry.title.toUpperCase();
 loading.style.display='none';},undefined,error=>{loading.textContent='MODEL LOAD ERROR / '+entry.title.toUpperCase();console.error(error)})}
 let droneTrackFilter=null;
 function updateDroneTracking(dt){
- const frame=document.getElementById('trackFrame');
- const data=document.getElementById('trackData');
- if(!current){frame.style.display='none';droneTrackFilter=null;return;}
+ if(!current){trackingHud.hide();droneTrackFilter=null;return;}
  const rect=stage.getBoundingClientRect(),w=rect.width,h=rect.height;
  const bounds=new THREE.Box3().setFromObject(current);
  const sphere=bounds.getBoundingSphere(new THREE.Sphere());
  const worldCenter=sphere.center;
  const projected=worldCenter.clone().project(camera);
- if(projected.z>=1||projected.z<=-1){frame.style.display='none';droneTrackFilter=null;return;}
+ if(projected.z>=1||projected.z<=-1){trackingHud.hide();droneTrackFilter=null;return;}
  const cameraCenter=camera.worldToLocal(worldCenter.clone());
  const depth=Math.max(.01,-cameraCenter.z);
  const radiusPx=camera.isPerspectiveCamera
@@ -428,11 +400,10 @@ function updateDroneTracking(dt){
  const boxWidth=Math.min(w-12,q.width),boxHeight=Math.min(h-12,q.height);
  const left=Math.max(6,Math.min(w-boxWidth-6,q.cx-boxWidth*.5));
  const top=Math.max(6,Math.min(h-boxHeight-6,q.cy-boxHeight*.5));
- frame.style.display='block';
- frame.style.left=left+'px';frame.style.top=top+'px';
- frame.style.width=boxWidth+'px';frame.style.height=boxHeight+'px';
+ trackingHud.setBounds(left,top,boxWidth,boxHeight);
 }
 window.__aerosSelectDroneModel=function(index){if(Number.isInteger(index)&&index>=0&&index<models.length)showModel(index)};
+window.__aerosSetTrackingGraphic=function(style){trackingHud.setStyle(style)};
 function countMeshes(root){let n=0;root.traverse(o=>{if(o.isMesh)n++});return n}
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(mixer)mixer.update(dt);animateFlight(dt);if(autoRotate&&!drag&&current){spherical.theta+=dt*.16;updateCamera()}updateDroneTracking(dt);renderer.render(scene,camera)}frame();
 function setModels(items){models=items||[];loading.style.display='none';if(models.length)showModel(Math.min(window.__aerosPendingSelectedDrone||0,models.length-1));else loading.textContent='NO GLB FILES FOUND IN models/drone/glb/'}
