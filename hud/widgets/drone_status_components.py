@@ -2,7 +2,7 @@
 
 import math
 
-from PySide6.QtCore import Qt, QPointF, QRectF, QTimer
+from PySide6.QtCore import Qt, QPointF, QRectF, QTimer, QElapsedTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QFrame,
@@ -267,69 +267,173 @@ class HudTelemetryFooter(QFrame):
             self._values[key].setText(str(value))
 
 
-class HudCommunicationIndicator(QWidget):
-    """Animated simulator data-link indicator; not a physical radio link."""
+class HudDataReceptionView(QWidget):
+    """Animated telemetry packet receiver with measured update rate."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
-        self._active = True
-        self.setMinimumHeight(76)
+        self._packet_count = 0
+        self._rate_hz = 0.0
+        self._clock = QElapsedTimer()
+        self._last_packet_ms = None
+        self.setMinimumHeight(102)
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._animate)
-        self._timer.start(50)
+        self._timer.start(33)
 
-    def set_link_state(self, active=True):
-        self._active = bool(active)
+    def register_packet(self):
+        """Register one fresh simulator telemetry snapshot."""
+        now = self._clock.elapsed() if self._clock.isValid() else 0
+        if not self._clock.isValid():
+            self._clock.start()
+            now = 0
+        if self._last_packet_ms is not None:
+            interval = now - self._last_packet_ms
+            if interval > 0:
+                measured = 1000.0 / interval
+                self._rate_hz = measured if self._rate_hz <= 0 else (
+                    self._rate_hz * 0.78 + measured * 0.22
+                )
+        self._last_packet_ms = now
+        self._packet_count += 1
         self.update()
 
     def _animate(self):
-        self._phase = (self._phase + 0.12) % (math.pi * 2.0)
+        self._phase = (self._phase + 0.055) % 1.0
         self.update()
 
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
-        color = QColor("#42f0c8") if self._active else QColor("#f0b45d")
-        p.setPen(QPen(QColor("#153c4d"), 1))
-        p.drawLine(0, 1, w, 1)
-        pulse = 0.5 + 0.5 * math.sin(self._phase)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(
-            QColor(color.red(), color.green(), color.blue(), int(18 + 28 * pulse))
-        )
-        p.drawEllipse(QPointF(20, 29), 15 + pulse * 3, 15 + pulse * 3)
-        p.setBrush(color)
-        p.drawEllipse(QPointF(20, 29), 4, 4)
-        for index in range(4):
-            bar_height = 7 + index * 5
-            x = 48 + index * 9
-            alpha = 100 + int(155 * (0.5 + 0.5 * math.sin(self._phase - index * 0.45)))
-            p.setPen(QPen(QColor(color.red(), color.green(), color.blue(), alpha), 3))
-            p.drawLine(x, 40, x, 40 - bar_height)
-        p.setPen(QColor("#d7f8ff"))
-        p.setFont(QFont("DejaVu Sans Mono", 9, QFont.Weight.Bold))
-        p.drawText(
-            QRectF(91, 13, max(40, w - 96), 16),
-            Qt.AlignmentFlag.AlignLeft,
-            "SIM DATA LINK",
-        )
-        p.setPen(color)
-        p.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
-        p.drawText(
-            QRectF(91, 31, max(40, w - 96), 15),
-            Qt.AlignmentFlag.AlignLeft,
-            "ACTIVE / STREAMING" if self._active else "LINK / STANDBY",
-        )
+        p.fillRect(self.rect(), QColor(4, 17, 27, 225))
+
+        # Receiver channel frame and subtle technical grid.
+        p.setPen(QPen(QColor("#17485b"), 1))
+        p.drawRoundedRect(QRectF(1, 1, w - 2, h - 2), 5, 5)
+        p.setPen(QPen(QColor(39, 112, 139, 35), 1, Qt.PenStyle.DotLine))
+        for x in range(12, max(13, w - 8), 16):
+            p.drawLine(x, 28, x, 70)
+
+        p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+        p.setPen(QColor("#6e9eaf"))
+        p.drawText(QRectF(10, 7, w - 20, 13), Qt.AlignmentFlag.AlignLeft, "INCOMING TELEMETRY")
+        p.setPen(QColor("#42f0c8"))
+        p.drawText(QRectF(10, 20, w - 20, 12), Qt.AlignmentFlag.AlignLeft, "PACKET STREAM  /  RX")
+
+        # Three independent data lanes; packets travel toward the receiver node.
+        lane_y = (42, 55, 68)
+        lane_colors = (QColor("#4cebd0"), QColor("#4dcfff"), QColor("#8aabff"))
+        for lane, y in enumerate(lane_y):
+            p.setPen(QPen(QColor(45, 112, 132, 100), 1, Qt.PenStyle.DashLine))
+            p.drawLine(12, y, w - 23, y)
+            for packet in range(3):
+                travel = (self._phase + packet * 0.34 + lane * 0.12) % 1.0
+                x = 13 + travel * max(1, w - 43)
+                color = lane_colors[lane]
+                alpha = 90 + int(165 * (1.0 - travel))
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(color.red(), color.green(), color.blue(), alpha))
+                p.drawRoundedRect(QRectF(x, y - 3, 7, 6), 2, 2)
+
+        # Receiver endpoint pulses as packets arrive.
+        pulse = 0.5 + 0.5 * math.sin(self._phase * math.pi * 2.0)
+        node_x = w - 15
+        p.setPen(QPen(QColor(66, 240, 200, 100), 1))
+        p.setBrush(QColor(66, 240, 200, int(25 + 55 * pulse)))
+        p.drawEllipse(QPointF(node_x, 55), 9 + pulse * 2, 9 + pulse * 2)
+        p.setBrush(QColor("#42f0c8"))
+        p.drawEllipse(QPointF(node_x, 55), 3, 3)
+
+        p.setPen(QPen(QColor("#17485b"), 1))
+        p.drawLine(9, 80, w - 9, 80)
+        p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
         p.setPen(QColor("#638b9b"))
-        p.setFont(QFont("DejaVu Sans Mono", 7))
+        p.drawText(QRectF(10, 84, 30, 12), Qt.AlignmentFlag.AlignLeft, "RX")
+        p.setPen(QColor("#d7f8ff"))
+        p.drawText(QRectF(31, 84, 66, 12), Qt.AlignmentFlag.AlignLeft, f"{self._packet_count:06d}")
+        p.setPen(QColor("#638b9b"))
+        p.drawText(QRectF(max(100, w - 105), 84, 38, 12), Qt.AlignmentFlag.AlignRight, "RATE")
+        p.setPen(QColor("#42f0c8"))
         p.drawText(
-            QRectF(8, 54, max(60, w - 16), 14),
-            Qt.AlignmentFlag.AlignLeft,
-            "TELEMETRY UPDATE  ~30 HZ",
+            QRectF(max(139, w - 65), 84, 55, 12),
+            Qt.AlignmentFlag.AlignRight,
+            f"{self._rate_hz:4.1f} Hz",
         )
         p.end()
+
+
+class HudCommunicationIndicator(QWidget):
+    """Layered communication panel with link state and animated packet reception."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._active = True
+        self.setMinimumHeight(168)
+        self.setStyleSheet("""
+            QWidget#HudCommunicationPanel {
+                background:rgba(4,18,29,238);
+                border:1px solid #1a586b;
+                border-radius:6px;
+            }
+            QLabel { background:transparent; }
+        """)
+        self.setObjectName("HudCommunicationPanel")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 7, 8, 8)
+        layout.setSpacing(5)
+
+        top = QHBoxLayout()
+        top.setSpacing(6)
+        self.link_led = QLabel("●")
+        self.link_led.setStyleSheet("color:#42f0c8;font-size:13px;font-weight:900;")
+        top.addWidget(self.link_led)
+        title = QLabel("DATA LINK")
+        title.setStyleSheet("color:#d7f8ff;font-size:9px;font-weight:900;letter-spacing:1.5px;")
+        top.addWidget(title)
+        top.addStretch()
+        self.state_label = QLabel("ONLINE")
+        self.state_label.setStyleSheet("color:#42f0c8;font-size:8px;font-weight:900;letter-spacing:1px;")
+        top.addWidget(self.state_label)
+        layout.addLayout(top)
+
+        self.detail_label = QLabel("SIMULATOR TELEMETRY CHANNEL")
+        self.detail_label.setStyleSheet("color:#668fa0;font-size:7px;font-weight:800;letter-spacing:.6px;")
+        layout.addWidget(self.detail_label)
+
+        self.receiver = HudDataReceptionView()
+        layout.addWidget(self.receiver)
+
+        bottom = QHBoxLayout()
+        bottom.setContentsMargins(1, 0, 1, 0)
+        self.protocol_label = QLabel("SOURCE  /  FLIGHT SIM")
+        self.protocol_label.setStyleSheet("color:#638b9b;font-size:7px;font-weight:800;")
+        bottom.addWidget(self.protocol_label)
+        bottom.addStretch()
+        self.flow_label = QLabel("STREAMING")
+        self.flow_label.setStyleSheet("color:#42f0c8;font-size:7px;font-weight:900;letter-spacing:.8px;")
+        bottom.addWidget(self.flow_label)
+        layout.addLayout(bottom)
+
+    def set_link_state(self, active=True):
+        self._active = bool(active)
+        if self._active:
+            self.receiver.register_packet()
+        color = "#42f0c8" if self._active else "#f0b45d"
+        self.link_led.setStyleSheet(f"color:{color};font-size:13px;font-weight:900;")
+        self.state_label.setText("ONLINE" if self._active else "STANDBY")
+        self.state_label.setStyleSheet(
+            f"color:{color};font-size:8px;font-weight:900;letter-spacing:1px;"
+        )
+        self.flow_label.setText("STREAMING" if self._active else "NO DATA")
+        self.flow_label.setStyleSheet(
+            f"color:{color};font-size:7px;font-weight:900;letter-spacing:.8px;"
+        )
+        self.receiver.setVisible(self._active)
+        self.detail_label.setText(
+            "SIMULATOR TELEMETRY CHANNEL" if self._active else "WAITING FOR TELEMETRY"
+        )
 
 
 class HudMotorArray(QWidget):
