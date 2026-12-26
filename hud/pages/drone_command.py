@@ -7,7 +7,7 @@ values and command responses are simulated until a vehicle adapter is connected.
 import math
 import base64
 
-from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import (
     QFrame,
@@ -34,6 +34,8 @@ from hud.simulation.ekf import ErrorStateEKF
 
 class DroneCommandPage(QWidget):
     """Three-column ground-control dashboard with an embedded GLB vehicle viewer."""
+
+    flightTelemetryUpdated = Signal(dict)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -675,6 +677,20 @@ class DroneCommandPage(QWidget):
     def _stop_button_move(self, action):
         self._buttons_down.discard(action)
 
+    def current_telemetry(self):
+        """Return a consistent snapshot of the current simulated vehicle state."""
+        state = self.simulator.state
+        return {
+            "position": tuple(state.position),
+            "velocity": tuple(state.velocity),
+            "euler": tuple(state.euler),
+            "motor_omega": tuple(state.motor_omega),
+            "armed": self._armed,
+            "flight_mode": self._flight_mode,
+            "throttle_percent": self.throttle.value() if hasattr(self, "throttle") else 0,
+            "battery_percent": 100.0 * self.battery_model.state_of_charge,
+        }
+
     def _sync_viewer(self, state=None):
         if hasattr(self, "viewer") and hasattr(self.viewer, "set_flight_state"):
             s = state if state is not None else self.simulator.state
@@ -836,3 +852,4 @@ class DroneCommandPage(QWidget):
         self.mode_pill.setText("FLIGHT MODE / " + self._flight_mode)
         self._update_engineering_telemetry(state, observation, self._battery_state)
         self._sync_viewer(state)
+        self.flightTelemetryUpdated.emit(self.current_telemetry())
