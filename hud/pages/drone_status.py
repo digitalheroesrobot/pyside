@@ -101,23 +101,19 @@ class DroneStatusPage(QWidget):
         right.setMinimumWidth(0)
         self.right_panel = right
         for key, label, unit in (
-            ("motor1", "Motor 01", "RPM"),
-            ("motor2", "Motor 02", "RPM"),
-            ("motor3", "Motor 03", "RPM"),
-            ("motor4", "Motor 04", "RPM"),
             ("battery", "Battery", "%"),
             ("mode", "Flight mode", ""),
             ("armed", "Motor state", ""),
         ):
             right.add_value(key, label, "--", unit)
         right.add_bar("battery_bar", "Battery reserve")
-        motor_title = QLabel("05 / Rotor activity")
+        motor_title = QLabel("05 / PROPULSION SYSTEM")
         motor_title.setStyleSheet(
             "color:#70dff2;font-size:8px;font-weight:900;letter-spacing:1px;padding-top:7px;"
         )
         right.layout_box.addWidget(motor_title)
         self.motor_array = HudMotorArray()
-        right.layout_box.addWidget(self.motor_array)
+        right.layout_box.addWidget(self.motor_array, 1)
         main.addWidget(right, 0, 2)
 
         signal_row = QHBoxLayout()
@@ -185,7 +181,14 @@ class DroneStatusPage(QWidget):
         self.left_panel.set_bar("throttle", float(data.get("throttle_percent", 0)))
         self.right_panel.set_bar("battery_bar", battery)
         self.communication.set_link_state(True)
-        self.motor_array.set_motor_state(motors, bool(data.get("armed")))
+        self.motor_array.set_motor_state(
+            motors,
+            bool(data.get("armed")),
+            motor_thrust=data.get("motor_thrust", ()),
+            electrical=data.get("electrical", {}),
+            throttle_percent=data.get("throttle_percent", 0.0),
+            max_rotor_speed=data.get("max_rotor_speed", 1.0),
+        )
         self.signal_graph.add_sample(float(pos[2]), float(vel[2]), speed)
         for key, value in zip(("x", "y", "z"), pos):
             self.footer.set_value(key, f"{float(value):+.3f}")
