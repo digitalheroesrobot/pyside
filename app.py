@@ -10,7 +10,8 @@ if _vulkan_flags not in _existing_flags:
         f"{_existing_flags} {_vulkan_flags}".strip()
     )
 
-from PySide6.QtWidgets import QApplication, QMainWindow, QTabWidget
+from PySide6.QtWidgets import QApplication, QMainWindow
+from hud.widgets.hud_animation import HudAnimatedTabWidget
 from hud.pages.drone_command import DroneCommandPage
 from hud.pages.mission_navigation import MissionNavigationPage
 from hud.pages.pilot_environment import PilotEnvironmentPage
@@ -29,7 +30,7 @@ class AerosHudWindow(QMainWindow):
         self.setWindowTitle("AEROS // FLIGHT DECK")
         self.resize(1920, 1080)
         self.setMinimumSize(1360, 860)
-        tabs = QTabWidget()
+        tabs = HudAnimatedTabWidget()
         tabs.setDocumentMode(True)
         tabs.setMovable(False)
 
