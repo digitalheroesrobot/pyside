@@ -149,6 +149,9 @@ class SettingsPage(QWidget):
         self.tracking_graphic_selector.addItem(
             "DIGITAL SCAN TARGET / RADIAL CROSSHAIR", "digital"
         )
+        self.tracking_graphic_selector.addItem(
+            "AEROS BLUE TELEMETRY / TARGET FRAME", "aeros"
+        )
         tracking_box.addWidget(self.tracking_graphic_selector)
         self.tracking_graphic_status = QLabel("CLASSIC RETICLE ACTIVE")
         self.tracking_graphic_status.setStyleSheet(
