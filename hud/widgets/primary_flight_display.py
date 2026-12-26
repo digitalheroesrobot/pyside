@@ -123,7 +123,15 @@ class PrimaryFlightDisplay(QWidget):
             for y in range(0, h, 40):
                 p.drawLine(0, y, w, y)
             p.setPen(QColor("#9bb8c1"))
-            self._text(p, w * .5 - 80, h * .5, "EO / FPV SIGNAL ACQUIRING", 8, "#b9d6dc", True)
+            self._text(
+                p,
+                w * 0.5 - 80,
+                h * 0.5,
+                "EO / FPV SIGNAL ACQUIRING",
+                8,
+                "#b9d6dc",
+                True,
+            )
 
         # Edge-weighted glass shading keeps the center image clear.
         shade = QLinearGradient(0, 0, 0, h)
@@ -143,10 +151,14 @@ class PrimaryFlightDisplay(QWidget):
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(QColor(220, 246, 240, 105), 1))
         p.drawRect(QRectF(5.5, 5.5, w - 11, h - 11))
-        corner = max(20, min(34, int(min(w, h) * .085)))
+        corner = max(20, min(34, int(min(w, h) * 0.085)))
         p.setPen(QPen(cyan, 1.6))
-        for x, y, sx, sy in ((9, 9, 1, 1), (w-9, 9, -1, 1),
-                             (9, h-9, 1, -1), (w-9, h-9, -1, -1)):
+        for x, y, sx, sy in (
+            (9, 9, 1, 1),
+            (w - 9, 9, -1, 1),
+            (9, h - 9, 1, -1),
+            (w - 9, h - 9, -1, -1),
+        ):
             p.drawLine(QPointF(x, y), QPointF(x + sx * corner, y))
             p.drawLine(QPointF(x, y), QPointF(x, y + sy * corner))
 
@@ -160,8 +172,18 @@ class PrimaryFlightDisplay(QWidget):
         p.setPen(QPen(QColor(100, 225, 230, 100), 1))
         p.drawLine(QPointF(112, 19), QPointF(112, 41))
         state_color = lime if self._armed else amber
-        self._text(p, 124, 28, "●  RECORDING" if self._armed else "○  STANDBY", 8, state_color, True)
-        self._text(p, 124, 40, "FLIGHT MODE  /  " + self._flight_mode[:16], 6, muted, True)
+        self._text(
+            p,
+            124,
+            28,
+            "●  RECORDING" if self._armed else "○  STANDBY",
+            8,
+            state_color,
+            True,
+        )
+        self._text(
+            p, 124, 40, "FLIGHT MODE  /  " + self._flight_mode[:16], 6, muted, True
+        )
         self._text(p, w - 100, 29, "UAV-01  •  SIM", 7, white, True)
 
         # Left and right instrument rails with prominent digital values.
@@ -184,7 +206,14 @@ class PrimaryFlightDisplay(QWidget):
         left_x, right_x = 17, max(17, w - 99)
         rail(left_x, 72, "BARO ALT", f"{self._altitude:+.1f}", "M", accent=lime)
         rail(left_x, 126, "GND SPEED", f"{self._ground_speed:.1f}", "M/S", accent=cyan)
-        rail(left_x, 180, "CLIMB RATE", f"{self._vertical_speed:+.2f}", "M/S", accent=lime)
+        rail(
+            left_x,
+            180,
+            "CLIMB RATE",
+            f"{self._vertical_speed:+.2f}",
+            "M/S",
+            accent=lime,
+        )
         rail(right_x, 72, "HEADING", f"{self._heading:03.0f}", "DEG", "right", cyan)
         rail(right_x, 126, "ROLL", f"{self._roll:+.1f}", "DEG", "right", white)
         rail(right_x, 180, "PITCH", f"{self._pitch:+.1f}", "DEG", "right", white)
@@ -197,18 +226,24 @@ class PrimaryFlightDisplay(QWidget):
             for n in range(11):
                 yy = scale_top + n * (scale_bottom - scale_top) / 10
                 length = 8 if n % 5 == 0 else 4
-                p.drawLine(QPointF(side_x, yy), QPointF(side_x + direction * length, yy))
+                p.drawLine(
+                    QPointF(side_x, yy), QPointF(side_x + direction * length, yy)
+                )
 
         # Central electro-optical boresight: segmented brackets, not a generic crosshair.
-        cx, cy = w * .5, h * .49
+        cx, cy = w * 0.5, h * 0.49
         p.setPen(QPen(QColor(235, 250, 242, 205), 1.15))
-        outer = max(24, min(38, int(min(w, h) * .09)))
+        outer = max(24, min(38, int(min(w, h) * 0.09)))
         gap = 9
-        for sx, sy in ((-1,-1),(1,-1),(-1,1),(1,1)):
-            p.drawLine(QPointF(cx + sx * gap, cy + sy * (outer + 7)),
-                       QPointF(cx + sx * outer, cy + sy * (outer + 7)))
-            p.drawLine(QPointF(cx + sx * (outer + 7), cy + sy * gap),
-                       QPointF(cx + sx * (outer + 7), cy + sy * outer))
+        for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            p.drawLine(
+                QPointF(cx + sx * gap, cy + sy * (outer + 7)),
+                QPointF(cx + sx * outer, cy + sy * (outer + 7)),
+            )
+            p.drawLine(
+                QPointF(cx + sx * (outer + 7), cy + sy * gap),
+                QPointF(cx + sx * (outer + 7), cy + sy * outer),
+            )
         p.setPen(QPen(QColor(cyan.red(), cyan.green(), cyan.blue(), 190), 1))
         p.drawEllipse(QPointF(cx, cy), 15, 15)
         p.drawEllipse(QPointF(cx, cy), 3, 3)
@@ -225,7 +260,7 @@ class PrimaryFlightDisplay(QWidget):
         p.fillRect(QRectF(13, tape_y - 12, w - 26, 43), QColor(1, 9, 14, 205))
         p.setPen(QPen(QColor(110, 225, 225, 125), 1))
         p.drawLine(QPointF(20, tape_y), QPointF(w - 20, tape_y))
-        center = w * .5
+        center = w * 0.5
         px_per_degree = min(2.1, (w - 60) / 80)
         for delta in range(-40, 41, 5):
             xx = center + delta * px_per_degree
@@ -235,15 +270,27 @@ class PrimaryFlightDisplay(QWidget):
             p.drawLine(QPointF(xx, tape_y), QPointF(xx, tape_y - (9 if major else 4)))
             if delta % 20 == 0:
                 bearing = int(round((self._heading + delta) / 5) * 5) % 360
-                label = {0:"N", 90:"E", 180:"S", 270:"W"}.get(bearing, f"{bearing:03d}")
+                label = {0: "N", 90: "E", 180: "S", 270: "W"}.get(
+                    bearing, f"{bearing:03d}"
+                )
                 self._text(p, xx - 9, tape_y - 13, label, 6, white, True)
         p.setPen(QPen(lime, 1.6))
         p.drawLine(QPointF(center, tape_y - 12), QPointF(center, tape_y + 4))
         p.fillRect(QRectF(center - 24, tape_y + 5, 48, 15), QColor(7, 27, 32, 235))
-        self._text(p, center - 17, tape_y + 16, f"{self._heading:03.0f}°", 8, lime, True)
+        self._text(
+            p, center - 17, tape_y + 16, f"{self._heading:03.0f}°", 8, lime, True
+        )
 
         # Footer carries attitude and sensor-source state, not duplicate telemetry cards.
-        self._text(p, 20, h - 17, f"ATT  R {self._roll:+.1f}°  /  P {self._pitch:+.1f}°", 6, white, True)
+        self._text(
+            p,
+            20,
+            h - 17,
+            f"ATT  R {self._roll:+.1f}°  /  P {self._pitch:+.1f}°",
+            6,
+            white,
+            True,
+        )
         self._text(p, w - 112, h - 17, "EO SENSOR  /  LIVE", 6, cyan, True)
 
     def _draw_tape(self, p, rect, title, value, unit, decimals=1, step=1.0):
