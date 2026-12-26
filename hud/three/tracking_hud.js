@@ -57,9 +57,9 @@ const STYLE_TEXT = `
 .tracking-component.aeros .track-value{font-size:clamp(8px,1vw,11px);color:#d5f9ff}
 @media(max-width:620px){.tracking-component.aeros .aeros-side{font-size:6px;letter-spacing:0}.tracking-component.aeros .track-data{left:12%;right:12%;gap:4px}.tracking-component.aeros .track-label{font-size:6px}.tracking-component.aeros .track-value{font-size:6px}.tracking-component.aeros .track-corner.tl{left:8%}.tracking-component.aeros .track-corner.tr{right:8%}.tracking-component.aeros .track-corner.bl{left:8%}.tracking-component.aeros .track-corner.br{right:8%}}
 @media(max-width:620px){.tracking-component .track-data{left:6px;right:6px;bottom:6px;gap:5px}.tracking-component .track-group{padding:5px 3px 4px 7px}.tracking-component .track-label{font-size:7px;letter-spacing:1px;margin-bottom:5px}.tracking-component .track-value{font-size:clamp(6px,1.35vw,9px)}.tracking-component .track-value em{font-size:6px}.tracking-component .track-corner{width:17px;height:17px}.tracking-component .scan-caption{top:calc(50% + 72px);font-size:7px}}
-`;
 .tracking-component.aeros,.tracking-component.aeros .track-frame{background:transparent!important}
 .tracking-component.aeros .track-frame{border:0;box-shadow:none}
+`;
 const DATA_MARKUP = `
 <div class="track-data">
   <div class="track-group"><div class="track-label">POSITION / WORLD</div><div class="track-value" data-readout="pos">x: +0.00  y: +0.00  z: +0.00 <em>m</em></div></div>
