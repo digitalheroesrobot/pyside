@@ -5,7 +5,7 @@ import math
 import random
 import time
 
-from hud.simulation.navigation_3d import VoxelGrid, astar_3d, line_is_free_3d
+from hud.simulation.navigation_3d import line_is_free_3d
 
 
 def path_length_3d(path):
@@ -115,9 +115,9 @@ def rrt_star_3d(grid, start, goal, iterations=1800, step_size=3.0,
             rewired_cost = best_cost + math.dist(candidate, nodes[index])
             if rewired_cost + 1e-9 >= costs[index]:
                 continue
-            old_parent = parents[index]
-            if old_parent >= 0:
-                children[old_parent].discard(index)
+            previous_parent = parents[index]
+            if previous_parent >= 0:
+                children[previous_parent].discard(index)
             parents[index] = new_index
             children[new_index].add(index)
             delta = rewired_cost - costs[index]
