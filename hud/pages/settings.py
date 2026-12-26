@@ -152,7 +152,7 @@ class SettingsPage(QWidget):
         self.tracking_graphic_selector.addItem(
             "AEROS BLUE TELEMETRY / TARGET FRAME", "aeros"
         )
-        self.tracking_graphic_selector.addItem(\n            "THERMAL TRACK / EO-IR SENSOR GATE", "thermal"\n        )\n        tracking_box.addWidget(self.tracking_graphic_selector)
+        tracking_box.addWidget(self.tracking_graphic_selector)
         self.tracking_graphic_status = QLabel("CLASSIC RETICLE ACTIVE")
         self.tracking_graphic_status.setStyleSheet(
             "color:#55d9ce;font-size:9px;font-weight:800;"
