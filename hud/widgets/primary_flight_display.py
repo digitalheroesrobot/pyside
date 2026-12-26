@@ -107,144 +107,144 @@ class PrimaryFlightDisplay(QWidget):
                 painter.end()
 
     def _paint_display(self, p):
-        """Render a full-frame FPV image with a restrained military camera HUD."""
+        """Render a camera-first electro-optical HUD with restrained tactical symbology."""
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         w, h = self.width(), self.height()
         frame = QRectF(0, 0, w, h)
 
-        # The live drone-mounted camera occupies the complete display surface.
         if not self._camera_image.isNull():
             p.drawImage(frame, self._camera_image)
         else:
             p.fillRect(frame, QColor("#071018"))
-            p.setPen(QPen(QColor(180, 220, 230, 28), 1))
-            for x in range(0, w, 32):
+            p.setPen(QPen(QColor(80, 190, 205, 24), 1))
+            for x in range(0, w, 40):
                 p.drawLine(x, 0, x, h)
-            for y in range(0, h, 32):
+            for y in range(0, h, 40):
                 p.drawLine(0, y, w, y)
-            p.setPen(QPen(QColor(225, 240, 245, 150), 1))
-            p.drawText(
-                frame, Qt.AlignmentFlag.AlignCenter, "FPV CAMERA / WAITING FOR VIDEO"
-            )
+            p.setPen(QColor("#9bb8c1"))
+            self._text(p, w * .5 - 80, h * .5, "EO / FPV SIGNAL ACQUIRING", 8, "#b9d6dc", True)
 
-        # Subtle edge shading preserves legibility without obscuring the camera.
+        # Edge-weighted glass shading keeps the center image clear.
         shade = QLinearGradient(0, 0, 0, h)
-        shade.setColorAt(0.0, QColor(0, 0, 0, 150))
-        shade.setColorAt(0.22, QColor(0, 0, 0, 12))
-        shade.setColorAt(0.70, QColor(0, 0, 0, 8))
-        shade.setColorAt(1.0, QColor(0, 0, 0, 170))
+        shade.setColorAt(0.0, QColor(1, 8, 13, 190))
+        shade.setColorAt(0.16, QColor(1, 8, 13, 28))
+        shade.setColorAt(0.72, QColor(1, 8, 13, 8))
+        shade.setColorAt(1.0, QColor(1, 8, 13, 205))
         p.fillRect(frame, shade)
 
-        white = QColor("#f2f7f4")
-        dim = QColor(white.red(), white.green(), white.blue(), 145)
-        green = QColor("#b9f4c8")
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(QColor(white.red(), white.green(), white.blue(), 190), 1))
-        p.drawRect(QRectF(5.5, 5.5, w - 11, h - 11))
+        white = QColor("#e8f6f2")
+        cyan = QColor("#73efff")
+        lime = QColor("#c8ff79")
+        amber = QColor("#ffd477")
+        muted = QColor(190, 220, 220, 170)
 
-        # Four separated viewfinder corners.
-        corner = max(18, min(30, int(min(w, h) * 0.075)))
-        p.setPen(QPen(white, 1.6))
-        for x, y, sx, sy in (
-            (10, 10, 1, 1),
-            (w - 10, 10, -1, 1),
-            (10, h - 10, 1, -1),
-            (w - 10, h - 10, -1, -1),
-        ):
+        # Optical frame and clipped corner marks.
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(220, 246, 240, 105), 1))
+        p.drawRect(QRectF(5.5, 5.5, w - 11, h - 11))
+        corner = max(20, min(34, int(min(w, h) * .085)))
+        p.setPen(QPen(cyan, 1.6))
+        for x, y, sx, sy in ((9, 9, 1, 1), (w-9, 9, -1, 1),
+                             (9, h-9, 1, -1), (w-9, h-9, -1, -1)):
             p.drawLine(QPointF(x, y), QPointF(x + sx * corner, y))
             p.drawLine(QPointF(x, y), QPointF(x, y + sy * corner))
 
-        # Top mission/status strip.
-        p.fillRect(QRectF(12, 12, w - 24, 30), QColor(0, 0, 0, 112))
-        self._text(p, 20, 31, "AEROS  /  EO-FPV", 8, white, True)
-        self._text(
-            p,
-            132,
-            31,
-            "REC  ●" if self._armed else "LIVE  /  STANDBY",
-            8,
-            green if self._armed else white,
-            True,
-        )
-        self._text(
-            p,
-            w - 154,
-            31,
-            f"MODE  {self._flight_mode}",
-            8,
-            white,
-            True,
-        )
+        # Header: compact mission identity and system state.
+        header = QRectF(13, 13, w - 26, 34)
+        p.fillRect(header, QColor(2, 11, 17, 190))
+        p.setPen(QPen(QColor(100, 225, 230, 130), 1))
+        p.drawLine(QPointF(13, 47), QPointF(w - 13, 47))
+        self._text(p, 21, 28, "AEROS", 9, cyan, True)
+        self._text(p, 21, 40, "ELECTRO-OPTICAL / 01", 6, muted, True)
+        p.setPen(QPen(QColor(100, 225, 230, 100), 1))
+        p.drawLine(QPointF(112, 19), QPointF(112, 41))
+        state_color = lime if self._armed else amber
+        self._text(p, 124, 28, "●  RECORDING" if self._armed else "○  STANDBY", 8, state_color, True)
+        self._text(p, 124, 40, "FLIGHT MODE  /  " + self._flight_mode[:16], 6, muted, True)
+        self._text(p, w - 100, 29, "UAV-01  •  SIM", 7, white, True)
 
-        # Compact live telemetry blocks; values come directly from the simulator.
-        def readout(x, y, label, value, unit=""):
-            self._text(p, x, y, label, 7, dim, True)
-            self._text(p, x, y + 17, f"{value}{unit}", 11, green, True)
+        # Left and right instrument rails with prominent digital values.
+        def rail(x, y, label, value, unit, side="left", accent=lime):
+            width = 82
+            p.fillRect(QRectF(x, y - 13, width, 43), QColor(1, 10, 15, 174))
+            p.setPen(QPen(QColor(accent.red(), accent.green(), accent.blue(), 185), 1))
+            if side == "left":
+                p.drawLine(QPointF(x, y - 13), QPointF(x, y + 30))
+                p.drawLine(QPointF(x, y - 13), QPointF(x + 13, y - 13))
+                tx = x + 8
+            else:
+                p.drawLine(QPointF(x + width, y - 13), QPointF(x + width, y + 30))
+                p.drawLine(QPointF(x + width - 13, y - 13), QPointF(x + width, y - 13))
+                tx = x + 5
+            self._text(p, tx, y, label, 6, muted, True)
+            self._text(p, tx, y + 17, value, 12, accent, True)
+            self._text(p, tx + 48, y + 17, unit, 6, white, True)
 
-        left_x = 20
-        right_x = max(w - 104, w * 0.73)
-        readout(left_x, 66, "ALTITUDE", f"{self._altitude:+.1f}", " m")
-        readout(left_x, 111, "GROUND SPEED", f"{self._ground_speed:.1f}", " m/s")
-        readout(left_x, 156, "VERTICAL SPEED", f"{self._vertical_speed:+.2f}", " m/s")
-        readout(right_x, 66, "HEADING", f"{self._heading:03.0f}", "°")
-        readout(right_x, 111, "ROLL", f"{self._roll:+.1f}", "°")
-        readout(right_x, 156, "PITCH", f"{self._pitch:+.1f}", "°")
+        left_x, right_x = 17, max(17, w - 99)
+        rail(left_x, 72, "BARO ALT", f"{self._altitude:+.1f}", "M", accent=lime)
+        rail(left_x, 126, "GND SPEED", f"{self._ground_speed:.1f}", "M/S", accent=cyan)
+        rail(left_x, 180, "CLIMB RATE", f"{self._vertical_speed:+.2f}", "M/S", accent=lime)
+        rail(right_x, 72, "HEADING", f"{self._heading:03.0f}", "DEG", "right", cyan)
+        rail(right_x, 126, "ROLL", f"{self._roll:+.1f}", "DEG", "right", white)
+        rail(right_x, 180, "PITCH", f"{self._pitch:+.1f}", "DEG", "right", white)
 
-        # Center aiming reticle: fixed to the camera frame, not animated.
-        cx, cy = w * 0.5, h * 0.51
-        p.setPen(QPen(QColor(white.red(), white.green(), white.blue(), 205), 1))
-        arm = max(10, min(19, int(min(w, h) * 0.045)))
-        gap = max(5, int(arm * 0.55))
-        p.drawLine(QPointF(cx - arm - gap, cy), QPointF(cx - gap, cy))
-        p.drawLine(QPointF(cx + gap, cy), QPointF(cx + arm + gap, cy))
-        p.drawLine(QPointF(cx, cy - arm - gap), QPointF(cx, cy - gap))
-        p.drawLine(QPointF(cx, cy + gap), QPointF(cx, cy + arm + gap))
-        p.drawEllipse(QPointF(cx, cy), 2.2, 2.2)
-        p.drawEllipse(QPointF(cx, cy), 11, 11)
+        # Fine graduated side scales, deliberately static relative to the camera.
+        scale_top, scale_bottom = 238, h - 88
+        p.setPen(QPen(QColor(190, 230, 225, 105), 1))
+        for side_x, direction in ((12, 1), (w - 12, -1)):
+            p.drawLine(QPointF(side_x, scale_top), QPointF(side_x, scale_bottom))
+            for n in range(11):
+                yy = scale_top + n * (scale_bottom - scale_top) / 10
+                length = 8 if n % 5 == 0 else 4
+                p.drawLine(QPointF(side_x, yy), QPointF(side_x + direction * length, yy))
 
-        # Small range ticks along the lower edge and a heading scale.
-        scale_y = h - 43
-        p.fillRect(QRectF(12, h - 54, w - 24, 40), QColor(0, 0, 0, 128))
-        center = w * 0.5
-        p.setPen(QPen(dim, 1))
-        p.drawLine(QPointF(20, scale_y), QPointF(w - 20, scale_y))
-        pixels_per_degree = min(2.0, (w - 48) / 90.0)
-        for delta in range(-45, 46, 5):
-            x = center + delta * pixels_per_degree
-            if x < 20 or x > w - 20:
+        # Central electro-optical boresight: segmented brackets, not a generic crosshair.
+        cx, cy = w * .5, h * .49
+        p.setPen(QPen(QColor(235, 250, 242, 205), 1.15))
+        outer = max(24, min(38, int(min(w, h) * .09)))
+        gap = 9
+        for sx, sy in ((-1,-1),(1,-1),(-1,1),(1,1)):
+            p.drawLine(QPointF(cx + sx * gap, cy + sy * (outer + 7)),
+                       QPointF(cx + sx * outer, cy + sy * (outer + 7)))
+            p.drawLine(QPointF(cx + sx * (outer + 7), cy + sy * gap),
+                       QPointF(cx + sx * (outer + 7), cy + sy * outer))
+        p.setPen(QPen(QColor(cyan.red(), cyan.green(), cyan.blue(), 190), 1))
+        p.drawEllipse(QPointF(cx, cy), 15, 15)
+        p.drawEllipse(QPointF(cx, cy), 3, 3)
+        p.drawLine(QPointF(cx - 27, cy), QPointF(cx - 19, cy))
+        p.drawLine(QPointF(cx + 19, cy), QPointF(cx + 27, cy))
+        p.drawLine(QPointF(cx, cy - 27), QPointF(cx, cy - 19))
+        p.drawLine(QPointF(cx, cy + 19), QPointF(cx, cy + 27))
+        p.setPen(QPen(QColor(255, 255, 255, 110), 1, Qt.PenStyle.DotLine))
+        p.drawLine(QPointF(cx, cy - 62), QPointF(cx, cy - 34))
+        p.drawLine(QPointF(cx, cy + 34), QPointF(cx, cy + 62))
+
+        # Bottom heading tape and digital heading window.
+        tape_y = h - 54
+        p.fillRect(QRectF(13, tape_y - 12, w - 26, 43), QColor(1, 9, 14, 205))
+        p.setPen(QPen(QColor(110, 225, 225, 125), 1))
+        p.drawLine(QPointF(20, tape_y), QPointF(w - 20, tape_y))
+        center = w * .5
+        px_per_degree = min(2.1, (w - 60) / 80)
+        for delta in range(-40, 41, 5):
+            xx = center + delta * px_per_degree
+            if not 20 <= xx <= w - 20:
                 continue
-            major = delta % 15 == 0
-            p.drawLine(
-                QPointF(x, scale_y),
-                QPointF(x, scale_y - (9 if major else 4)),
-            )
-            if major:
-                value = int(round((self._heading + delta) / 5.0) * 5) % 360
-                label = {0: "N", 90: "E", 180: "S", 270: "W"}.get(value, f"{value:03d}")
-                self._text(p, x - 9, scale_y - 13, label, 7, white, True)
-        p.setPen(QPen(green, 1.5))
-        p.drawLine(QPointF(center, scale_y - 12), QPointF(center, scale_y + 3))
+            major = delta % 10 == 0
+            p.drawLine(QPointF(xx, tape_y), QPointF(xx, tape_y - (9 if major else 4)))
+            if delta % 20 == 0:
+                bearing = int(round((self._heading + delta) / 5) * 5) % 360
+                label = {0:"N", 90:"E", 180:"S", 270:"W"}.get(bearing, f"{bearing:03d}")
+                self._text(p, xx - 9, tape_y - 13, label, 6, white, True)
+        p.setPen(QPen(lime, 1.6))
+        p.drawLine(QPointF(center, tape_y - 12), QPointF(center, tape_y + 4))
+        p.fillRect(QRectF(center - 24, tape_y + 5, 48, 15), QColor(7, 27, 32, 235))
+        self._text(p, center - 17, tape_y + 16, f"{self._heading:03.0f}°", 8, lime, True)
 
-        # Bottom-left/right camera telemetry labels.
-        self._text(
-            p,
-            20,
-            h - 20,
-            f"R {self._roll:+.1f}°   P {self._pitch:+.1f}°",
-            7,
-            white,
-            True,
-        )
-        self._text(
-            p,
-            w - 112,
-            h - 20,
-            "UAV-01  /  SIM",
-            7,
-            white,
-            True,
-        )
+        # Footer carries attitude and sensor-source state, not duplicate telemetry cards.
+        self._text(p, 20, h - 17, f"ATT  R {self._roll:+.1f}°  /  P {self._pitch:+.1f}°", 6, white, True)
+        self._text(p, w - 112, h - 17, "EO SENSOR  /  LIVE", 6, cyan, True)
 
     def _draw_tape(self, p, rect, title, value, unit, decimals=1, step=1.0):
         # Flat scale with a centered digital readout; ticks scroll continuously.
