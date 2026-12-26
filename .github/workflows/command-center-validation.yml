@@ -42,4 +42,4 @@ jobs:
       - name: Compile command center modules
         run: python -m compileall -q hud/pages/command_control_center.py hud/integrations/ros2_command_center_adapter.py hud/simulation/command_center_data.py tests/test_command_center_data.py
       - name: Run command center tests
-        run: python -m unittest tests.test_command_center_data -v
+        run: python -m unittest discover -s tests -p "test_command_center_data.py" -v
