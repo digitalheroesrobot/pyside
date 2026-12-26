@@ -4,7 +4,7 @@ import math
 from collections import deque
 
 from PySide6.QtCore import Qt, QTimer, QPointF, QRectF
-from PySide6.QtGui import QColor, QPainter, QPen, QBrush, QConicalGradient, QFont
+from PySide6.QtGui import QColor, QPainter, QPen, QBrush, QConicalGradient, QRadialGradient, QFont
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QHBoxLayout, QWidget
 
 
@@ -162,24 +162,28 @@ class CircularRadar(QWidget):
                 QPointF(cx + math.cos(angle) * r2, cy + math.sin(angle) * r2),
             )
 
-        # Rotating search beam and short phosphor persistence sector.
+        # Phosphor sweep: broad fading sector, soft halo and a bright leading edge.
         painter.save()
         painter.translate(center)
         painter.rotate(self._angle)
-        beam = QConicalGradient(QPointF(0, 0), 0)
-        beam.setColorAt(0.000, QColor(115, 255, 175, 0))
-        beam.setColorAt(0.965, QColor(115, 255, 175, 5))
-        beam.setColorAt(0.985, QColor(115, 255, 175, 38))
-        beam.setColorAt(0.997, QColor(145, 255, 190, 105))
-        beam.setColorAt(1.000, QColor(175, 255, 205, 210))
+        sweep_rect = QRectF(-radius, -radius, side, side)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(beam)
-        painter.drawPie(QRectF(-radius, -radius, side, side), 0, 24 * 16)
-        painter.setPen(QPen(QColor(139, 255, 190, 220), 1.5))
-        painter.drawLine(QPointF(0, 0), QPointF(radius, 0))
+        painter.setBrush(QColor(72, 255, 150, 17))
+        painter.drawPie(sweep_rect, 0, 58 * 16)
+        painter.setBrush(QColor(72, 255, 150, 29))
+        painter.drawPie(sweep_rect, 0, 22 * 16)
+        painter.setBrush(QColor(120, 255, 176, 44))
+        painter.drawPie(sweep_rect, 0, 7 * 16)
+        painter.setPen(QPen(QColor(95, 255, 164, 75), 8.0))
+        painter.drawLine(QPointF(0, 0), QPointF(radius - 2, 0))
+        painter.setPen(QPen(QColor(155, 255, 195, 210), 2.2))
+        painter.drawLine(QPointF(0, 0), QPointF(radius - 2, 0))
+        painter.setPen(QPen(QColor(225, 255, 232, 245), 1.0))
+        painter.drawLine(QPointF(0, 0), QPointF(radius - 2, 0))
         painter.restore()
 
-        # Target returns: distinct blips, track numbers and velocity vectors.
+        # Target returns: luminous phosphor blooms, pulse rings and track vectors.
+        pulse = 0.5 + 0.5 * math.sin(math.radians(self._angle * 2.0))
         for index, (x, y, intensity) in enumerate(self._contacts, start=1):
             px = cx + (x - 0.5) * radius * 1.78
             py = cy + (y - 0.5) * radius * 1.78
@@ -188,19 +192,27 @@ class CircularRadar(QWidget):
             if distance > radius * 0.94:
                 continue
             point = QPointF(px, py)
-            glow = QColor(102, 255, 164, int(28 + intensity * 48))
+            bloom_radius = 10 + intensity * 8
+            bloom = QRadialGradient(point, bloom_radius)
+            bloom.setColorAt(0.0, QColor(175, 255, 205, int(105 + intensity * 85)))
+            bloom.setColorAt(0.22, QColor(90, 255, 155, int(75 + intensity * 70)))
+            bloom.setColorAt(0.58, QColor(55, 230, 125, int(24 + intensity * 38)))
+            bloom.setColorAt(1.0, QColor(40, 210, 110, 0))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(glow)
-            painter.drawEllipse(point, 8 + intensity * 4, 8 + intensity * 4)
-            painter.setPen(QPen(QColor("#b8ffc9"), 1.2))
-            painter.setBrush(QColor("#65f59a"))
-            painter.drawEllipse(point, 2.6, 2.6)
+            painter.setBrush(bloom)
+            painter.drawEllipse(point, bloom_radius, bloom_radius)
+            painter.setPen(QPen(QColor(145, 255, 185, int(85 + pulse * 85)), 1.0))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(point, 5 + pulse * 2.5, 5 + pulse * 2.5)
+            painter.setPen(QPen(QColor("#e1ffe9"), 1.0))
+            painter.setBrush(QColor("#a4ffc0"))
+            painter.drawEllipse(point, 2.8, 2.8)
             if index in (1, 2, 4, 6):
-                painter.setPen(QPen(QColor(130, 255, 176, 190), 1))
-                painter.drawLine(point, QPointF(px + 10 + index, py - 7 - index))
-            painter.setPen(QColor("#a9e9b9"))
-            painter.setFont(QFont("Monospace", 7, QFont.Weight.Bold))
-            painter.drawText(QPointF(px + 7, py - 6), f"T{index:02d}")
+                painter.setPen(QPen(QColor(125, 255, 175, 175), 1.2))
+                painter.drawLine(point, QPointF(px + 12 + index, py - 8 - index))
+            painter.setPen(QColor("#c8f8d5"))
+            painter.setFont(QFont("Monospace", 8, QFont.Weight.Bold))
+            painter.drawText(QPointF(px + 9, py - 8), f"T{index:02d}")
 
         # Ownship symbol at the center.
         ownship = QPolygonF(
