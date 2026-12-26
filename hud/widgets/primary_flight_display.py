@@ -11,6 +11,7 @@ from PySide6.QtGui import (
     QPolygonF,
     QImage,
     QLinearGradient,
+    QPainterPath,
 )
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
@@ -229,6 +230,75 @@ class PrimaryFlightDisplay(QWidget):
                 p.drawLine(
                     QPointF(side_x, yy), QPointF(side_x + direction * length, yy)
                 )
+
+        # Attitude indicator: a clipped moving horizon and pitch ladder,
+        # with a fixed bank scale and roll pointer.
+        attitude_cx, attitude_cy = w * 0.5, h * 0.49
+        attitude_radius = max(54, min(68, int(min(w, h) * 0.16)))
+        attitude_clip = QPainterPath()
+        attitude_clip.addEllipse(
+            QPointF(attitude_cx, attitude_cy),
+            attitude_radius,
+            attitude_radius,
+        )
+        p.save()
+        p.setClipPath(attitude_clip)
+        p.translate(attitude_cx, attitude_cy)
+        p.rotate(-self._roll)
+        pitch_offset = max(-attitude_radius * 1.8, min(attitude_radius * 1.8, self._pitch * 1.55))
+        p.setPen(QPen(QColor(255, 220, 125, 230), 1.5))
+        p.drawLine(
+            QPointF(-attitude_radius * 1.4, pitch_offset),
+            QPointF(attitude_radius * 1.4, pitch_offset),
+        )
+        p.setPen(QPen(QColor(230, 245, 240, 210), 1.1))
+        for pitch_mark in range(-30, 31, 10):
+            if pitch_mark == 0:
+                continue
+            yy = pitch_offset - pitch_mark * 1.55
+            half_width = 17 if abs(pitch_mark) % 20 == 0 else 11
+            p.drawLine(QPointF(-half_width, yy), QPointF(half_width, yy))
+            p.drawLine(QPointF(-half_width, yy), QPointF(-half_width + 4, yy - 3))
+            p.drawLine(QPointF(half_width - 4, yy - 3), QPointF(half_width, yy))
+        p.restore()
+
+        # Fixed bank-angle scale; the top pointer rotates with aircraft roll.
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(225, 245, 240, 195), 1.2))
+        p.drawArc(
+            QRectF(
+                attitude_cx - attitude_radius,
+                attitude_cy - attitude_radius,
+                attitude_radius * 2,
+                attitude_radius * 2,
+            ),
+            35 * 16,
+            110 * 16,
+        )
+        for bank_mark in (-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60):
+            angle = math.radians(bank_mark - 90)
+            inner = attitude_radius - (10 if bank_mark % 30 == 0 else 6)
+            outer = attitude_radius
+            p.drawLine(
+                QPointF(attitude_cx + math.cos(angle) * inner, attitude_cy + math.sin(angle) * inner),
+                QPointF(attitude_cx + math.cos(angle) * outer, attitude_cy + math.sin(angle) * outer),
+            )
+        roll_angle = math.radians(self._roll - 90)
+        pointer_tip = QPointF(
+            attitude_cx + math.cos(roll_angle) * (attitude_radius - 2),
+            attitude_cy + math.sin(roll_angle) * (attitude_radius - 2),
+        )
+        pointer_left = QPointF(
+            attitude_cx + math.cos(roll_angle + 2.45) * 8,
+            attitude_cy + math.sin(roll_angle + 2.45) * 8,
+        )
+        pointer_right = QPointF(
+            attitude_cx + math.cos(roll_angle - 2.45) * 8,
+            attitude_cy + math.sin(roll_angle - 2.45) * 8,
+        )
+        p.setPen(QPen(QColor("#c8ff79"), 1))
+        p.setBrush(QColor("#c8ff79"))
+        p.drawPolygon(QPolygonF([pointer_tip, pointer_left, pointer_right]))
 
         # Central electro-optical boresight: segmented brackets, not a generic crosshair.
         cx, cy = w * 0.5, h * 0.49
