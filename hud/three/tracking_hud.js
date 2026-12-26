@@ -33,13 +33,8 @@ const STYLE_TEXT = `
 .tracking-component .scan-ticks{fill:none;stroke:#76f4ff;stroke-width:2;stroke-linecap:square}
 .tracking-component .scan-cross{stroke:#e9fdff;stroke-width:1.2;opacity:.95}
 .tracking-component .scan-center{fill:#eaffff;stroke:#4ceaff;stroke-width:2;filter:drop-shadow(0 0 5px #4ceaff)}
-.tracking-component .scan-sweep{transform-origin:120px 120px;animation:tracking-sweep 5s linear infinite}
-.tracking-component .scan-orbit{transform-origin:120px 120px;animation:tracking-orbit 18s linear infinite}
-.tracking-component .scan-sweep path{fill:url(#trackingSweep);stroke:#55eaff;stroke-width:.7}
 .tracking-component .scan-caption{position:absolute;top:calc(50% + 94px);left:50%;transform:translateX(-50%);font:800 8px/1 ui-monospace,monospace;letter-spacing:2.2px;color:#78f1ff;white-space:nowrap;text-shadow:0 0 9px #32cde8}
 .tracking-component.digital .track-group{background:linear-gradient(100deg,rgba(3,17,26,.72),rgba(3,17,26,.12));border-top-color:rgba(83,234,255,.65);border-left-color:rgba(83,234,255,.65)}
-@keyframes tracking-sweep{to{transform:rotate(360deg)}}
-@keyframes tracking-orbit{to{transform:rotate(-360deg)}}
 @media(max-width:620px){.tracking-component .track-data{left:6px;right:6px;bottom:6px;gap:5px}.tracking-component .track-group{padding:5px 3px 4px 7px}.tracking-component .track-label{font-size:7px;letter-spacing:1px;margin-bottom:5px}.tracking-component .track-value{font-size:clamp(6px,1.35vw,9px)}.tracking-component .track-value em{font-size:6px}.tracking-component .track-corner{width:17px;height:17px}.tracking-component .scan-caption{top:calc(50% + 72px);font-size:7px}}
 `;
 const DATA_MARKUP = `
@@ -58,12 +53,11 @@ const DIGITAL_MARKUP = `
   <i class="track-corner tl"></i><i class="track-corner tr"></i><i class="track-corner bl"></i><i class="track-corner br"></i>
   <div class="scan-head">
     <svg viewBox="0 0 240 240" role="presentation" aria-hidden="true">
-      <defs><linearGradient id="trackingSweep" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4deaff" stop-opacity=".34"/><stop offset="1" stop-color="#4deaff" stop-opacity="0"/></linearGradient></defs>
       <circle class="scan-ring outer" cx="120" cy="120" r="108"/>
       <circle class="scan-ring" cx="120" cy="120" r="94"/>
       <circle class="scan-ring inner" cx="120" cy="120" r="79"/>
-      <g class="scan-orbit"><path class="scan-ticks" d="M120 7v13 M120 220v13 M7 120h13 M220 120h13 M40 40l9 9 M191 191l9 9 M200 40l-9 9 M49 191l-9 9"/><path class="scan-ticks" d="M120 27v7 M120 206v7 M27 120h7 M206 120h7"/></g>
-      <g class="scan-sweep"><path d="M120 120L120 13A107 107 0 0 1 196 45Z"/><path d="M120 120L120 31" stroke="#a4fbff" stroke-width="1.2"/></g>
+      <path class="scan-ticks" d="M120 7v13 M120 220v13 M7 120h13 M220 120h13 M40 40l9 9 M191 191l9 9 M200 40l-9 9 M49 191l-9 9"/>
+      <path class="scan-ticks" d="M120 27v7 M120 206v7 M27 120h7 M206 120h7"/>
       <circle class="scan-ring" cx="120" cy="120" r="48"/>
       <path class="scan-cross" d="M120 57v48 M120 135v48 M57 120h48 M135 120h48"/>
       <path class="scan-cross" d="M96 96l-10-10 M144 96l10-10 M96 144l-10 10 M144 144l10 10" opacity=".55"/>
