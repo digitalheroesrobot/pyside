@@ -1,0 +1,45 @@
+name: Command center validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "hud/pages/command_control_center.py"
+      - "hud/integrations/**"
+      - "hud/simulation/command_center_data.py"
+      - "tests/test_command_center_data.py"
+      - "docs/command_center_ros2.md"
+      - ".github/workflows/command-center-validation.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "hud/pages/command_control_center.py"
+      - "hud/integrations/**"
+      - "hud/simulation/command_center_data.py"
+      - "tests/test_command_center_data.py"
+      - "docs/command_center_ros2.md"
+      - ".github/workflows/command-center-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-command-center:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install static analysis tool
+        run: python -m pip install --disable-pip-version-check ruff
+      - name: Verify formatting
+        run: ruff format --check hud/pages/command_control_center.py hud/integrations/ros2_command_center_adapter.py hud/simulation/command_center_data.py tests/test_command_center_data.py
+      - name: Run static analysis
+        run: ruff check hud/pages/command_control_center.py hud/integrations/ros2_command_center_adapter.py hud/simulation/command_center_data.py tests/test_command_center_data.py
+      - name: Compile command center modules
+        run: python -m compileall -q hud/pages/command_control_center.py hud/integrations/ros2_command_center_adapter.py hud/simulation/command_center_data.py tests/test_command_center_data.py
+      - name: Run command center tests
+        run: python -m unittest tests.test_command_center_data -v
