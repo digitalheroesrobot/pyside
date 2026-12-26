@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body,#stage{margin:0;width:100%;height:100%;overflow:hidden;background:#071217;font-family:Inter,"Segoe UI",sans-serif}
+#stage{position:relative;background:radial-gradient(ellipse at 50% 45%,#18383a 0%,#0b1c21 52%,#061014 100%)}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:0;pointer-events:none;color:#a5e8d0;font:700 10px monospace;letter-spacing:1px}
+.corner{position:absolute;padding:9px 12px;border:1px solid #39756866;background:#07171488;line-height:1.7;text-shadow:0 0 9px #55e7b5}
+#tl{top:12px;left:12px}#tr{top:12px;right:12px;text-align:right}#bl{bottom:12px;left:12px}#br{bottom:12px;right:12px;text-align:right}
+#cross{position:absolute;left:50%;top:50%;width:90px;height:90px;transform:translate(-50%,-50%);border:1px solid #60e8bd44;border-radius:50%;box-shadow:0 0 18px #49e2b522}
+#cross:before,#cross:after{content:"";position:absolute;background:#60e8bd55}#cross:before{left:50%;top:-15px;height:120px;width:1px}#cross:after{top:50%;left:-15px;width:120px;height:1px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:#85eac6;font:800 11px monospace;letter-spacing:2px;background:#061014}
+</style></head><body><div id="stage"><div id="loading">INITIALIZING FACTORY DIGITAL TWIN…</div><div id="hud"><div id="tl" class="corner">AEROS / INDUSTRIAL TWIN<br>ROBOT CELL 01 · NORTH VIEW</div><div id="tr" class="corner">CELL STATUS: RUNNING<br>FRAME: WORLD / METERS</div><div id="bl" class="corner">CONVEYOR: 0.25 m/s<br>WORKPIECE: DETECTED</div><div id="br" class="corner">6-AXIS ROBOT<br>SIMULATED JOINT TELEMETRY</div><div id="cross"></div></div></div>
+<script type="module">
+import * as THREE from './three.module.min.js';
+import {GLTFLoader} from './GLTFLoader.js';
+const stage=document.getElementById('stage'),loading=document.getElementById('loading');
+const scene=new THREE.Scene();scene.background=null;
+const camera=new THREE.PerspectiveCamera(42,1,.1,100);camera.position.set(5.8,4.2,7.2);camera.lookAt(0,1.0,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;stage.insertBefore(renderer.domElement,stage.firstChild);
+scene.add(new THREE.HemisphereLight(0xb9f5e7,0x15252a,2.0));
+const key=new THREE.DirectionalLight(0xffffff,3.0);key.position.set(4,8,5);scene.add(key);
+const rim=new THREE.PointLight(0x43efb6,35,18);rim.position.set(-4,4,-3);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(16,12),new THREE.MeshStandardMaterial({color:0x0a191d,metalness:.35,roughness:.72}));floor.rotation.x=-Math.PI/2;floor.position.y=-.03;scene.add(floor);
+const grid=new THREE.GridHelper(16,32,0x286657,0x163a36);grid.position.y=-.015;grid.material.transparent=true;grid.material.opacity=.45;scene.add(grid);
+function mat(color,metalness=.55,roughness=.38){return new THREE.MeshStandardMaterial({color,metalness,roughness});}
+const steel=mat(0x718c91),dark=mat(0x1b3035),accent=mat(0xd99a35,.35,.42),glow=new THREE.MeshStandardMaterial({color:0x4de4ac,emissive:0x1a9b70,emissiveIntensity:1.4});
+const cell=new THREE.Group();scene.add(cell);
+function box(parent,w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);parent.add(m);return m;}
+box(cell,4.6,.18,2.1,dark,0,.12,0);
+const conveyor= new THREE.Group();cell.add(conveyor);
+box(conveyor,4.0,.22,.8,steel,0,.38,-2.3);
+for(let i=0;i<14;i++){const roller=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.82,12),dark);roller.rotation.z=Math.PI/2;roller.position.set(-1.85+i*.285,.39,-2.3);conveyor.add(roller);}
+for(let i=0;i<4;i++)box(conveyor,.05,.08,.9,glow,-1.75+i*1.15,.54,-2.3);
+const part=box(cell,.48,.42,.48,accent,-1.1,.78,-2.3);
+const fence=mat(0x244a46,.2,.7);for(const x of [-2.35,2.35]){box(cell,.08,1.55,.08,fence,x,.8,-.8);box(cell,.08,1.55,.08,fence,x,.8,1.65);box(cell,4.7,.06,.08,fence,0,1.55,-.8);}
+const robotRoot=new THREE.Group();cell.add(robotRoot);robotRoot.position.set(0,.22,.1);
+const joints=[];
+function joint(parent,r,y,material=accent){const g=new THREE.Group();g.position.y=y;parent.add(g);const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,Math.max(.12,r*2),24),material);g.add(mesh);const cap=new THREE.Mesh(new THREE.SphereGeometry(r*1.2,20,16),steel);cap.position.y=r*.8;g.add(cap);joints.push(g);return g;}
+const base=new THREE.Mesh(new THREE.CylinderGeometry(.52,.62,.32,32),dark);base.position.y=.16;robotRoot.add(base);
+const j0=joint(robotRoot,.32,.36);const arm1=new THREE.Group();arm1.position.y=.35;j0.add(arm1);box(arm1,.28,1.1,.28,steel,0,.55,0);const j1=joint(arm1,.25,1.1);
+const arm2=new THREE.Group();arm2.position.y=1.1;j1.add(arm2);box(arm2,.22,.9,.22,accent,0,.45,0);const j2=joint(arm2,.19,.9);
+const arm3=new THREE.Group();arm3.position.y=.9;j2.add(arm3);box(arm3,.18,.72,.18,steel,0,.36,0);const j3=joint(arm3,.15,.72);
+const wrist=new THREE.Group();wrist.position.y=.72;j3.add(wrist);const j4=joint(wrist,.13,.12);const tool=new THREE.Mesh(new THREE.ConeGeometry(.13,.35,16),glow);tool.rotation.z=Math.PI;tool.position.y=-.2;j4.add(tool);
+const loader=new GLTFLoader();let imported=null,profile='OpenArmX V10',conveyorPhase=0;
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(stage);resize();
+window.setRobotProfile=function(name){profile=name;document.querySelector('#tr').innerHTML='PLATFORM: '+name.toUpperCase()+'<br>FRAME: WORLD / METERS';};
+window.loadRobotModel=function(url){loader.load(url,g=>{if(imported)scene.remove(imported);imported=g.scene;const b=new THREE.Box3().setFromObject(imported),size=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3());imported.position.sub(center);const scale=2.9/Math.max(size.x,size.y,size.z,0.001);imported.scale.setScalar(scale);imported.position.y=.25;scene.add(imported);robotRoot.visible=false;document.querySelector('#br').innerHTML='EXTERNAL MODEL LOADED<br>'+profile.toUpperCase();},undefined,e=>{document.querySelector('#br').innerHTML='MODEL LOAD ERROR<br>CHECK GLB FILE';console.error(e);});};
+window.setJointValue=function(i,v){if(joints[i]){const a=THREE.MathUtils.degToRad(v);if(i===0)joints[i].rotation.y=a;else joints[i].rotation.z=a;}};
+window.advanceFactoryScene=function(dt){conveyorPhase+=dt;part.position.x=-1.1+((conveyorPhase*.18)%2.3);for(const r of conveyor.children){if(r.geometry.type==='CylinderGeometry')r.rotation.x+=dt*2.5;}};
+let drag=null;renderer.domElement.addEventListener('pointerdown',e=>drag={x:e.clientX,y:e.clientY});window.addEventListener('pointerup',()=>drag=null);window.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;camera.position.applyAxisAngle(new THREE.Vector3(0,1,0),-dx*.005);camera.position.y=Math.max(1.2,Math.min(8,camera.position.y+dy*.012));camera.lookAt(0,1,0);drag={x:e.clientX,y:e.clientY};});
+function animate(){requestAnimationFrame(animate);if(!imported){robotRoot.rotation.y=Math.sin(performance.now()*.00015)*.06;}renderer.render(scene,camera);}animate();loading.remove();
+</script></body></html>
