@@ -85,6 +85,21 @@ QPushButton:hover {
 }
 QPushButton:pressed {
     background:#1b4148;
+    border-color:#7af7ec;
+}
+QPushButton:focus {
+    border:1px solid #55eaff;
+}
+QTabBar::tab:selected {
+    color:#55e0d3;
+    background:#10212b;
+    border-color:#2c7778;
+    border-top:2px solid #55e0d3;
+}
+QProgressBar::chunk {
+    background:#43d8cb;
+    border-radius:3px;
+    margin:0;
 }
 QPushButton#PrimaryButton {
     color:#061216;
