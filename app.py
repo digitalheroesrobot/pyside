@@ -16,6 +16,7 @@ from hud.pages.mission_navigation import MissionNavigationPage
 from hud.pages.pilot_environment import PilotEnvironmentPage
 from hud.pages.map_builder import MapBuilderPage
 from hud.pages.settings import SettingsPage
+from hud.pages.ai_drone_lab import AIDroneLabPage
 from hud.theme import APP_QSS
 
 
@@ -44,6 +45,7 @@ class AerosHudWindow(QMainWindow):
         self.settings_page = SettingsPage(self.drone_page.viewer, self.map_builder_page)
         tabs.addTab(self.settings_page, "04  SETTINGS")
         tabs.addTab(self.map_builder_page, "05  3D TERRAIN IMPORTER")
+        tabs.addTab(AIDroneLabPage(), "06  AI LAB")
         self.setCentralWidget(tabs)
 
 
