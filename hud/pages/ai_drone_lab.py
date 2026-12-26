@@ -3,8 +3,12 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QBrush
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLabel, QPushButton,
-    QVBoxLayout, QWidget,
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
 )
 
 from hud.simulation.ai_planning import create_demo_obstacle_field, plan_path_3d
@@ -55,8 +59,10 @@ class PathExperimentView(QWidget):
             if z != self.grid.depth - 1:
                 continue
             painter.fillRect(
-                int(ox + x * cell + 1), int(oy + (self.grid.height - 1 - y) * cell + 1),
-                max(1, int(cell - 1)), max(1, int(cell - 1)),
+                int(ox + x * cell + 1),
+                int(oy + (self.grid.height - 1 - y) * cell + 1),
+                max(1, int(cell - 1)),
+                max(1, int(cell - 1)),
                 QColor("#263d4b"),
             )
 
@@ -65,16 +71,25 @@ class PathExperimentView(QWidget):
             if not path:
                 continue
             color = QColor(self.COLORS[result["algorithm"]])
-            painter.setPen(QPen(color, 2.8, Qt.PenStyle.SolidLine,
-                                Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            painter.setPen(
+                QPen(
+                    color,
+                    2.8,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                    Qt.PenJoinStyle.RoundJoin,
+                )
+            )
             points = [
-                (int(ox + (x + 0.5) * cell),
-                 int(oy + (self.grid.height - 1 - y + 0.5) * cell))
+                (
+                    int(ox + (x + 0.5) * cell),
+                    int(oy + (self.grid.height - 1 - y + 0.5) * cell),
+                )
                 for x, y, z in path
             ]
             for first, second in zip(points, points[1:]):
                 painter.drawLine(first[0], first[1], second[0], second[1])
-            for px, py in points[::max(1, len(points) // 18)]:
+            for px, py in points[:: max(1, len(points) // 18)]:
                 painter.setBrush(QBrush(color))
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.drawEllipse(px - 2, py - 2, 4, 4)
@@ -91,8 +106,9 @@ class PathExperimentView(QWidget):
             painter.drawText(px + 10, py - 8, label)
         painter.setPen(QColor("#7895a6"))
         painter.drawText(12, 19, "3D VOXEL WORLD  /  TOP-DOWN PROJECTION")
-        painter.drawText(12, bounds.height() - 10,
-                         "OBSTACLES: SOLID VOXELS  |  ALTITUDE LAYERS: 0–7")
+        painter.drawText(
+            12, bounds.height() - 10, "OBSTACLES: SOLID VOXELS  |  ALTITUDE LAYERS: 0–7"
+        )
         painter.end()
 
 
@@ -204,7 +220,9 @@ class AIDroneLabPage(QWidget):
         footer = QLabel(
             "EDUCATIONAL GEOMETRIC PLANNING ONLY  /  NOT A FLIGHT-CONTROL OR COLLISION-CERTIFICATION SYSTEM"
         )
-        footer.setStyleSheet("color:#718b9a;font-size:8px;font-weight:800;letter-spacing:1px;")
+        footer.setStyleSheet(
+            "color:#718b9a;font-size:8px;font-weight:800;letter-spacing:1px;"
+        )
         root.addWidget(footer)
 
     def _execute(self, algorithm):
@@ -222,7 +240,8 @@ class AIDroneLabPage(QWidget):
             self._show_result(result)
             self.status.setText(
                 "PATH FOUND  /  " + result["algorithm"]
-                if result["success"] else "NO PATH  /  " + result["algorithm"]
+                if result["success"]
+                else "NO PATH  /  " + result["algorithm"]
             )
         finally:
             self.run_button.setEnabled(True)
@@ -232,16 +251,23 @@ class AIDroneLabPage(QWidget):
         self.run_button.setEnabled(False)
         self.compare_button.setEnabled(False)
         try:
-            results = [self._execute(name) for name in (
-                "A*", "RRT*", "POTENTIAL FIELD"
-            )]
+            results = [
+                self._execute(name) for name in ("A*", "RRT*", "POTENTIAL FIELD")
+            ]
             self.view.set_results(results)
             successful = [item for item in results if item["success"]]
-            best = min(successful, key=lambda item: item["path_length"]) if successful else None
+            best = (
+                min(successful, key=lambda item: item["path_length"])
+                if successful
+                else None
+            )
             self.comparison.setText(
                 "BEST ROUTE LENGTH: "
-                + (f"{best['algorithm']}  /  {best['path_length']:.2f} voxels"
-                   if best else "NO SUCCESSFUL ROUTE")
+                + (
+                    f"{best['algorithm']}  /  {best['path_length']:.2f} voxels"
+                    if best
+                    else "NO SUCCESSFUL ROUTE"
+                )
                 + "\n"
                 + " | ".join(
                     f"{item['algorithm']}: "
@@ -257,14 +283,15 @@ class AIDroneLabPage(QWidget):
             self.compare_button.setEnabled(True)
 
     def _show_result(self, result):
-        self.result_labels["success"].setText("PASS" if result["success"] else "NO PATH")
+        self.result_labels["success"].setText(
+            "PASS" if result["success"] else "NO PATH"
+        )
         self.result_labels["success"].setStyleSheet(
             "color:#a7ff54;font-size:12px;font-weight:900;"
-            if result["success"] else "color:#ff7182;font-size:12px;font-weight:900;"
+            if result["success"]
+            else "color:#ff7182;font-size:12px;font-weight:900;"
         )
-        self.result_labels["path_length"].setText(
-            f"{result['path_length']:.2f} voxels"
-        )
+        self.result_labels["path_length"].setText(f"{result['path_length']:.2f} voxels")
         self.result_labels["elapsed_ms"].setText(f"{result['elapsed_ms']:.2f} ms")
         self.result_labels["expanded"].setText(f"{result['expanded']:,}")
         self.result_labels["waypoints"].setText(str(result["waypoints"]))

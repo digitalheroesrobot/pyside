@@ -42,8 +42,16 @@ def _astar_with_count(grid, start, goal):
     return [], expanded
 
 
-def rrt_star_3d(grid, start, goal, iterations=1800, step_size=3.0,
-                neighbor_radius=5.0, goal_bias=0.12, seed=23):
+def rrt_star_3d(
+    grid,
+    start,
+    goal,
+    iterations=1800,
+    step_size=3.0,
+    neighbor_radius=5.0,
+    goal_bias=0.12,
+    seed=23,
+):
     """RRT* with bounded iterations, collision-checked edges and safe rewiring."""
     start, goal = tuple(start), tuple(goal)
     if not grid.is_free(start) or not grid.is_free(goal):
@@ -59,9 +67,14 @@ def rrt_star_3d(grid, start, goal, iterations=1800, step_size=3.0,
     goal_cost = math.inf
 
     for _ in range(iterations):
-        sample = goal if rng.random() < goal_bias else (
-            rng.randrange(grid.width), rng.randrange(grid.height),
-            rng.randrange(grid.depth),
+        sample = (
+            goal
+            if rng.random() < goal_bias
+            else (
+                rng.randrange(grid.width),
+                rng.randrange(grid.height),
+                rng.randrange(grid.depth),
+            )
         )
         nearest_index = min(
             range(len(nodes)),
@@ -82,7 +95,8 @@ def rrt_star_3d(grid, start, goal, iterations=1800, step_size=3.0,
             continue
 
         near = [
-            i for i, point in enumerate(nodes)
+            i
+            for i, point in enumerate(nodes)
             if math.dist(point, candidate) <= neighbor_radius
             and line_is_free_3d(grid, point, candidate)
         ]
@@ -147,8 +161,9 @@ def rrt_star_3d(grid, start, goal, iterations=1800, step_size=3.0,
     return path, len(nodes)
 
 
-def potential_field_3d(grid, start, goal, max_steps=2500,
-                       influence_radius=4.5, repulsion_gain=2.2):
+def potential_field_3d(
+    grid, start, goal, max_steps=2500, influence_radius=4.5, repulsion_gain=2.2
+):
     """Greedy discrete artificial-potential-field planner.
 
     It is intentionally a local planner: local minima are reported as failure
@@ -177,9 +192,10 @@ def potential_field_3d(grid, start, goal, max_steps=2500,
                     obstacle = (x + dx, y + dy, z + dz)
                     if obstacle in grid.blocked:
                         distance = math.sqrt(dx * dx + dy * dy + dz * dz)
-                        repulsion += repulsion_gain * (
-                            1.0 / distance - 1.0 / influence_radius
-                        ) ** 2
+                        repulsion += (
+                            repulsion_gain
+                            * (1.0 / distance - 1.0 / influence_radius) ** 2
+                        )
                 field[cell] = repulsion
 
     visited = {current}
@@ -223,10 +239,7 @@ def plan_path_3d(grid, start, goal, algorithm="A*", seed=23):
     elapsed_ms = (time.perf_counter() - started) * 1000.0
     valid = bool(path) and path[0] == tuple(start) and path[-1] == tuple(goal)
     if valid:
-        valid = all(
-            line_is_free_3d(grid, a, b)
-            for a, b in zip(path, path[1:])
-        )
+        valid = all(line_is_free_3d(grid, a, b) for a, b in zip(path, path[1:]))
     return {
         "algorithm": algorithm,
         "path": path if valid else [],

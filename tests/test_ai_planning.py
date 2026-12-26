@@ -22,10 +22,10 @@ class DronePathPlanningTests(unittest.TestCase):
         self.assertEqual(first[0], second[0])
         self.assertTrue(first[0])
         from hud.simulation.navigation_3d import line_is_free_3d
-        self.assertTrue(all(
-            line_is_free_3d(grid, a, b)
-            for a, b in zip(first[0], first[0][1:])
-        ))
+
+        self.assertTrue(
+            all(line_is_free_3d(grid, a, b) for a, b in zip(first[0], first[0][1:]))
+        )
 
     def test_potential_field_reports_local_minimum_without_fallback(self):
         grid, start, goal = create_demo_obstacle_field()
