@@ -3,12 +3,14 @@
 import math
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (
-    QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
-)
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from hud.widgets.radar_components import (
-    CircularRadar, CircularGauge, HudSection, MiniTrend, TelemetryStrip
+    CircularRadar,
+    CircularGauge,
+    HudSection,
+    MiniTrend,
+    TelemetryStrip,
 )
 
 
@@ -36,15 +38,21 @@ class RadarDashboardPage(QWidget):
         header = QHBoxLayout()
         title_box = QVBoxLayout()
         title = QLabel("AEROS  /  RADAR COMMAND")
-        title.setStyleSheet("color:#dff8fb;font-size:20px;font-weight:1000;letter-spacing:3px;")
+        title.setStyleSheet(
+            "color:#dff8fb;font-size:20px;font-weight:1000;letter-spacing:3px;"
+        )
         subtitle = QLabel("MULTI-SENSOR SITUATIONAL AWARENESS  /  TACTICAL TELEMETRY")
-        subtitle.setStyleSheet("color:#628596;font-size:8px;font-weight:800;letter-spacing:1.3px;")
+        subtitle.setStyleSheet(
+            "color:#628596;font-size:8px;font-weight:800;letter-spacing:1.3px;"
+        )
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         header.addLayout(title_box)
         header.addStretch()
         self.system_state = QLabel("●  SYSTEM NOMINAL")
-        self.system_state.setStyleSheet("color:#62f5d0;font-size:9px;font-weight:900;letter-spacing:1px;")
+        self.system_state.setStyleSheet(
+            "color:#62f5d0;font-size:9px;font-weight:900;letter-spacing:1px;"
+        )
         header.addWidget(self.system_state)
         root.addLayout(header)
 
@@ -53,7 +61,9 @@ class RadarDashboardPage(QWidget):
         main.setVerticalSpacing(10)
         root.addLayout(main, 1)
 
-        radar_panel = HudSection("01 / Primary radar", "360° perimeter scan  ·  simulated contacts")
+        radar_panel = HudSection(
+            "01 / Primary radar", "360° perimeter scan  ·  simulated contacts"
+        )
         self.radar = CircularRadar()
         radar_panel.body_layout.addWidget(self.radar, 1)
         radar_meta = QHBoxLayout()
@@ -93,7 +103,9 @@ class RadarDashboardPage(QWidget):
         status_panel.body_layout.addStretch()
         main.addWidget(status_panel, 0, 2)
 
-        trends_panel = HudSection("04 / Signal history", "Normalized sensor stream  ·  rolling sample window")
+        trends_panel = HudSection(
+            "04 / Signal history", "Normalized sensor stream  ·  rolling sample window"
+        )
         trends = QHBoxLayout()
         self.altitude_trend = MiniTrend("ALTITUDE PROFILE", "#55eaff")
         self.speed_trend = MiniTrend("VELOCITY PROFILE", "#62f5d0")
@@ -106,9 +118,15 @@ class RadarDashboardPage(QWidget):
 
         footer = QHBoxLayout()
         footer_left = QLabel("AEROS SENSOR FUSION  /  DEMONSTRATION DATA")
-        footer_left.setStyleSheet("color:#4e7181;font-size:8px;font-weight:800;letter-spacing:1px;")
-        footer_right = QLabel("RADAR SCOPE  ·  CIRCULAR INSTRUMENTS  ·  TELEMETRY STREAM")
-        footer_right.setStyleSheet("color:#4e7181;font-size:8px;font-weight:800;letter-spacing:1px;")
+        footer_left.setStyleSheet(
+            "color:#4e7181;font-size:8px;font-weight:800;letter-spacing:1px;"
+        )
+        footer_right = QLabel(
+            "RADAR SCOPE  ·  CIRCULAR INSTRUMENTS  ·  TELEMETRY STREAM"
+        )
+        footer_right.setStyleSheet(
+            "color:#4e7181;font-size:8px;font-weight:800;letter-spacing:1px;"
+        )
         footer.addWidget(footer_left)
         footer.addStretch()
         footer.addWidget(footer_right)
@@ -116,10 +134,10 @@ class RadarDashboardPage(QWidget):
 
     def _update_demo_data(self):
         self._phase += 0.12
-        altitude = 126 + 18 * math.sin(self._phase * .7)
+        altitude = 126 + 18 * math.sin(self._phase * 0.7)
         speed = 42 + 12 * math.sin(self._phase)
-        battery = max(0, 86 - self._phase * .08)
-        link = 92 + 5 * math.sin(self._phase * .45)
+        battery = max(0, 86 - self._phase * 0.08)
+        link = 92 + 5 * math.sin(self._phase * 0.45)
         self.altitude_gauge.set_value(altitude)
         self.speed_gauge.set_value(speed)
         self.battery_gauge.set_value(battery)
@@ -128,5 +146,5 @@ class RadarDashboardPage(QWidget):
         self.speed_trend.add_sample(speed / 120)
         self.link_trend.add_sample(link / 100)
         self.status_rows[0].set_value(f"{(84 + int(self._phase * 3)) % 360:03d}")
-        self.status_rows[1].set_value(f"{1.2 + .5 * math.sin(self._phase):+.1f}")
-        self.status_rows[2].set_value(f"{8.4 + 1.2 * math.sin(self._phase * .6):.1f}")
+        self.status_rows[1].set_value(f"{1.2 + 0.5 * math.sin(self._phase):+.1f}")
+        self.status_rows[2].set_value(f"{8.4 + 1.2 * math.sin(self._phase * 0.6):.1f}")
