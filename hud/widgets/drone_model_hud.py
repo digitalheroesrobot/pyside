@@ -26,9 +26,7 @@ class DroneModelHudView(QFrame):
         self.setMinimumSize(420, 350)
         self.setObjectName("DroneModelHudView")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setStyleSheet(
-            "QFrame#DroneModelHudView{background:transparent;border:0;}"
-        )
+        self.setStyleSheet("QFrame#DroneModelHudView{background:transparent;border:0;}")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
