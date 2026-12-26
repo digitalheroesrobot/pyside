@@ -179,7 +179,7 @@ class Drone3DView(QFrame):
     def set_tracking_graphic_style(self, style):
         """Select a reusable tracking graphic in the 3D viewer."""
         self._tracking_graphic_style = (
-            style if style in {"classic", "digital", "aeros", "thermal"} else "classic"
+            style if style in {"classic", "digital", "aeros"} else "classic"
         )
         if WEBENGINE_AVAILABLE and hasattr(self, "web"):
             payload = json.dumps(self._tracking_graphic_style)
