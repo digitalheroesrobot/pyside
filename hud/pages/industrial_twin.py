@@ -3,18 +3,29 @@
 Robot motion, PLC values and production telemetry are demonstration data until
 a hardware or simulator adapter is connected.
 """
+
 import math
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtWidgets import (
-    QWidget, QFrame, QLabel, QVBoxLayout, QHBoxLayout, QGridLayout,
-    QComboBox, QPushButton, QSlider, QFileDialog, QProgressBar
+    QWidget,
+    QFrame,
+    QLabel,
+    QVBoxLayout,
+    QHBoxLayout,
+    QGridLayout,
+    QComboBox,
+    QPushButton,
+    QSlider,
+    QFileDialog,
+    QProgressBar,
 )
 
 try:
     from PySide6.QtWebEngineWidgets import QWebEngineView
     from PySide6.QtWebEngineCore import QWebEngineSettings
+
     WEBENGINE_AVAILABLE = True
 except ImportError:
     WEBENGINE_AVAILABLE = False
@@ -63,7 +74,9 @@ class IndustrialTwinPage(QWidget):
 
     def _metric(self, caption, value, unit=""):
         panel = QFrame()
-        panel.setStyleSheet("QFrame{background:#0c1e23;border:1px solid #24505a;border-radius:4px;}")
+        panel.setStyleSheet(
+            "QFrame{background:#0c1e23;border:1px solid #24505a;border-radius:4px;}"
+        )
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(9, 6, 9, 6)
         layout.setSpacing(2)
@@ -78,13 +91,17 @@ class IndustrialTwinPage(QWidget):
 
     def _build_ui(self):
         self.setObjectName("IndustrialTwinPage")
-        self.setStyleSheet("QWidget#IndustrialTwinPage{background:#050d11;} QLabel{background:transparent;}")
+        self.setStyleSheet(
+            "QWidget#IndustrialTwinPage{background:#050d11;} QLabel{background:transparent;}"
+        )
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 9, 12, 10)
         root.setSpacing(8)
 
         header = QHBoxLayout()
-        header.addWidget(self._label("AEROS  /  INDUSTRIAL DIGITAL TWIN", "#d9fff3", 17))
+        header.addWidget(
+            self._label("AEROS  /  INDUSTRIAL DIGITAL TWIN", "#d9fff3", 17)
+        )
         header.addStretch()
         header.addWidget(self._label("FACTORY CELL 01", "#a7d8c9", 9))
         header.addSpacing(14)
@@ -96,7 +113,12 @@ class IndustrialTwinPage(QWidget):
         self.cycle_panel, self.cycle_value = self._metric("CYCLE TIME", "12.8", "s")
         self.output_panel, self.output_value = self._metric("OUTPUT", "248", "pcs")
         self.reject_panel, self.reject_value = self._metric("REJECT RATE", "0.8", "%")
-        for item in (self.oee_panel, self.cycle_panel, self.output_panel, self.reject_panel):
+        for item in (
+            self.oee_panel,
+            self.cycle_panel,
+            self.output_panel,
+            self.reject_panel,
+        ):
             metrics.addWidget(item, 1)
         root.addLayout(metrics)
 
@@ -123,7 +145,12 @@ class IndustrialTwinPage(QWidget):
         left_box.addSpacing(8)
         left_box.addWidget(self._label("CELL SENSORS", "#73b7a5", 8))
         self.sensor_labels = []
-        for name in ("Safety scanner", "Part present", "Door interlock", "Air pressure"):
+        for name in (
+            "Safety scanner",
+            "Part present",
+            "Door interlock",
+            "Air pressure",
+        ):
             row = QHBoxLayout()
             row.addWidget(self._label(name, "#91aaa9", 8, False))
             row.addStretch()
@@ -134,7 +161,10 @@ class IndustrialTwinPage(QWidget):
         left_box.addStretch()
         work.addWidget(left, 0)
 
-        center, center_box = self._panel("3D FACTORY CELL  /  DIGITAL TWIN", "PERSPECTIVE VIEW  ·  ROBOT / CONVEYOR / WORKPIECE")
+        center, center_box = self._panel(
+            "3D FACTORY CELL  /  DIGITAL TWIN",
+            "PERSPECTIVE VIEW  ·  ROBOT / CONVEYOR / WORKPIECE",
+        )
         model_bar = QHBoxLayout()
         self.robot_select = QComboBox()
         self.robot_select.addItems(["OpenArmX V10", "AUBO i5 / i5FB"])
@@ -145,7 +175,9 @@ class IndustrialTwinPage(QWidget):
         model_bar.addWidget(self._label("ROBOT PLATFORM", "#7fa8a1", 7))
         model_bar.addWidget(self.robot_select)
         browse = QPushButton("LOAD ROBOT MODEL  /  GLB")
-        browse.setStyleSheet("QPushButton{background:#12352f;color:#9df4d1;border:1px solid #367c68;padding:7px;font-weight:900;font-size:8px;} QPushButton:hover{background:#1b4b40;}")
+        browse.setStyleSheet(
+            "QPushButton{background:#12352f;color:#9df4d1;border:1px solid #367c68;padding:7px;font-weight:900;font-size:8px;} QPushButton:hover{background:#1b4b40;}"
+        )
         browse.clicked.connect(self._browse_model)
         model_bar.addWidget(browse)
         model_bar.addStretch()
@@ -156,19 +188,36 @@ class IndustrialTwinPage(QWidget):
             self.viewer.setMinimumHeight(430)
             self.viewer.setStyleSheet("background:#071217;border:1px solid #1c4146;")
             settings = self.viewer.settings()
-            settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
-            settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
-            html = Path(__file__).resolve().parents[1] / "three" / "industrial_twin.html"
+            settings.setAttribute(
+                QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
+            )
+            settings.setAttribute(
+                QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False
+            )
+            html = (
+                Path(__file__).resolve().parents[1] / "three" / "industrial_twin.html"
+            )
             self.viewer.load(QUrl.fromLocalFile(str(html)))
             center_box.addWidget(self.viewer, 1)
         else:
             self.viewer = None
-            center_box.addWidget(self._label("QtWebEngine is required for the 3D digital twin.", "#e7bd72", 10))
-        self.model_status = self._label("PROCEDURAL ROBOT MODEL  ·  LOAD A GLB ASSET TO VIEW THE EXACT ROBOT", "#e3bd75", 7, False)
+            center_box.addWidget(
+                self._label(
+                    "QtWebEngine is required for the 3D digital twin.", "#e7bd72", 10
+                )
+            )
+        self.model_status = self._label(
+            "PROCEDURAL ROBOT MODEL  ·  LOAD A GLB ASSET TO VIEW THE EXACT ROBOT",
+            "#e3bd75",
+            7,
+            False,
+        )
         center_box.addWidget(self.model_status)
         work.addWidget(center, 1)
 
-        right, right_box = self._panel("ROBOT CONTROL", "6-AXIS JOINT MONITOR  /  DEMO VALUES")
+        right, right_box = self._panel(
+            "ROBOT CONTROL", "6-AXIS JOINT MONITOR  /  DEMO VALUES"
+        )
         right.setMinimumWidth(220)
         right.setMaximumWidth(285)
         self.joint_value_labels = []
@@ -179,7 +228,7 @@ class IndustrialTwinPage(QWidget):
             slider = QSlider(Qt.Orientation.Horizontal)
             slider.setRange(-180, 180)
             slider.setValue(value)
-            slider.valueChanged.connect(lambda v, i=index-1: self._set_joint(i, v))
+            slider.valueChanged.connect(lambda v, i=index - 1: self._set_joint(i, v))
             row.addWidget(slider, 1)
             value_label = self._label(f"{value:+04d}°", "#d9fff1", 8)
             row.addWidget(value_label)
@@ -194,56 +243,83 @@ class IndustrialTwinPage(QWidget):
         self.cycle_progress.setRange(0, 100)
         self.cycle_progress.setValue(62)
         self.cycle_progress.setTextVisible(False)
-        self.cycle_progress.setStyleSheet("QProgressBar{background:#152a2d;border:0;height:7px;} QProgressBar::chunk{background:#4bd6a2;}")
+        self.cycle_progress.setStyleSheet(
+            "QProgressBar{background:#152a2d;border:0;height:7px;} QProgressBar::chunk{background:#4bd6a2;}"
+        )
         right_box.addWidget(self.cycle_progress)
         right_box.addWidget(self._label("TASK QUEUE", "#73b7a5", 8))
         self.task_labels = []
-        for task in ("01  PICK WORKPIECE", "02  PROCESS / ASSEMBLE", "03  QUALITY CHECK", "04  PLACE ON OUTFEED"):
+        for task in (
+            "01  PICK WORKPIECE",
+            "02  PROCESS / ASSEMBLE",
+            "03  QUALITY CHECK",
+            "04  PLACE ON OUTFEED",
+        ):
             value = self._label(task + "   ·  QUEUED", "#8ca8a3", 7, False)
             right_box.addWidget(value)
             self.task_labels.append(value)
         right_box.addStretch()
         work.addWidget(right, 0)
 
-        footer, footer_box = self._panel("INDUSTRIAL NETWORK / SYSTEM STATUS", "DEMO DATA  ·  NO PLC OR ROBOT CONTROLLER CONNECTED")
+        footer, footer_box = self._panel(
+            "INDUSTRIAL NETWORK / SYSTEM STATUS",
+            "DEMO DATA  ·  NO PLC OR ROBOT CONTROLLER CONNECTED",
+        )
         status_row = QHBoxLayout()
-        for text in ("ROBOT LINK  /  SIMULATED", "PLC  /  SIMULATED", "VISION  /  READY", "SAFETY I/O  /  NORMAL", "CONVEYOR  /  0.25 m/s"):
+        for text in (
+            "ROBOT LINK  /  SIMULATED",
+            "PLC  /  SIMULATED",
+            "VISION  /  READY",
+            "SAFETY I/O  /  NORMAL",
+            "CONVEYOR  /  0.25 m/s",
+        ):
             status_row.addWidget(self._label(text, "#8ab9a7", 8))
         footer_box.addLayout(status_row)
         root.addWidget(footer)
 
     def _select_robot(self, name):
-        self.model_status.setText(f"{name.upper()}  ·  PROCEDURAL PREVIEW; LOAD THE MATCHING GLB FOR THE EXACT MODEL")
+        self.model_status.setText(
+            f"{name.upper()}  ·  PROCEDURAL PREVIEW; LOAD THE MATCHING GLB FOR THE EXACT MODEL"
+        )
         if self.viewer:
             import json
+
             self.viewer.page().runJavaScript(f"setRobotProfile({json.dumps(name)});")
 
     def _browse_model(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Load industrial robot model", str(ROBOT_MODEL_DIR),
-            "3D robot models (*.glb *.gltf)"
+            self,
+            "Load industrial robot model",
+            str(ROBOT_MODEL_DIR),
+            "3D robot models (*.glb *.gltf)",
         )
         if not path:
             return
         if self.viewer:
             import json
-            self.viewer.page().runJavaScript(f"loadRobotModel({json.dumps(QUrl.fromLocalFile(path).toString())});")
-            self.model_status.setText(Path(path).name.upper() + "  ·  EXTERNAL GLB MODEL LOADED")
+
+            self.viewer.page().runJavaScript(
+                f"loadRobotModel({json.dumps(QUrl.fromLocalFile(path).toString())});"
+            )
+            self.model_status.setText(
+                Path(path).name.upper() + "  ·  EXTERNAL GLB MODEL LOADED"
+            )
 
     def _set_joint(self, index, value):
         self._joint_values[index] = value
         self.joint_value_labels[index].setText(f"{value:+04d}°")
         if self.viewer:
             import json
+
             self.viewer.page().runJavaScript(f"setJointValue({index}, {value});")
 
     def _update_demo(self):
         self._tick += 1
         phase = self._tick * 0.08
         self.oee_value.setText(f"{87.4 + 1.2 * math.sin(phase):.1f}")
-        self.cycle_value.setText(f"{12.8 + .35 * math.sin(phase * 0.7):.1f}")
+        self.cycle_value.setText(f"{12.8 + 0.35 * math.sin(phase * 0.7):.1f}")
         self.output_value.setText(str(248 + self._tick // 24))
-        self.reject_value.setText(f"{.8 + .08 * math.sin(phase * .4):.1f}")
+        self.reject_value.setText(f"{0.8 + 0.08 * math.sin(phase * 0.4):.1f}")
         self.cycle_progress.setValue(50 + int(48 * (0.5 + 0.5 * math.sin(phase))))
         if self.viewer and self._tick % 2 == 0:
             self.viewer.page().runJavaScript("advanceFactoryScene(0.25);")
