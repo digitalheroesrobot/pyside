@@ -555,29 +555,33 @@ class HudSignalGraph(QWidget):
 
 
 class HudVoiceCommandPanel(QWidget):
-    """Voice-command reception display with an explicit audio-engine connection state."""
+    """High-contrast aviation HUD for synthetic voice-signal preview and future audio input."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
         self._listening = False
         self._audio_level = 0.0
-        self._recognized_text = "VOICE ENGINE NOT CONNECTED"
-        self._status = "STANDBY"
-        self.setMinimumHeight(142)
+        self._wave_history = [0.0] * 144
+        self._recognized_text = "DEMO PREVIEW  /  NO COMMAND"
+        self._status = "SYNTHETIC DEMO"
+        self._demo_level = 0.48
+        self.setMinimumHeight(178)
+        self.setStyleSheet("background:transparent;")
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._animate)
-        self._timer.start(40)
+        self._timer.start(30)
 
     def set_listening(self, active):
         self._listening = bool(active)
-        self._status = "LISTENING" if self._listening else "STANDBY"
+        self._status = "LIVE AUDIO INPUT" if self._listening else "SYNTHETIC DEMO"
         if not self._listening:
             self._audio_level = 0.0
+            self._recognized_text = "DEMO PREVIEW  /  NO COMMAND"
         self.update()
 
     def set_audio_level(self, level):
-        """Accept normalized microphone amplitude from an audio input adapter."""
+        """Accept normalized microphone amplitude from a future audio input adapter."""
         self._audio_level = max(0.0, min(1.0, float(level)))
         self.update()
 
@@ -587,87 +591,154 @@ class HudVoiceCommandPanel(QWidget):
         self.update()
 
     def _animate(self):
-        self._phase = (self._phase + 0.12) % (math.pi * 2.0)
+        self._phase = (self._phase + 0.105) % (math.pi * 2.0)
+        # Deterministic synthetic voice-like signal for visual demonstration only.
+        t = self._phase
+        envelope = 0.22 + 0.48 * (0.5 + 0.5 * math.sin(t * 0.63 - 0.8))
+        syllable = 0.30 + 0.70 * abs(math.sin(t * 1.17)) ** 1.7
+        self._demo_level = max(0.06, min(0.96, envelope * syllable))
+        sample = (
+            math.sin(t * 8.2)
+            + 0.48 * math.sin(t * 15.7 + 0.8)
+            + 0.22 * math.sin(t * 27.3 + 1.4)
+        ) / 1.7
+        self._wave_history.append(sample * self._demo_level)
+        self._wave_history = self._wave_history[-144:]
         self.update()
 
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
-        p.fillRect(self.rect(), QColor("#04121d"))
-        p.setPen(QPen(QColor("#17485b"), 1))
-        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 5, 5)
-        active_color = QColor("#49e6d0") if self._listening else QColor("#6b8c9a")
-        pulse = 0.5 + 0.5 * math.sin(self._phase)
-        p.setPen(
-            QPen(
-                QColor(
-                    active_color.red(),
-                    active_color.green(),
-                    active_color.blue(),
-                    int(45 + pulse * 65),
-                ),
-                1,
-            )
-        )
-        p.setBrush(
-            QColor(active_color.red(), active_color.green(), active_color.blue(), 20)
-        )
-        p.drawEllipse(QPointF(25, 25), 12 + pulse * 3, 12 + pulse * 3)
-        p.setPen(QPen(active_color, 2))
-        p.drawLine(QPointF(25, 17), QPointF(25, 31))
-        p.drawArc(QRectF(19, 23, 12, 13), 0, -180 * 16)
-        p.drawLine(QPointF(25, 36), QPointF(25, 40))
-        p.drawLine(QPointF(20, 40), QPointF(30, 40))
-        p.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
-        p.setPen(QColor("#d7f8ff"))
-        p.drawText(
-            QRectF(48, 10, max(40, w - 58), 14),
-            Qt.AlignmentFlag.AlignLeft,
-            "VOICE COMMAND INPUT",
-        )
-        p.setPen(active_color)
-        p.drawText(
-            QRectF(48, 26, max(40, w - 58), 12),
-            Qt.AlignmentFlag.AlignLeft,
-            self._status,
-        )
-        center_y = 73.0
-        bar_count = 30
-        usable = max(1.0, w - 24.0)
-        bar_gap = 2.0
-        bar_w = max(1.0, (usable - (bar_count - 1) * bar_gap) / bar_count)
-        for i in range(bar_count):
-            envelope = 0.25 + 0.75 * abs(math.sin(i * 0.55 + self._phase * 2.0))
-            level = (
-                self._audio_level * envelope if self._listening else 0.025 * envelope
-            )
-            bar_h = 4.0 + level * 32.0
-            x = 12.0 + i * (bar_w + bar_gap)
+        p.fillRect(self.rect(), QColor("#030d17"))
+
+        # Layered instrument frame with corner registration marks.
+        p.setPen(QPen(QColor("#1a5369"), 1))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 6, 6)
+        p.setPen(QPen(QColor("#42e8d0"), 2))
+        for x, sx in ((7, 1), (w - 7, -1)):
+            p.drawLine(x, 7, x + sx * 13, 7)
+            p.drawLine(x, 7, x, 20)
+
+        mono = "DejaVu Sans Mono"
+        p.setFont(QFont(mono, 8, QFont.Weight.Bold))
+        p.setPen(QColor("#d9f8ff"))
+        p.drawText(QRectF(13, 8, max(80, w - 26), 14),
+                   Qt.AlignmentFlag.AlignLeft, "AEROS  /  VOICE INTERCEPT")
+
+        # Explicit demo/live source badge.
+        live = self._listening
+        accent = QColor("#49e6d0") if live else QColor("#52c9ff")
+        badge_text = "LIVE INPUT" if live else "SYNTHETIC DEMO"
+        badge_w = 83 if live else 105
+        badge_x = max(14, w - badge_w - 12)
+        p.setPen(QPen(QColor(accent.red(), accent.green(), accent.blue(), 125), 1))
+        p.setBrush(QColor(accent.red(), accent.green(), accent.blue(), 22))
+        p.drawRoundedRect(QRectF(badge_x, 27, badge_w, 17), 3, 3)
+        p.setFont(QFont(mono, 6, QFont.Weight.Bold))
+        p.setPen(accent)
+        p.drawText(QRectF(badge_x + 3, 29, badge_w - 6, 12),
+                   Qt.AlignmentFlag.AlignCenter, badge_text)
+
+        # Signal level and microphone receiver glyph.
+        cx, cy = 29.0, 59.0
+        pulse = 0.5 + 0.5 * math.sin(self._phase * 1.4)
+        p.setPen(QPen(QColor(accent.red(), accent.green(), accent.blue(), 45), 1))
+        p.setBrush(QColor(accent.red(), accent.green(), accent.blue(), 12))
+        p.drawEllipse(QPointF(cx, cy), 21 + pulse * 3, 21 + pulse * 3)
+        p.setPen(QPen(accent, 1.6))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(cx - 5, cy - 13, 10, 19), 5, 5)
+        p.drawArc(QRectF(cx - 10, cy - 5, 20, 20), 180 * 16, 180 * 16)
+        p.drawLine(QPointF(cx, cy + 15), QPointF(cx, cy + 20))
+        p.drawLine(QPointF(cx - 6, cy + 20), QPointF(cx + 6, cy + 20))
+
+        level = self._audio_level if live else self._demo_level
+        p.setFont(QFont(mono, 6, QFont.Weight.Bold))
+        p.setPen(QColor("#668fa0"))
+        p.drawText(QRectF(59, 48, 95, 11), Qt.AlignmentFlag.AlignLeft, "INPUT LEVEL")
+        p.setFont(QFont(mono, 11, QFont.Weight.Bold))
+        p.setPen(accent)
+        p.drawText(QRectF(59, 59, 82, 17), Qt.AlignmentFlag.AlignLeft,
+                   f"{level * 100:05.1f}%")
+        p.setFont(QFont(mono, 6, QFont.Weight.Bold))
+        p.setPen(QColor("#6c91a1"))
+        p.drawText(QRectF(145, 63, max(45, w - 158), 11),
+                   Qt.AlignmentFlag.AlignLeft,
+                   "VOICE ACTIVITY" if live else "DEMO SIGNAL ACTIVE")
+
+        # Segmented input meter.
+        meter_x, meter_y = 59.0, 80.0
+        meter_w = max(60.0, w - 73.0)
+        segments = 34
+        gap = 2.0
+        seg_w = max(1.0, (meter_w - gap * (segments - 1)) / segments)
+        lit = int(level * segments)
+        for i in range(segments):
+            x = meter_x + i * (seg_w + gap)
+            color = accent if i < lit else QColor("#173342")
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(
-                QColor(
-                    active_color.red(),
-                    active_color.green(),
-                    active_color.blue(),
-                    65 if not self._listening else 100 + int(140 * level),
-                )
-            )
-            p.drawRoundedRect(QRectF(x, center_y - bar_h / 2.0, bar_w, bar_h), 1.5, 1.5)
-        p.setPen(QPen(QColor("#17485b"), 1))
-        p.drawLine(10, 99, w - 10, 99)
-        p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
-        p.setPen(QColor("#638b9b"))
-        p.drawText(QRectF(10, 105, 65, 13), Qt.AlignmentFlag.AlignLeft, "LAST COMMAND")
-        p.setPen(QColor("#d7f8ff") if self._listening else QColor("#8ba5af"))
+            p.setBrush(color)
+            p.drawRoundedRect(QRectF(x, meter_y, seg_w, 5), 1, 1)
+
+        # Oscilloscope window and moving synthetic waveform.
+        plot_top, plot_bottom = 96.0, max(128.0, h - 42.0)
+        plot_left, plot_right = 12.0, max(13.0, w - 12.0)
+        plot_height = plot_bottom - plot_top
+        p.setPen(QPen(QColor("#17465a"), 1))
+        p.setBrush(QColor(3, 19, 30, 220))
+        p.drawRoundedRect(QRectF(plot_left, plot_top, plot_right - plot_left,
+                                 plot_height), 3, 3)
+        p.setPen(QPen(QColor(44, 115, 139, 65), 1, Qt.PenStyle.DotLine))
+        for i in range(1, 4):
+            y = plot_top + plot_height * i / 4.0
+            p.drawLine(QPointF(plot_left + 2, y), QPointF(plot_right - 2, y))
+        mid = (plot_top + plot_bottom) * 0.5
+        p.setPen(QPen(QColor("#286176"), 1))
+        p.drawLine(QPointF(plot_left + 2, mid), QPointF(plot_right - 2, mid))
+
+        wave = QPolygonF()
+        history = self._wave_history
+        for i, value in enumerate(history):
+            x = plot_left + 3 + (plot_right - plot_left - 6) * i / max(1, len(history) - 1)
+            y = mid - value * (plot_height * 0.43)
+            wave.append(QPointF(x, y))
+        glow = QColor(accent.red(), accent.green(), accent.blue(), 48)
+        p.setPen(QPen(glow, 5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawPolyline(wave)
+        p.setPen(QPen(accent, 1.35, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawPolyline(wave)
+
+        # Compact frequency spectrum at the right edge of the instrument.
+        spectrum_count = 13
+        spectrum_w = min(72.0, max(44.0, (w - 150.0) * 0.28))
+        spectrum_x = max(plot_left + 8, plot_right - spectrum_w - 7)
+        spectrum_base = plot_bottom - 5
+        for i in range(spectrum_count):
+            strength = (0.16 + 0.84 * abs(math.sin(self._phase * (1.1 + i * 0.025)
+                                                   + i * 0.71))) * level
+            bar_h = 3 + strength * max(8.0, plot_height * 0.72)
+            bx = spectrum_x + i * (spectrum_w / spectrum_count)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(accent.red(), accent.green(), accent.blue(),
+                              85 + int(120 * strength)))
+            p.drawRoundedRect(QRectF(bx, spectrum_base - bar_h, 3.0, bar_h), 1, 1)
+
+        # Command interpretation strip; demo text is clearly marked as an example.
+        footer_y = h - 29
+        p.setPen(QPen(QColor("#17465a"), 1))
+        p.drawLine(10, footer_y - 4, w - 10, footer_y - 4)
+        p.setFont(QFont(mono, 6, QFont.Weight.Bold))
+        p.setPen(QColor("#6b91a1"))
+        p.drawText(QRectF(12, footer_y, 76, 12), Qt.AlignmentFlag.AlignLeft,
+                   "COMMAND BUFFER")
+        p.setFont(QFont(mono, 7, QFont.Weight.Bold))
+        p.setPen(QColor("#d8f7ff"))
         display_text = self._recognized_text
-        if len(display_text) > 34:
-            display_text = display_text[:31] + "..."
-        p.drawText(
-            QRectF(83, 105, max(20, w - 93), 13),
-            Qt.AlignmentFlag.AlignLeft,
-            display_text,
-        )
+        if len(display_text) > 36:
+            display_text = display_text[:33] + "..."
+        p.drawText(QRectF(91, footer_y, max(20, w - 103), 12),
+                   Qt.AlignmentFlag.AlignLeft, display_text)
         p.end()
 
 
