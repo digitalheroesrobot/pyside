@@ -297,25 +297,39 @@ class HudCommunicationIndicator(QWidget):
         p.drawLine(0, 1, w, 1)
         pulse = 0.5 + 0.5 * math.sin(self._phase)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(color.red(), color.green(), color.blue(), int(18 + 28 * pulse)))
+        p.setBrush(
+            QColor(color.red(), color.green(), color.blue(), int(18 + 28 * pulse))
+        )
         p.drawEllipse(QPointF(20, 29), 15 + pulse * 3, 15 + pulse * 3)
         p.setBrush(color)
         p.drawEllipse(QPointF(20, 29), 4, 4)
         for index in range(4):
             bar_height = 7 + index * 5
             x = 48 + index * 9
-            alpha = 100 + int(155 * (0.5 + 0.5 * math.sin(self._phase - index * .45)))
+            alpha = 100 + int(155 * (0.5 + 0.5 * math.sin(self._phase - index * 0.45)))
             p.setPen(QPen(QColor(color.red(), color.green(), color.blue(), alpha), 3))
             p.drawLine(x, 40, x, 40 - bar_height)
         p.setPen(QColor("#d7f8ff"))
         p.setFont(QFont("DejaVu Sans Mono", 9, QFont.Weight.Bold))
-        p.drawText(QRectF(91, 13, max(40, w - 96), 16), Qt.AlignmentFlag.AlignLeft, "SIM DATA LINK")
+        p.drawText(
+            QRectF(91, 13, max(40, w - 96), 16),
+            Qt.AlignmentFlag.AlignLeft,
+            "SIM DATA LINK",
+        )
         p.setPen(color)
         p.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
-        p.drawText(QRectF(91, 31, max(40, w - 96), 15), Qt.AlignmentFlag.AlignLeft, "ACTIVE / STREAMING" if self._active else "LINK / STANDBY")
+        p.drawText(
+            QRectF(91, 31, max(40, w - 96), 15),
+            Qt.AlignmentFlag.AlignLeft,
+            "ACTIVE / STREAMING" if self._active else "LINK / STANDBY",
+        )
         p.setPen(QColor("#638b9b"))
         p.setFont(QFont("DejaVu Sans Mono", 7))
-        p.drawText(QRectF(8, 54, max(60, w - 16), 14), Qt.AlignmentFlag.AlignLeft, "TELEMETRY UPDATE  ~30 HZ")
+        p.drawText(
+            QRectF(8, 54, max(60, w - 16), 14),
+            Qt.AlignmentFlag.AlignLeft,
+            "TELEMETRY UPDATE  ~30 HZ",
+        )
         p.end()
 
 
@@ -343,7 +357,9 @@ class HudMotorArray(QWidget):
 
     def _animate(self):
         for index, rpm in enumerate(self._rpm):
-            self._angles[index] = (self._angles[index] + min(rpm / 60.0, 35.0) * 0.11) % (math.pi * 2.0)
+            self._angles[index] = (
+                self._angles[index] + min(rpm / 60.0, 35.0) * 0.11
+            ) % (math.pi * 2.0)
         self.update()
 
     def paintEvent(self, event):
@@ -355,28 +371,49 @@ class HudMotorArray(QWidget):
         base_color = QColor("#48e6f5") if self._armed else QColor("#557887")
         cell_w = max(48.0, (w - 20.0) / 4.0)
         for index in range(4):
-            cx = 10 + cell_w * (index + .5)
+            cx = 10 + cell_w * (index + 0.5)
             cy = 39
             rpm = self._rpm[index]
             rotor_color = base_color if rpm > 20 else QColor("#526d78")
             p.setPen(QPen(QColor("#1b5367"), 1))
             p.setBrush(QColor("#082332"))
             p.drawEllipse(QPointF(cx, cy), 19, 19)
-            p.setPen(QPen(QColor(rotor_color.red(), rotor_color.green(), rotor_color.blue(), 90), 1, Qt.PenStyle.DashLine))
+            p.setPen(
+                QPen(
+                    QColor(
+                        rotor_color.red(), rotor_color.green(), rotor_color.blue(), 90
+                    ),
+                    1,
+                    Qt.PenStyle.DashLine,
+                )
+            )
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawEllipse(QPointF(cx, cy), 15, 15)
             p.setPen(QPen(rotor_color, 2))
             angle = self._angles[index]
             for blade in range(2):
                 a = angle + blade * math.pi
-                p.drawLine(QPointF(cx, cy), QPointF(cx + math.cos(a) * 13, cy + math.sin(a) * 13))
+                p.drawLine(
+                    QPointF(cx, cy),
+                    QPointF(cx + math.cos(a) * 13, cy + math.sin(a) * 13),
+                )
             p.setPen(QColor("#8fb9c6"))
             p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
-            p.drawText(QRectF(cx - 20, 64, 40, 12), Qt.AlignmentFlag.AlignCenter, f"M{index + 1:02d}")
+            p.drawText(
+                QRectF(cx - 20, 64, 40, 12),
+                Qt.AlignmentFlag.AlignCenter,
+                f"M{index + 1:02d}",
+            )
             p.setPen(rotor_color)
             p.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
-            p.drawText(QRectF(cx - 25, 79, 50, 14), Qt.AlignmentFlag.AlignCenter, f"{rpm:.0f}")
+            p.drawText(
+                QRectF(cx - 25, 79, 50, 14), Qt.AlignmentFlag.AlignCenter, f"{rpm:.0f}"
+            )
         p.setPen(QColor("#638b9b"))
         p.setFont(QFont("DejaVu Sans Mono", 7))
-        p.drawText(QRectF(8, 97, max(60, w - 16), 12), Qt.AlignmentFlag.AlignLeft, "ROTOR DRIVE / " + ("ARMED" if self._armed else "SAFE"))
+        p.drawText(
+            QRectF(8, 97, max(60, w - 16), 12),
+            Qt.AlignmentFlag.AlignLeft,
+            "ROTOR DRIVE / " + ("ARMED" if self._armed else "SAFE"),
+        )
         p.end()

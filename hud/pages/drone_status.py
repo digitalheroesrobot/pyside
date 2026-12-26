@@ -81,7 +81,9 @@ class DroneStatusPage(QWidget):
             left.add_value(key, label, "--", unit)
         left.add_bar("throttle", "Throttle demand")
         link_title = QLabel("04 / Communication link")
-        link_title.setStyleSheet("color:#70dff2;font-size:8px;font-weight:900;letter-spacing:1px;padding-top:7px;")
+        link_title.setStyleSheet(
+            "color:#70dff2;font-size:8px;font-weight:900;letter-spacing:1px;padding-top:7px;"
+        )
         left.layout_box.addWidget(link_title)
         self.communication = HudCommunicationIndicator()
         left.layout_box.addWidget(self.communication)
@@ -108,7 +110,9 @@ class DroneStatusPage(QWidget):
             right.add_value(key, label, "--", unit)
         right.add_bar("battery_bar", "Battery reserve")
         motor_title = QLabel("05 / Rotor activity")
-        motor_title.setStyleSheet("color:#70dff2;font-size:8px;font-weight:900;letter-spacing:1px;padding-top:7px;")
+        motor_title.setStyleSheet(
+            "color:#70dff2;font-size:8px;font-weight:900;letter-spacing:1px;padding-top:7px;"
+        )
         right.layout_box.addWidget(motor_title)
         self.motor_array = HudMotorArray()
         right.layout_box.addWidget(self.motor_array)
