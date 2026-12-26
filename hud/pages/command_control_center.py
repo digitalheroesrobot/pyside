@@ -278,11 +278,15 @@ class CommandControlCenterPage(QWidget):
            "alerts": [{"severity", "message", "timestamp"}],
            "events": [{"message", "timestamp"}]}
         """
+        self._external_data = True
+        if hasattr(self, "_timer"):
+            self._timer.stop()
         self._snapshot = {
             "assets": [dict(item) for item in snapshot.get("assets", [])],
             "alerts": [dict(item) for item in snapshot.get("alerts", [])],
             "events": [dict(item) for item in snapshot.get("events", [])],
         }
+        self.map_clock.setText(datetime.utcnow().strftime("%H:%M:%S UTC"))
         self._refresh(self._snapshot)
 
     def _refresh(self, snapshot):
