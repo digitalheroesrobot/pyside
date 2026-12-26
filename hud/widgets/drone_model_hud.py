@@ -23,7 +23,7 @@ class DroneModelHudView(QFrame):
         super().__init__(parent)
         self._models = []
         self._selected_index = 0
-        self.setMinimumSize(420, 350)
+        self.setMinimumSize(0, 350)
         self.setObjectName("DroneModelHudView")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setStyleSheet("QFrame#DroneModelHudView{background:transparent;border:0;}")
