@@ -5,7 +5,7 @@ import math
 import random
 import time
 
-from hud.simulation.navigation_3d import line_is_free_3d
+from hud.simulation.navigation_3d import VoxelGrid, line_is_free_3d
 
 
 def path_length_3d(path):
