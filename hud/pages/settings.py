@@ -127,6 +127,39 @@ class SettingsPage(QWidget):
         if self.map_builder.terrain_models:
             self.environment_selector.setCurrentIndex(1)
         body.addWidget(environment_panel)
+        tracking_panel = QFrame()
+        tracking_panel.setObjectName("SettingsPanel")
+        tracking_box = QVBoxLayout(tracking_panel)
+        tracking_box.setContentsMargins(18, 16, 18, 18)
+        tracking_box.setSpacing(10)
+        tracking_title = QLabel("03  /  DRONE TRACKING GRAPHIC")
+        tracking_title.setStyleSheet(
+            "color:#e7f3f7;font-size:13px;font-weight:900;letter-spacing:1.5px;"
+        )
+        tracking_hint = QLabel(
+            "CHOOSE THE CENTER GRAPHIC USED BY THE LIVE DRONE TRACKING OVERLAY"
+        )
+        tracking_hint.setStyleSheet("color:#7894a2;font-size:9px;font-weight:700;")
+        tracking_box.addWidget(tracking_title)
+        tracking_box.addWidget(tracking_hint)
+        self.tracking_graphic_selector = QComboBox()
+        self.tracking_graphic_selector.addItem(
+            "CLASSIC RETICLE / CORNER FRAME", "classic"
+        )
+        self.tracking_graphic_selector.addItem(
+            "DIGITAL SCAN TARGET / RADIAL CROSSHAIR", "digital"
+        )
+        tracking_box.addWidget(self.tracking_graphic_selector)
+        self.tracking_graphic_status = QLabel("CLASSIC RETICLE ACTIVE")
+        self.tracking_graphic_status.setStyleSheet(
+            "color:#55d9ce;font-size:9px;font-weight:800;"
+        )
+        tracking_box.addWidget(self.tracking_graphic_status)
+        self.tracking_graphic_selector.currentIndexChanged.connect(
+            self._select_tracking_graphic
+        )
+        body.addWidget(tracking_panel)
+
         self.map_builder.terrainModelsChanged.connect(self._sync_environment_options)
         body.addStretch(1)
 
@@ -171,6 +204,14 @@ class SettingsPage(QWidget):
             self.drone_status.setText(
                 f"ACTIVE PLATFORM  /  {models[index]['title'].upper()}"
             )
+
+    def _select_tracking_graphic(self, combo_index):
+        if combo_index < 0:
+            return
+        style = self.tracking_graphic_selector.currentData()
+        self.drone_viewer.set_tracking_graphic_style(style)
+        label = self.tracking_graphic_selector.currentText().split(" / ")[0]
+        self.tracking_graphic_status.setText(f"{label} ACTIVE")
 
     def _select_environment(self, combo_index):
         if combo_index < 0:
