@@ -768,7 +768,7 @@ class HudVoiceCommandPanel(QWidget):
 
 
 class HudMotorArray(QWidget):
-    """Perspective-rendered electric motor HUD driven by live simulator telemetry."""
+    """Flat technical propulsion-system HUD with live motor telemetry."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -782,7 +782,7 @@ class HudMotorArray(QWidget):
         self._current = 0.0
         self._power = 0.0
         self._total_thrust = 0.0
-        self.setMinimumHeight(390)
+        self.setMinimumHeight(360)
         self.setMinimumWidth(0)
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._animate)
@@ -797,19 +797,23 @@ class HudMotorArray(QWidget):
         throttle_percent=0.0,
         max_rotor_speed=1.0,
     ):
-        """Update all propulsion instruments from one coherent simulator snapshot."""
+        """Update propulsion instruments from one simulator telemetry snapshot."""
         omega = list(motor_omega or ())[:4]
         thrust = list(motor_thrust or ())[:4]
         self._rpm = [
-            abs(float(omega[i])) * 60.0 / (2.0 * math.pi) if i < len(omega) else 0.0
+            abs(float(omega[i])) * 60.0 / (2.0 * math.pi)
+            if i < len(omega) else 0.0
             for i in range(4)
         ]
         self._thrust = [
-            max(0.0, float(thrust[i])) if i < len(thrust) else 0.0 for i in range(4)
+            max(0.0, float(thrust[i])) if i < len(thrust) else 0.0
+            for i in range(4)
         ]
         self._armed = bool(armed)
         self._throttle = max(0.0, min(100.0, float(throttle_percent)))
-        self._max_rpm = max(1.0, abs(float(max_rotor_speed)) * 60.0 / (2.0 * math.pi))
+        self._max_rpm = max(
+            1.0, abs(float(max_rotor_speed)) * 60.0 / (2.0 * math.pi)
+        )
         bus = electrical or {}
         self._voltage = float(bus.get("voltage_v", 0.0))
         self._current = float(bus.get("current_a", 0.0))
@@ -821,314 +825,186 @@ class HudMotorArray(QWidget):
         for index, rpm in enumerate(self._rpm):
             self._angles[index] = (
                 self._angles[index] + min(rpm / 60.0, 35.0) * 0.11
-            ) % (math.pi * 2.0)
+            ) % math.tau
         self.update()
 
     def paintEvent(self, event):
-        from PySide6.QtGui import QLinearGradient, QRadialGradient
-
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
         p.fillRect(self.rect(), QColor("#030b14"))
         p.setPen(QPen(QColor("#17485b"), 1))
-        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 7, 7)
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 6, 6)
 
         mono = "DejaVu Sans Mono"
-        accent = QColor("#4cebd0") if self._armed else QColor("#718995")
-        rpm_avg = sum(self._rpm) / max(1, len(self._rpm))
-        spin_ratio = max(0.0, min(1.0, rpm_avg / self._max_rpm))
+        cyan = QColor("#4cebd0") if self._armed else QColor("#718995")
+        bright = QColor("#c9f7ff")
+        muted = QColor("#6f98a8")
+        line = QColor("#17485b")
+        rpm_avg = sum(self._rpm) / 4.0
+        ratio = max(0.0, min(1.0, rpm_avg / self._max_rpm))
 
+        # Header and operational state.
         p.setFont(QFont(mono, 7, QFont.Weight.Bold))
-        p.setPen(QColor("#82aebd"))
-        p.drawText(
-            QRectF(12, 8, w - 24, 12),
-            Qt.AlignmentFlag.AlignLeft,
-            "AEROS  /  BRUSHLESS DC MOTOR",
-        )
-        p.setPen(accent)
-        p.drawText(
-            QRectF(12, 22, w - 24, 12),
-            Qt.AlignmentFlag.AlignLeft,
-            "ROTOR ACTIVE" if self._armed else "DRIVE SAFE  /  ROTOR STANDBY",
-        )
-        p.setPen(QPen(QColor("#17485b"), 1))
-        p.drawLine(11, 41, w - 11, 41)
+        p.setPen(QColor("#9bc7d3"))
+        p.drawText(QRectF(11, 8, w - 22, 11), Qt.AlignmentFlag.AlignLeft,
+                   "AEROS  /  PROPULSION SYSTEM")
+        p.setPen(cyan)
+        p.drawText(QRectF(11, 21, w - 22, 11), Qt.AlignmentFlag.AlignLeft,
+                   "SYSTEM ARMED" if self._armed else "SYSTEM SAFE")
+        p.setPen(QPen(line, 1))
+        p.drawLine(10, 38, w - 10, 38)
 
-        # Compact live instrument band sized for the narrow right-hand column.
+        # Two-column telemetry strip.
         gap = 8.0
-        cell_w = max(48.0, (w - 30.0 - gap) / 2.0)
-        metric_y = 49.0
-        metrics = (
-            (12.0, "AVG ROTOR SPEED", f"{rpm_avg:,.0f}", "RPM", "#8defff"),
-            (12.0 + cell_w + gap, "DC BUS POWER", f"{self._power:.1f}", "W", "#8defff"),
+        box_w = (w - 28.0 - gap) / 2.0
+        values = (
+            ("MOTOR SPEED", f"{rpm_avg:,.0f}", "RPM", "#8defff"),
+            ("DC POWER", f"{self._power:.1f}", "W", "#8defff"),
+            ("BUS VOLTAGE", f"{self._voltage:.1f}", "V", "#f4c978"),
+            ("BUS CURRENT", f"{self._current:.2f}", "A", "#f4c978"),
         )
-        for x, label, value, unit, color in metrics:
-            p.setFont(QFont(mono, 6, QFont.Weight.Bold))
-            p.setPen(QColor("#638b9b"))
-            p.drawText(
-                QRectF(x, metric_y, cell_w, 9), Qt.AlignmentFlag.AlignLeft, label
-            )
-            p.setFont(QFont(mono, 11, QFont.Weight.Bold))
+        for index, (label, value, unit, color) in enumerate(values):
+            col, row = index % 2, index // 2
+            x = 12.0 + col * (box_w + gap)
+            y = 46.0 + row * 34.0
+            p.setPen(QPen(line, 1))
+            p.drawRoundedRect(QRectF(x, y, box_w, 29), 3, 3)
+            p.setFont(QFont(mono, 5, QFont.Weight.Bold))
+            p.setPen(muted)
+            p.drawText(QRectF(x + 6, y + 3, box_w - 12, 8),
+                       Qt.AlignmentFlag.AlignLeft, label)
+            p.setFont(QFont(mono, 10, QFont.Weight.Bold))
             p.setPen(QColor(color))
-            p.drawText(
-                QRectF(x, metric_y + 10, cell_w, 16), Qt.AlignmentFlag.AlignLeft, value
-            )
-            p.setFont(QFont(mono, 6, QFont.Weight.Bold))
-            p.setPen(QColor("#638b9b"))
-            p.drawText(
-                QRectF(x, metric_y + 27, cell_w, 8), Qt.AlignmentFlag.AlignLeft, unit
-            )
+            p.drawText(QRectF(x + 6, y + 12, box_w - 12, 14),
+                       Qt.AlignmentFlag.AlignLeft, f"{value} {unit}")
 
-        # Perspective motor assembly: a cast-metal cylindrical housing viewed obliquely.
-        # The rear shell is offset to create visible depth behind the front rotor bell.
-        cx = w * 0.52
-        cy = h * 0.49
-        face_rx = min(w * 0.205, 58.0)
-        face_ry = min(h * 0.105, 39.0)
-        depth_x = min(w * 0.20, 54.0)
-        depth_y = -face_ry * 0.72
-        front = QPointF(cx + depth_x * 0.42, cy + face_ry * 0.42)
-        rear = QPointF(cx - depth_x * 0.58, cy - face_ry * 0.58)
-
-        # Soft floor shadow and a volumetric cyan backlight.
-        shadow_gradient = QRadialGradient(
-            QPointF(cx, cy + face_ry * 1.35), face_rx * 2.0
-        )
-        shadow_gradient.setColorAt(0.0, QColor(30, 174, 205, 78))
-        shadow_gradient.setColorAt(1.0, QColor(3, 11, 20, 0))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(shadow_gradient)
-        p.drawEllipse(QPointF(cx, cy + face_ry * 1.25), face_rx * 2.0, face_ry * 1.55)
-
-        # Main motor barrel, with a metallic light-to-dark gradient across its length.
-        top_back = QPointF(rear.x(), rear.y() - face_ry * 0.82)
-        top_front = QPointF(front.x(), front.y() - face_ry * 0.82)
-        bottom_front = QPointF(front.x(), front.y() + face_ry * 0.82)
-        bottom_back = QPointF(rear.x(), rear.y() + face_ry * 0.82)
-        barrel = QPolygonF([top_back, top_front, bottom_front, bottom_back])
-        metal = QLinearGradient(top_back, bottom_front)
-        metal.setColorAt(0.0, QColor("#172b39"))
-        metal.setColorAt(0.24, QColor("#8ba4ad"))
-        metal.setColorAt(0.43, QColor("#304957"))
-        metal.setColorAt(0.68, QColor("#101e2a"))
-        metal.setColorAt(1.0, QColor("#42616e"))
-        p.setPen(QPen(QColor("#8ab5c2"), 1.2))
-        p.setBrush(metal)
-        p.drawPolygon(barrel)
-
-        # Rear end cap and cooling fins add a machined, layered silhouette.
-        rear_gradient = QLinearGradient(
-            rear.x() - face_rx, rear.y(), rear.x() + face_rx, rear.y()
-        )
-        rear_gradient.setColorAt(0.0, QColor("#101b26"))
-        rear_gradient.setColorAt(0.5, QColor("#627d88"))
-        rear_gradient.setColorAt(1.0, QColor("#172b38"))
-        p.setPen(QPen(QColor("#547987"), 1.0))
-        p.setBrush(rear_gradient)
-        p.drawEllipse(rear, face_rx * 0.78, face_ry * 0.78)
-        for fin in range(5):
-            t = (fin + 1) / 6.0
-            x = rear.x() + (front.x() - rear.x()) * t
-            y = rear.y() + (front.y() - rear.y()) * t
-            p.setPen(QPen(QColor(177, 214, 222, 75), 1.0))
-            p.drawLine(
-                QPointF(x - face_rx * 0.58, y - face_ry * 0.68),
-                QPointF(x + face_rx * 0.58, y + face_ry * 0.68),
-            )
-
-        # Front rotor bell: layered elliptical rings simulate a 3D machined alloy face.
-        bell_gradient = QRadialGradient(
-            QPointF(front.x() - face_rx * 0.25, front.y() - face_ry * 0.38),
-            face_rx * 1.55,
-        )
-        bell_gradient.setColorAt(0.0, QColor("#d1e6e8"))
-        bell_gradient.setColorAt(0.20, QColor("#718d99"))
-        bell_gradient.setColorAt(0.48, QColor("#263e4c"))
-        bell_gradient.setColorAt(0.78, QColor("#0b1a27"))
-        bell_gradient.setColorAt(1.0, QColor("#5b8996"))
-        p.setPen(QPen(QColor("#b4dce2"), 1.5))
-        p.setBrush(bell_gradient)
-        p.drawEllipse(front, face_rx, face_ry)
-
-        # Copper stator windings remain stationary beneath the rotating outer bell.
-        p.setPen(
-            QPen(
-                QColor("#b66c39"),
-                max(2.0, face_rx * 0.075),
-                Qt.PenStyle.SolidLine,
-                Qt.PenCapStyle.RoundCap,
-            )
-        )
-        for coil in range(12):
-            a = math.radians(coil * 30.0)
-            inner_x = face_rx * 0.43
-            inner_y = face_ry * 0.43
-            outer_x = face_rx * 0.70
-            outer_y = face_ry * 0.70
-            p.drawLine(
-                QPointF(
-                    front.x() + math.cos(a) * inner_x, front.y() + math.sin(a) * inner_y
-                ),
-                QPointF(
-                    front.x() + math.cos(a) * outer_x, front.y() + math.sin(a) * outer_y
-                ),
-            )
-        p.setPen(QPen(QColor("#f0ad67"), 1.0))
+        # Orthographic 2D motor cutaway: no perspective, shading, or 3D illusion.
+        # Fixed stator teeth and copper windings surround the independently rotating rotor.
+        cx = w * 0.5
+        cy = min(174.0, h * 0.485)
+        radius = min(51.0, w * 0.185, max(35.0, (h - 250.0) * 0.40))
+        p.setPen(QPen(line, 1))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawEllipse(front, face_rx * 0.73, face_ry * 0.73)
+        p.drawEllipse(QPointF(cx, cy), radius * 1.48, radius * 1.48)
+        p.drawEllipse(QPointF(cx, cy), radius * 1.31, radius * 1.31)
 
-        # Rotating rotor magnet carrier and vent slots follow measured mean motor RPM.
-        p.setPen(QPen(QColor("#9adce6"), 1.3))
-        p.setBrush(QColor(8, 25, 37, 225))
-        p.drawEllipse(front, face_rx * 0.57, face_ry * 0.57)
-        rotor_angle = sum(self._angles) / max(1, len(self._angles))
-        for slot in range(10):
-            a = rotor_angle + slot * math.tau / 10.0
-            p.setPen(
-                QPen(
-                    QColor("#5ad9ee"),
-                    2.0,
-                    Qt.PenStyle.SolidLine,
-                    Qt.PenCapStyle.RoundCap,
-                )
-            )
-            p.drawLine(
-                QPointF(
-                    front.x() + math.cos(a) * face_rx * 0.34,
-                    front.y() + math.sin(a) * face_ry * 0.34,
-                ),
-                QPointF(
-                    front.x() + math.cos(a) * face_rx * 0.52,
-                    front.y() + math.sin(a) * face_ry * 0.52,
-                ),
-            )
+        # Fixed stator poles with copper winding loops.
+        for index in range(12):
+            angle = index * math.tau / 12.0
+            ux, uy = math.cos(angle), math.sin(angle)
+            inner = radius * 0.79
+            outer = radius * 1.18
+            p.setPen(QPen(QColor("#5d8190"), 3.0, Qt.PenStyle.SolidLine,
+                          Qt.PenCapStyle.SquareCap))
+            p.drawLine(QPointF(cx + ux * inner, cy + uy * inner),
+                       QPointF(cx + ux * outer, cy + uy * outer))
+            coil_x, coil_y = cx + ux * radius * 1.08, cy + uy * radius * 1.08
+            p.setPen(QPen(QColor("#d58a4d"), 1.5))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawEllipse(QPointF(coil_x, coil_y), 3.2, 3.2)
 
-        # Central bearing, raised shaft and hexagonal propeller mount.
-        bearing_gradient = QRadialGradient(
-            QPointF(front.x() - face_rx * 0.06, front.y() - face_ry * 0.12),
-            face_rx * 0.35,
-        )
-        bearing_gradient.setColorAt(0.0, QColor("#f0ffff"))
-        bearing_gradient.setColorAt(0.35, QColor("#8caeb8"))
-        bearing_gradient.setColorAt(1.0, QColor("#1a3544"))
-        p.setPen(QPen(QColor("#c2edf1"), 1.2))
-        p.setBrush(bearing_gradient)
-        p.drawEllipse(front, face_rx * 0.25, face_ry * 0.25)
-        p.setBrush(QColor("#183c4b"))
-        p.drawEllipse(front, face_rx * 0.115, face_ry * 0.115)
-        p.setPen(QPen(QColor("#d5fbff"), 1.2))
-        p.drawEllipse(front, face_rx * 0.055, face_ry * 0.055)
+        # Rotor ring and its magnet poles rotate from measured motor speed.
+        rotor_angle = sum(self._angles) / 4.0
+        p.setPen(QPen(QColor("#54b6cb"), 1.6))
+        p.setBrush(QColor("#092131"))
+        p.drawEllipse(QPointF(cx, cy), radius * 0.77, radius * 0.77)
+        for index in range(8):
+            angle = rotor_angle + index * math.tau / 8.0
+            ux, uy = math.cos(angle), math.sin(angle)
+            p.setPen(QPen(QColor("#5ad9ee") if index % 2 == 0 else QColor("#367c9a"),
+                          4.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.drawLine(QPointF(cx + ux * radius * 0.53, cy + uy * radius * 0.53),
+                       QPointF(cx + ux * radius * 0.70, cy + uy * radius * 0.70))
 
-        # A small perspective shaft projects toward the viewer at the lower-right.
-        shaft_end = QPointF(front.x() + face_rx * 0.72, front.y() + face_ry * 0.58)
-        p.setPen(
-            QPen(
-                QColor("#0a1822"),
-                max(5.0, face_rx * 0.16),
-                Qt.PenStyle.SolidLine,
-                Qt.PenCapStyle.RoundCap,
-            )
-        )
-        p.drawLine(front, shaft_end)
-        p.setPen(
-            QPen(
-                QColor("#b5dce2"),
-                max(2.0, face_rx * 0.065),
-                Qt.PenStyle.SolidLine,
-                Qt.PenCapStyle.RoundCap,
-            )
-        )
-        p.drawLine(front, shaft_end)
-        p.setPen(QPen(QColor("#e0faff"), 1.0))
-        p.setBrush(QColor("#355969"))
-        p.drawEllipse(shaft_end, max(3.0, face_rx * 0.085), max(2.5, face_ry * 0.085))
-
-        # Rotational energy arc and a moving specular highlight.
-        arc_rect = QRectF(
-            front.x() - face_rx * 1.16,
-            front.y() - face_ry * 1.16,
-            face_rx * 2.32,
-            face_ry * 2.32,
-        )
+        # Inner stator aperture, shaft and center bearing.
+        p.setPen(QPen(QColor("#8bc9d5"), 1.2))
+        p.setBrush(QColor("#071722"))
+        p.drawEllipse(QPointF(cx, cy), radius * 0.34, radius * 0.34)
+        p.setPen(QPen(QColor("#c4f5fa"), 1.5))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(accent, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        p.drawArc(
-            arc_rect,
-            int((150 - math.degrees(rotor_angle)) * 16),
-            int(-260 * max(0.06, spin_ratio) * 16),
-        )
-        highlight_angle = rotor_angle
-        highlight = QPointF(
-            front.x() + math.cos(highlight_angle) * face_rx * 0.91,
-            front.y() + math.sin(highlight_angle) * face_ry * 0.91,
-        )
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#c9fbff"))
-        p.drawEllipse(highlight, 2.3, 2.3)
+        p.drawEllipse(QPointF(cx, cy), radius * 0.20, radius * 0.20)
+        p.setPen(QPen(QColor("#e0fbff"), 1.0))
+        p.drawLine(QPointF(cx - radius * 0.13, cy),
+                   QPointF(cx + radius * 0.13, cy))
+        p.drawLine(QPointF(cx, cy - radius * 0.13),
+                   QPointF(cx, cy + radius * 0.13))
 
-        # Compact thrust and current readouts below the motor.
-        info_y = min(h - 119.0, cy + face_ry * 1.78)
+        # Rotation direction, tachometer arc and index marker.
+        p.setPen(QPen(cyan, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawArc(QRectF(cx - radius * 1.40, cy - radius * 1.40,
+                         radius * 2.80, radius * 2.80),
+                  35 * 16, int(-285 * max(0.04, ratio) * 16))
+        marker_angle = rotor_angle - math.pi / 2.0
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(cyan)
+        p.drawEllipse(QPointF(cx + math.cos(marker_angle) * radius * 1.40,
+                              cy + math.sin(marker_angle) * radius * 1.40), 3.0, 3.0)
+
+        # Engineering labels and leader lines.
+        p.setFont(QFont(mono, 5, QFont.Weight.Bold))
+        p.setPen(QColor("#d58a4d"))
+        p.drawText(QRectF(10, cy - 5, max(34.0, cx - radius * 1.5 - 12), 10),
+                   Qt.AlignmentFlag.AlignLeft, "STATOR")
+        p.setPen(QColor("#62d9ec"))
+        p.drawText(QRectF(cx + radius * 1.5 + 3, cy - 5,
+                          max(30.0, w - (cx + radius * 1.5) - 12), 10),
+                   Qt.AlignmentFlag.AlignLeft, "ROTOR")
+
+        # Motor cutaway legend and live thrust.
+        legend_y = min(h - 111.0, cy + radius * 1.52)
+        p.setPen(QPen(line, 1))
+        p.drawLine(11, legend_y - 3, w - 11, legend_y - 3)
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
-        p.setPen(QColor("#638b9b"))
-        p.drawText(
-            QRectF(12, info_y, w - 24, 9),
-            Qt.AlignmentFlag.AlignCenter,
-            "LIVE ELECTRICAL / MECHANICAL OUTPUT",
-        )
+        p.setPen(QColor("#d58a4d"))
+        p.drawText(QRectF(12, legend_y + 1, w * 0.46, 10),
+                   Qt.AlignmentFlag.AlignLeft, "FIXED / WINDINGS")
+        p.setPen(QColor("#62d9ec"))
+        p.drawText(QRectF(w * 0.51, legend_y + 1, w * 0.46 - 12, 10),
+                   Qt.AlignmentFlag.AlignLeft, "ROTATING / BELL")
         p.setFont(QFont(mono, 8, QFont.Weight.Bold))
         p.setPen(QColor("#4cebd0"))
-        p.drawText(
-            QRectF(12, info_y + 10, w - 24, 12),
-            Qt.AlignmentFlag.AlignCenter,
-            f"THRUST  {self._total_thrust:.2f} N   /   CURRENT  {self._current:.2f} A",
-        )
+        p.drawText(QRectF(12, legend_y + 13, w - 24, 13),
+                   Qt.AlignmentFlag.AlignCenter,
+                   f"TOTAL THRUST  {self._total_thrust:.2f} N")
 
-        # Four independently measured ESC channels.
+        # Four independent ESC channels with proportional output bars.
         strip_y = h - 72.0
-        p.setPen(QPen(QColor("#17485b"), 1))
-        p.drawLine(12, strip_y - 8, w - 12, strip_y - 8)
+        p.setPen(QPen(line, 1))
+        p.drawLine(11, strip_y - 6, w - 11, strip_y - 6)
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
-        p.setPen(QColor("#688f9f"))
-        p.drawText(
-            QRectF(12, strip_y - 1, w - 24, 9),
-            Qt.AlignmentFlag.AlignLeft,
-            "ESC / FOUR MOTOR CHANNELS",
-        )
+        p.setPen(muted)
+        p.drawText(QRectF(12, strip_y, w - 24, 9),
+                   Qt.AlignmentFlag.AlignLeft, "ESC TELEMETRY  /  FOUR CHANNELS")
         cell_gap = 5.0
-        cell_w = max(24.0, (w - 24.0 - cell_gap * 3) / 4.0)
+        cell_w = (w - 24.0 - cell_gap * 3) / 4.0
         for index in range(4):
             x = 12.0 + index * (cell_w + cell_gap)
             y = strip_y + 12.0
-            ratio = max(0.0, min(1.0, self._rpm[index] / self._max_rpm))
-            running = self._rpm[index] > 20.0
-            color = QColor("#4cebd0") if running else QColor("#526d7a")
-            p.setPen(QPen(QColor("#1b4658"), 1))
-            p.setBrush(QColor("#092131"))
+            value_ratio = max(0.0, min(1.0, self._rpm[index] / self._max_rpm))
+            active = self._rpm[index] > 20.0
+            color = QColor("#4cebd0") if active else QColor("#526d7a")
+            p.setPen(QPen(line, 1))
+            p.setBrush(QColor("#071925"))
             p.drawRoundedRect(QRectF(x, y, cell_w, 42), 3, 3)
             p.setFont(QFont(mono, 6, QFont.Weight.Bold))
-            p.setPen(QColor("#84aebb"))
-            p.drawText(
-                QRectF(x + 3, y + 4, cell_w - 6, 9),
-                Qt.AlignmentFlag.AlignCenter,
-                f"M{index + 1}",
-            )
+            p.setPen(muted)
+            p.drawText(QRectF(x + 2, y + 4, cell_w - 4, 9),
+                       Qt.AlignmentFlag.AlignCenter, f"M{index + 1}")
             p.setFont(QFont(mono, 7, QFont.Weight.Bold))
             p.setPen(color)
-            p.drawText(
-                QRectF(x + 2, y + 15, cell_w - 4, 11),
-                Qt.AlignmentFlag.AlignCenter,
-                f"{self._rpm[index] / 1000.0:.1f}k",
-            )
+            p.drawText(QRectF(x + 1, y + 15, cell_w - 2, 11),
+                       Qt.AlignmentFlag.AlignCenter, f"{self._rpm[index] / 1000.0:.1f}k")
             bx, by, bw = x + 4, y + 32, max(4.0, cell_w - 8)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor("#173746"))
             p.drawRoundedRect(QRectF(bx, by, bw, 4), 2, 2)
             p.setBrush(color)
-            p.drawRoundedRect(QRectF(bx, by, bw * ratio, 4), 2, 2)
+            p.drawRoundedRect(QRectF(bx, by, bw * value_ratio, 4), 2, 2)
 
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
-        p.setPen(QColor("#668e9e"))
-        footer = f"BUS {self._voltage:.1f} V   /   THROTTLE {self._throttle:.0f}%   /   {'ARMED' if self._armed else 'SAFE'}"
-        p.drawText(QRectF(12, h - 12, w - 24, 9), Qt.AlignmentFlag.AlignLeft, footer)
+        p.setPen(muted)
+        p.drawText(QRectF(12, h - 12, w - 24, 9),
+                   Qt.AlignmentFlag.AlignLeft,
+                   f"THROTTLE {self._throttle:.0f}%   /   {'ARMED' if self._armed else 'SAFE'}")
         p.end()
