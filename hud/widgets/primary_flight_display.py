@@ -266,8 +266,16 @@ class PrimaryFlightDisplay(QWidget):
             p.setPen(QColor(255, 238, 190, 235))
             p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
             label = f"{pitch_mark:+d}°"
-            p.drawText(QRectF(-attitude_radius + 2, yy - 8, 31, 15), Qt.AlignmentFlag.AlignCenter, label)
-            p.drawText(QRectF(attitude_radius - 33, yy - 8, 31, 15), Qt.AlignmentFlag.AlignCenter, label)
+            p.drawText(
+                QRectF(-attitude_radius + 2, yy - 8, 31, 15),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+            p.drawText(
+                QRectF(attitude_radius - 33, yy - 8, 31, 15),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
         p.restore()
 
         # Fixed bank-angle scale; the top pointer rotates with aircraft roll.
