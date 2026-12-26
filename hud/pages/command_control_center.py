@@ -10,6 +10,8 @@ from datetime import datetime
 
 from PySide6.QtCore import Qt, QTimer, QPointF
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QBrush, QPolygonF
+from hud.simulation.command_center_data import normalize_snapshot
+
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -463,18 +465,12 @@ class CommandControlCenterPage(QWidget):
            "alerts": [{"severity", "message", "timestamp"}],
            "events": [{"message", "timestamp"}]}
         """
-        self._external_data = str(snapshot.get("source", "EXTERNAL")).upper() != "SIMULATED"
+        self._snapshot = normalize_snapshot(snapshot, source="EXTERNAL")
+        self._external_data = self._snapshot["source"] != "SIMULATED"
         if self._external_data and hasattr(self, "_timer"):
             self._timer.stop()
-        self._snapshot = {
-            "assets": [dict(item) for item in snapshot.get("assets", [])],
-            "alerts": [dict(item) for item in snapshot.get("alerts", [])],
-            "events": [dict(item) for item in snapshot.get("events", [])],
-            "routes": [dict(item) for item in snapshot.get("routes", [])],
-            "zones": [dict(item) for item in snapshot.get("zones", [])],
-            "source": snapshot.get("source", "EXTERNAL"),
-            "received_at": snapshot.get("received_at", datetime.utcnow().isoformat(timespec="seconds") + "Z"),
-        }
+        elif hasattr(self, "_timer") and not self._timer.isActive():
+            self._timer.start(900)
         self._refresh(self._snapshot)
 
     def _refresh(self, snapshot):
@@ -518,10 +514,9 @@ class CommandControlCenterPage(QWidget):
             lines.append(f"[{severity}] {alert.get('message', 'Alert')}")
         for event in snapshot.get("events", []):
             lines.append(f"[EVENT] {event.get('message', '')}")
-        if lines:
-            self.event_log.clear()
-            for line in lines[-30:]:
-                self.event_log.addItem(line)
+        self.event_log.clear()
+        for line in lines[-30:]:
+            self.event_log.addItem(line)
         source = str(snapshot.get("source", "SIMULATED")).upper()
         if source == "SIMULATED":
             self.demo_badge.setText("●  SIMULATED DATA  /  NO LIVE CONNECTION")
@@ -589,9 +584,19 @@ class CommandControlCenterPage(QWidget):
         if self._ros_adapter is not None:
             self._ros_adapter.stop()
             self._ros_adapter = None
+            self._external_data = False
             self.ros_button.setText("CONNECT ROS 2")
-            if not self._external_data:
-                self._timer.start(900)
+            self._snapshot = {
+                "assets": [dict(item) for item in self._demo_assets],
+                "alerts": [],
+                "events": [{"message": "Returned to simulated demonstration feed"}],
+                "routes": self._snapshot.get("routes", []),
+                "zones": self._snapshot.get("zones", []),
+                "source": "SIMULATED",
+                "received_at": datetime.utcnow().isoformat(timespec="seconds") + "Z",
+            }
+            self._refresh(self._snapshot)
+            self._timer.start(900)
             return
         try:
             from hud.integrations.ros2_command_center_adapter import Ros2SnapshotAdapter
