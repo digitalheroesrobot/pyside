@@ -460,14 +460,13 @@ class HudCommunicationIndicator(QWidget):
         )
 
 
-
-
 class HudSignalGraph(QWidget):
     """Scrolling telemetry oscilloscope driven by real flight-state samples."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         from collections import deque
+
         self._samples = deque(maxlen=150)
         self._phase = 0.0
         self.setMinimumHeight(142)
@@ -476,7 +475,9 @@ class HudSignalGraph(QWidget):
         self._timer.start(50)
 
     def add_sample(self, altitude, vertical_speed, ground_speed):
-        self._samples.append((float(altitude), float(vertical_speed), float(ground_speed)))
+        self._samples.append(
+            (float(altitude), float(vertical_speed), float(ground_speed))
+        )
         self.update()
 
     def _animate(self):
@@ -492,10 +493,18 @@ class HudSignalGraph(QWidget):
         p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 5, 5)
         p.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
         p.setPen(QColor("#d7f8ff"))
-        p.drawText(QRectF(10, 7, w - 20, 14), Qt.AlignmentFlag.AlignLeft, "FLIGHT TELEMETRY / LIVE TRACE")
+        p.drawText(
+            QRectF(10, 7, w - 20, 14),
+            Qt.AlignmentFlag.AlignLeft,
+            "FLIGHT TELEMETRY / LIVE TRACE",
+        )
         p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
         x = 10
-        for label, color in (("ALTITUDE", QColor("#49e6d0")), ("VERT SPEED", QColor("#55cfff")), ("GROUND SPEED", QColor("#a89bff"))):
+        for label, color in (
+            ("ALTITUDE", QColor("#49e6d0")),
+            ("VERT SPEED", QColor("#55cfff")),
+            ("GROUND SPEED", QColor("#a89bff")),
+        ):
             p.setPen(color)
             p.drawText(QRectF(x, 24, 95, 12), Qt.AlignmentFlag.AlignLeft, label)
             x += 105
@@ -509,13 +518,21 @@ class HudSignalGraph(QWidget):
             x = left + (right - left) * i / 10.0
             p.drawLine(QPointF(x, top), QPointF(x, bottom))
         if len(self._samples) >= 2:
-            channels = ((0, 20.0, QColor("#49e6d0")), (1, 3.0, QColor("#55cfff")), (2, 15.0, QColor("#a89bff")))
+            channels = (
+                (0, 20.0, QColor("#49e6d0")),
+                (1, 3.0, QColor("#55cfff")),
+                (2, 15.0, QColor("#a89bff")),
+            )
             count = len(self._samples)
             for index, scale, color in channels:
                 points = QPolygonF()
                 for sample_index, sample in enumerate(self._samples):
                     value = max(-scale, min(scale, sample[index]))
-                    normalized = max(0.0, min(1.0, value / scale)) if index != 1 else (value + scale) / (2.0 * scale)
+                    normalized = (
+                        max(0.0, min(1.0, value / scale))
+                        if index != 1
+                        else (value + scale) / (2.0 * scale)
+                    )
                     px = left + (right - left) * sample_index / max(1, count - 1)
                     py = bottom - normalized * plot_h
                     points.append(QPointF(px, py))
@@ -526,7 +543,11 @@ class HudSignalGraph(QWidget):
         else:
             p.setPen(QColor("#638b9b"))
             p.setFont(QFont("DejaVu Sans Mono", 8))
-            p.drawText(QRectF(left, top + 8, right - left, 18), Qt.AlignmentFlag.AlignCenter, "ACQUIRING TELEMETRY SAMPLES")
+            p.drawText(
+                QRectF(left, top + 8, right - left, 18),
+                Qt.AlignmentFlag.AlignCenter,
+                "ACQUIRING TELEMETRY SAMPLES",
+            )
         cursor_x = left + ((self._phase % 100.0) / 100.0) * (right - left)
         p.setPen(QPen(QColor(66, 240, 200, 100), 1, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(cursor_x, top), QPointF(cursor_x, bottom))
@@ -578,8 +599,20 @@ class HudVoiceCommandPanel(QWidget):
         p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 5, 5)
         active_color = QColor("#49e6d0") if self._listening else QColor("#6b8c9a")
         pulse = 0.5 + 0.5 * math.sin(self._phase)
-        p.setPen(QPen(QColor(active_color.red(), active_color.green(), active_color.blue(), int(45 + pulse * 65)), 1))
-        p.setBrush(QColor(active_color.red(), active_color.green(), active_color.blue(), 20))
+        p.setPen(
+            QPen(
+                QColor(
+                    active_color.red(),
+                    active_color.green(),
+                    active_color.blue(),
+                    int(45 + pulse * 65),
+                ),
+                1,
+            )
+        )
+        p.setBrush(
+            QColor(active_color.red(), active_color.green(), active_color.blue(), 20)
+        )
         p.drawEllipse(QPointF(25, 25), 12 + pulse * 3, 12 + pulse * 3)
         p.setPen(QPen(active_color, 2))
         p.drawLine(QPointF(25, 17), QPointF(25, 31))
@@ -588,9 +621,17 @@ class HudVoiceCommandPanel(QWidget):
         p.drawLine(QPointF(20, 40), QPointF(30, 40))
         p.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
         p.setPen(QColor("#d7f8ff"))
-        p.drawText(QRectF(48, 10, max(40, w - 58), 14), Qt.AlignmentFlag.AlignLeft, "VOICE COMMAND INPUT")
+        p.drawText(
+            QRectF(48, 10, max(40, w - 58), 14),
+            Qt.AlignmentFlag.AlignLeft,
+            "VOICE COMMAND INPUT",
+        )
         p.setPen(active_color)
-        p.drawText(QRectF(48, 26, max(40, w - 58), 12), Qt.AlignmentFlag.AlignLeft, self._status)
+        p.drawText(
+            QRectF(48, 26, max(40, w - 58), 12),
+            Qt.AlignmentFlag.AlignLeft,
+            self._status,
+        )
         center_y = 73.0
         bar_count = 30
         usable = max(1.0, w - 24.0)
@@ -598,11 +639,20 @@ class HudVoiceCommandPanel(QWidget):
         bar_w = max(1.0, (usable - (bar_count - 1) * bar_gap) / bar_count)
         for i in range(bar_count):
             envelope = 0.25 + 0.75 * abs(math.sin(i * 0.55 + self._phase * 2.0))
-            level = self._audio_level * envelope if self._listening else 0.025 * envelope
+            level = (
+                self._audio_level * envelope if self._listening else 0.025 * envelope
+            )
             bar_h = 4.0 + level * 32.0
             x = 12.0 + i * (bar_w + bar_gap)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(active_color.red(), active_color.green(), active_color.blue(), 65 if not self._listening else 100 + int(140 * level)))
+            p.setBrush(
+                QColor(
+                    active_color.red(),
+                    active_color.green(),
+                    active_color.blue(),
+                    65 if not self._listening else 100 + int(140 * level),
+                )
+            )
             p.drawRoundedRect(QRectF(x, center_y - bar_h / 2.0, bar_w, bar_h), 1.5, 1.5)
         p.setPen(QPen(QColor("#17485b"), 1))
         p.drawLine(10, 99, w - 10, 99)
@@ -613,7 +663,11 @@ class HudVoiceCommandPanel(QWidget):
         display_text = self._recognized_text
         if len(display_text) > 34:
             display_text = display_text[:31] + "..."
-        p.drawText(QRectF(83, 105, max(20, w - 93), 13), Qt.AlignmentFlag.AlignLeft, display_text)
+        p.drawText(
+            QRectF(83, 105, max(20, w - 93), 13),
+            Qt.AlignmentFlag.AlignLeft,
+            display_text,
+        )
         p.end()
 
 
