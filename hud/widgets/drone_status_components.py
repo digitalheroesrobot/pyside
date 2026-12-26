@@ -623,8 +623,11 @@ class HudVoiceCommandPanel(QWidget):
         mono = "DejaVu Sans Mono"
         p.setFont(QFont(mono, 8, QFont.Weight.Bold))
         p.setPen(QColor("#d9f8ff"))
-        p.drawText(QRectF(13, 8, max(80, w - 26), 14),
-                   Qt.AlignmentFlag.AlignLeft, "AEROS  /  VOICE INTERCEPT")
+        p.drawText(
+            QRectF(13, 8, max(80, w - 26), 14),
+            Qt.AlignmentFlag.AlignLeft,
+            "AEROS  /  VOICE INTERCEPT",
+        )
 
         # Explicit demo/live source badge.
         live = self._listening
@@ -637,8 +640,11 @@ class HudVoiceCommandPanel(QWidget):
         p.drawRoundedRect(QRectF(badge_x, 27, badge_w, 17), 3, 3)
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
         p.setPen(accent)
-        p.drawText(QRectF(badge_x + 3, 29, badge_w - 6, 12),
-                   Qt.AlignmentFlag.AlignCenter, badge_text)
+        p.drawText(
+            QRectF(badge_x + 3, 29, badge_w - 6, 12),
+            Qt.AlignmentFlag.AlignCenter,
+            badge_text,
+        )
 
         # Signal level and microphone receiver glyph.
         cx, cy = 29.0, 59.0
@@ -659,13 +665,16 @@ class HudVoiceCommandPanel(QWidget):
         p.drawText(QRectF(59, 48, 95, 11), Qt.AlignmentFlag.AlignLeft, "INPUT LEVEL")
         p.setFont(QFont(mono, 11, QFont.Weight.Bold))
         p.setPen(accent)
-        p.drawText(QRectF(59, 59, 82, 17), Qt.AlignmentFlag.AlignLeft,
-                   f"{level * 100:05.1f}%")
+        p.drawText(
+            QRectF(59, 59, 82, 17), Qt.AlignmentFlag.AlignLeft, f"{level * 100:05.1f}%"
+        )
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
         p.setPen(QColor("#6c91a1"))
-        p.drawText(QRectF(145, 63, max(45, w - 158), 11),
-                   Qt.AlignmentFlag.AlignLeft,
-                   "VOICE ACTIVITY" if live else "DEMO SIGNAL ACTIVE")
+        p.drawText(
+            QRectF(145, 63, max(45, w - 158), 11),
+            Qt.AlignmentFlag.AlignLeft,
+            "VOICE ACTIVITY" if live else "DEMO SIGNAL ACTIVE",
+        )
 
         # Segmented input meter.
         meter_x, meter_y = 59.0, 80.0
@@ -687,8 +696,9 @@ class HudVoiceCommandPanel(QWidget):
         plot_height = plot_bottom - plot_top
         p.setPen(QPen(QColor("#17465a"), 1))
         p.setBrush(QColor(3, 19, 30, 220))
-        p.drawRoundedRect(QRectF(plot_left, plot_top, plot_right - plot_left,
-                                 plot_height), 3, 3)
+        p.drawRoundedRect(
+            QRectF(plot_left, plot_top, plot_right - plot_left, plot_height), 3, 3
+        )
         p.setPen(QPen(QColor(44, 115, 139, 65), 1, Qt.PenStyle.DotLine))
         for i in range(1, 4):
             y = plot_top + plot_height * i / 4.0
@@ -700,7 +710,11 @@ class HudVoiceCommandPanel(QWidget):
         wave = QPolygonF()
         history = self._wave_history
         for i, value in enumerate(history):
-            x = plot_left + 3 + (plot_right - plot_left - 6) * i / max(1, len(history) - 1)
+            x = (
+                plot_left
+                + 3
+                + (plot_right - plot_left - 6) * i / max(1, len(history) - 1)
+            )
             y = mid - value * (plot_height * 0.43)
             wave.append(QPointF(x, y))
         glow = QColor(accent.red(), accent.green(), accent.blue(), 48)
@@ -715,13 +729,20 @@ class HudVoiceCommandPanel(QWidget):
         spectrum_x = max(plot_left + 8, plot_right - spectrum_w - 7)
         spectrum_base = plot_bottom - 5
         for i in range(spectrum_count):
-            strength = (0.16 + 0.84 * abs(math.sin(self._phase * (1.1 + i * 0.025)
-                                                   + i * 0.71))) * level
+            strength = (
+                0.16 + 0.84 * abs(math.sin(self._phase * (1.1 + i * 0.025) + i * 0.71))
+            ) * level
             bar_h = 3 + strength * max(8.0, plot_height * 0.72)
             bx = spectrum_x + i * (spectrum_w / spectrum_count)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(accent.red(), accent.green(), accent.blue(),
-                              85 + int(120 * strength)))
+            p.setBrush(
+                QColor(
+                    accent.red(),
+                    accent.green(),
+                    accent.blue(),
+                    85 + int(120 * strength),
+                )
+            )
             p.drawRoundedRect(QRectF(bx, spectrum_base - bar_h, 3.0, bar_h), 1, 1)
 
         # Command interpretation strip; demo text is clearly marked as an example.
@@ -730,15 +751,19 @@ class HudVoiceCommandPanel(QWidget):
         p.drawLine(10, footer_y - 4, w - 10, footer_y - 4)
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
         p.setPen(QColor("#6b91a1"))
-        p.drawText(QRectF(12, footer_y, 76, 12), Qt.AlignmentFlag.AlignLeft,
-                   "COMMAND BUFFER")
+        p.drawText(
+            QRectF(12, footer_y, 76, 12), Qt.AlignmentFlag.AlignLeft, "COMMAND BUFFER"
+        )
         p.setFont(QFont(mono, 7, QFont.Weight.Bold))
         p.setPen(QColor("#d8f7ff"))
         display_text = self._recognized_text
         if len(display_text) > 36:
             display_text = display_text[:33] + "..."
-        p.drawText(QRectF(91, footer_y, max(20, w - 103), 12),
-                   Qt.AlignmentFlag.AlignLeft, display_text)
+        p.drawText(
+            QRectF(91, footer_y, max(20, w - 103), 12),
+            Qt.AlignmentFlag.AlignLeft,
+            display_text,
+        )
         p.end()
 
 
