@@ -59,117 +59,161 @@ class HudSection(QFrame):
 
 
 class CircularRadar(QWidget):
-    """Reusable animated radar scope with configurable contacts and sweep."""
+    """Military-style PPI radar scope with range rings, azimuth scale and tracked contacts."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumSize(250, 250)
+        self.setMinimumSize(390, 390)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, False)
         self._angle = 0.0
         self._contacts = [
-            (0.22, 0.68, 0.95),
-            (0.70, 0.30, 0.78),
-            (0.78, 0.72, 0.62),
-            (0.43, 0.22, 0.55),
-            (0.34, 0.82, 0.38),
-            (0.61, 0.56, 0.88),
+            (0.22, 0.68, 0.95), (0.70, 0.30, 0.78),
+            (0.78, 0.72, 0.62), (0.43, 0.22, 0.55),
+            (0.34, 0.82, 0.38), (0.61, 0.56, 0.88),
         ]
+        self._range_nm = 8.0
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._advance)
-        self._timer.start(40)
+        self._timer.start(50)
 
     def set_contacts(self, contacts):
         """Set contacts as normalized (x, y, intensity) tuples in the 0..1 range."""
         self._contacts = [
-            (
-                max(0.0, min(1.0, float(x))),
-                max(0.0, min(1.0, float(y))),
-                max(0.0, min(1.0, float(power))),
-            )
+            (max(0.0, min(1.0, float(x))),
+             max(0.0, min(1.0, float(y))),
+             max(0.0, min(1.0, float(power))))
             for x, y, power in contacts
         ]
         self.update()
 
     def _advance(self):
-        self._angle = (self._angle + 1.7) % 360.0
+        self._angle = (self._angle + 1.15) % 360.0
         self.update()
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        side = min(self.width(), self.height()) - 22
+        side = min(self.width(), self.height()) - 34
         if side <= 0:
+            painter.end()
             return
         cx, cy = self.width() / 2, self.height() / 2
         radius = side / 2
         center = QPointF(cx, cy)
+        scope = QRectF(cx - radius, cy - radius, side, side)
+
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(5, 18, 27, 245))
+        painter.setBrush(QColor("#02090d"))
+        painter.drawEllipse(center, radius + 13, radius + 13)
+        painter.setBrush(QColor("#04130f"))
         painter.drawEllipse(center, radius, radius)
 
-        clip = QRectF(cx - radius, cy - radius, side, side)
-        painter.save()
-        from PySide6.QtGui import QPainterPath
-
+        from PySide6.QtGui import QPainterPath, QPolygonF
         path = QPainterPath()
-        path.addEllipse(clip)
+        path.addEllipse(scope)
+        painter.save()
         painter.setClipPath(path)
 
-        for fraction in (0.25, 0.50, 0.75, 1.0):
+        # Polar grid and range rings.
+        for index, fraction in enumerate((0.25, 0.50, 0.75, 1.0), start=1):
             r = radius * fraction
-            painter.setPen(QPen(QColor(37, 105, 119, 115), 1))
+            painter.setPen(QPen(QColor("#245a45"), 1.0 if index < 4 else 1.4))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(center, r, r)
+            painter.setPen(QColor("#67977a"))
+            painter.setFont(QFont("Monospace", 7, QFont.Weight.DemiBold))
+            painter.drawText(QPointF(cx + 5, cy - r + 12), f"{self._range_nm * fraction:g}")
 
-        painter.setPen(QPen(QColor(41, 117, 132, 105), 1, Qt.PenStyle.DashLine))
-        painter.drawLine(QPointF(cx - radius, cy), QPointF(cx + radius, cy))
-        painter.drawLine(QPointF(cx, cy - radius), QPointF(cx, cy + radius))
-        painter.drawLine(
-            QPointF(cx - radius * 0.707, cy - radius * 0.707),
-            QPointF(cx + radius * 0.707, cy + radius * 0.707),
-        )
-        painter.drawLine(
-            QPointF(cx - radius * 0.707, cy + radius * 0.707),
-            QPointF(cx + radius * 0.707, cy - radius * 0.707),
-        )
+        # Azimuth spokes and compass bearings.
+        for bearing in range(0, 360, 30):
+            angle = math.radians(bearing - 90)
+            inner = radius * (0.04 if bearing % 90 else 0.0)
+            outer = radius
+            p1 = QPointF(cx + math.cos(angle) * inner, cy + math.sin(angle) * inner)
+            p2 = QPointF(cx + math.cos(angle) * outer, cy + math.sin(angle) * outer)
+            painter.setPen(QPen(QColor("#285a48" if bearing % 90 else "#39785b"),
+                                1.0, Qt.PenStyle.DotLine if bearing % 90 else Qt.PenStyle.SolidLine))
+            painter.drawLine(p1, p2)
 
+        # Fine azimuth ticks around the perimeter.
+        for bearing in range(0, 360, 5):
+            angle = math.radians(bearing - 90)
+            major = bearing % 30 == 0
+            r1 = radius - (10 if major else 4)
+            r2 = radius
+            painter.setPen(QPen(QColor("#70a889" if major else "#37634e"),
+                                1.4 if major else 0.7))
+            painter.drawLine(
+                QPointF(cx + math.cos(angle) * r1, cy + math.sin(angle) * r1),
+                QPointF(cx + math.cos(angle) * r2, cy + math.sin(angle) * r2),
+            )
+
+        # Rotating search beam and short phosphor persistence sector.
         painter.save()
         painter.translate(center)
         painter.rotate(self._angle)
-        gradient = QConicalGradient(QPointF(0, 0), 0)
-        gradient.setColorAt(0.0, QColor(65, 255, 221, 0))
-        gradient.setColorAt(0.72, QColor(65, 255, 221, 8))
-        gradient.setColorAt(0.94, QColor(65, 255, 221, 32))
-        gradient.setColorAt(1.0, QColor(105, 255, 231, 150))
+        beam = QConicalGradient(QPointF(0, 0), 0)
+        beam.setColorAt(0.000, QColor(115, 255, 175, 0))
+        beam.setColorAt(0.965, QColor(115, 255, 175, 5))
+        beam.setColorAt(0.985, QColor(115, 255, 175, 38))
+        beam.setColorAt(0.997, QColor(145, 255, 190, 105))
+        beam.setColorAt(1.000, QColor(175, 255, 205, 210))
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(gradient)
-        painter.drawPie(QRectF(-radius, -radius, side, side), 0, 58 * 16)
-        painter.setPen(QPen(QColor(98, 255, 224, 185), 1.4))
+        painter.setBrush(beam)
+        painter.drawPie(QRectF(-radius, -radius, side, side), 0, 24 * 16)
+        painter.setPen(QPen(QColor(139, 255, 190, 220), 1.5))
         painter.drawLine(QPointF(0, 0), QPointF(radius, 0))
         painter.restore()
 
-        for x, y, intensity in self._contacts:
-            px = cx + (x - 0.5) * radius * 1.72
-            py = cy + (y - 0.5) * radius * 1.72
-            glow = QColor(91, 255, 211, int(35 + intensity * 90))
+        # Target returns: distinct blips, track numbers and velocity vectors.
+        for index, (x, y, intensity) in enumerate(self._contacts, start=1):
+            px = cx + (x - 0.5) * radius * 1.78
+            py = cy + (y - 0.5) * radius * 1.78
+            dx, dy = px - cx, py - cy
+            distance = math.hypot(dx, dy)
+            if distance > radius * 0.94:
+                continue
+            point = QPointF(px, py)
+            glow = QColor(102, 255, 164, int(28 + intensity * 48))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(glow)
-            painter.drawEllipse(QPointF(px, py), 7 + intensity * 4, 7 + intensity * 4)
-            painter.setBrush(QColor(151, 255, 226, 220))
-            painter.drawEllipse(QPointF(px, py), 2.1, 2.1)
+            painter.drawEllipse(point, 8 + intensity * 4, 8 + intensity * 4)
+            painter.setPen(QPen(QColor("#b8ffc9"), 1.2))
+            painter.setBrush(QColor("#65f59a"))
+            painter.drawEllipse(point, 2.6, 2.6)
+            if index in (1, 2, 4, 6):
+                painter.setPen(QPen(QColor(130, 255, 176, 190), 1))
+                painter.drawLine(point, QPointF(px + 10 + index, py - 7 - index))
+            painter.setPen(QColor("#a9e9b9"))
+            painter.setFont(QFont("Monospace", 7, QFont.Weight.Bold))
+            painter.drawText(QPointF(px + 7, py - 6), f"T{index:02d}")
 
+        # Ownship symbol at the center.
+        ownship = QPolygonF([
+            QPointF(cx, cy - 10), QPointF(cx - 6, cy + 7),
+            QPointF(cx, cy + 3), QPointF(cx + 6, cy + 7),
+        ])
+        painter.setPen(QPen(QColor("#d8fff0"), 1.3))
+        painter.setBrush(QColor("#64f5c0"))
+        painter.drawPolygon(ownship)
+        painter.setPen(QPen(QColor("#6df5bb"), 1, Qt.PenStyle.DashLine))
+        painter.drawEllipse(center, 13, 13)
         painter.restore()
-        painter.setPen(QPen(QColor(64, 190, 197, 150), 1))
+
+        # Outer bezel and cardinal labels.
+        painter.setPen(QPen(QColor("#4d9b70"), 1.4))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawEllipse(center, radius, radius)
-        painter.setPen(QPen(QColor(85, 234, 255, 150), 1))
-        painter.drawLine(cx - 8, cy, cx + 8, cy)
-        painter.drawLine(cx, cy - 8, cx, cy + 8)
-        painter.setPen(QColor("#78a6b4"))
+        painter.setPen(QColor("#c0e9ce"))
+        painter.setFont(QFont("Monospace", 9, QFont.Weight.Bold))
+        for label, dx, dy in (("N", 0, -radius - 13), ("E", radius + 13, 3),
+                              ("S", 0, radius + 17), ("W", -radius - 13, 3)):
+            painter.drawText(QRectF(cx + dx - 9, cy + dy - 7, 18, 14),
+                             Qt.AlignmentFlag.AlignCenter, label)
+        painter.setPen(QColor("#80b995"))
         painter.setFont(QFont("Monospace", 7, QFont.Weight.Bold))
-        painter.drawText(
-            QRectF(cx - 16, cy - radius - 15, 32, 12), Qt.AlignmentFlag.AlignCenter, "N"
-        )
+        painter.drawText(QRectF(cx - 70, cy + radius + 25, 140, 12),
+                         Qt.AlignmentFlag.AlignCenter, "PPI  /  RELATIVE BEARING")
         painter.end()
 
 
