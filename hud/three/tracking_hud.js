@@ -278,7 +278,7 @@ export class TrackingHud {
   updateThermalTelemetry() {
     if (!this.component) return;
     const extract = value => {
-      const matches = [...String(value).matchAll(/:\\s*([+-]?\\d+(?:\\.\\d+)?)/g)];
+      const matches = [...String(value).matchAll(/:\s*([+-]?\d+(?:\.\d+)?)/g)];
       return matches.slice(0, 3).map(match => Number(match[1]));
     };
     const p = extract(this.position);
