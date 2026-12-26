@@ -599,6 +599,7 @@ class CommandControlCenterPage(QWidget):
             self._timer.start(900)
             return
         try:
+            self._timer.stop()
             from hud.integrations.ros2_command_center_adapter import Ros2SnapshotAdapter
             self._ros_adapter = Ros2SnapshotAdapter(self)
             self._ros_adapter.snapshot_received.connect(self.set_snapshot)
@@ -607,6 +608,8 @@ class CommandControlCenterPage(QWidget):
             self.ros_button.setText("DISCONNECT ROS 2")
         except Exception as exc:
             self._ros_adapter = None
+            self._external_data = False
+            self._timer.start(900)
             self.demo_badge.setText(f"●  ROS 2 UNAVAILABLE  /  {type(exc).__name__}")
             self.demo_badge.setStyleSheet("color:#ff9b83;font-size:9px;font-weight:1000;padding:7px;border:1px solid #854b40;")
 
