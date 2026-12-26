@@ -22,6 +22,7 @@ class DroneModelHudView(QFrame):
         super().__init__(parent)
         self._models = []
         self._selected_index = 0
+        self.setMinimumSize(420, 350)
         self.setObjectName("DroneModelHudView")
         self.setStyleSheet(
             "QFrame#DroneModelHudView{background:#030b14;border:1px solid #17465a;border-radius:5px;}"
