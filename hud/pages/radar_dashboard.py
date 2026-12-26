@@ -1,21 +1,15 @@
-"""Military-style tactical radar console for AEROS."""
+"""Operator-console style air-surveillance radar display."""
 
 import math
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from hud.widgets.radar_components import (
-    CircularRadar,
-    CircularGauge,
-    HudSection,
-    MiniTrend,
-    TelemetryStrip,
-)
+from hud.widgets.radar_components import CircularRadar
 
 
 class RadarDashboardPage(QWidget):
-    """Tactical PPI radar with simulated tracks and flight telemetry."""
+    """Military-inspired surveillance console with a large PPI scope."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -25,172 +19,180 @@ class RadarDashboardPage(QWidget):
         self._timer.timeout.connect(self._update_demo_data)
         self._timer.start(500)
 
-    def _label(self, text, color="#8dbba0", size=8, bold=True):
+    def _label(self, text, color="#83bd91", size=8, bold=True):
         label = QLabel(text)
         label.setStyleSheet(
-            f"color:{color};font-size:{size}px;font-weight:{'900' if bold else '600'};"
+            f"color:{color};font-size:{size}px;font-weight:{'900' if bold else '500'};"
             "letter-spacing:1px;background:transparent;"
         )
         return label
 
+    def _panel(self, title, subtitle=None):
+        panel = QFrame()
+        panel.setStyleSheet(
+            "QFrame{background:#080f0c;border:1px solid #35513b;border-radius:2px;}"
+        )
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(10, 8, 10, 9)
+        layout.setSpacing(7)
+        heading = QHBoxLayout()
+        heading.addWidget(self._label(title, "#c4e3c7", 9))
+        heading.addStretch()
+        heading.addWidget(self._label("● ACTIVE", "#75c98a", 7))
+        layout.addLayout(heading)
+        if subtitle:
+            layout.addWidget(self._label(subtitle, "#688a6d", 7, False))
+        return panel, layout
+
+    def _metric(self, title, value, unit=""):
+        cell = QFrame()
+        cell.setStyleSheet("QFrame{background:#0b1710;border:1px solid #29442f;}")
+        layout = QVBoxLayout(cell)
+        layout.setContentsMargins(8, 5, 8, 5)
+        layout.setSpacing(2)
+        layout.addWidget(self._label(title, "#75977b", 7))
+        line = QHBoxLayout()
+        value_label = self._label(value, "#d0f0cf", 16)
+        line.addWidget(value_label)
+        line.addStretch()
+        line.addWidget(self._label(unit, "#83a889", 7))
+        layout.addLayout(line)
+        return cell, value_label
+
     def _build_ui(self):
         self.setObjectName("RadarDashboardPage")
         self.setStyleSheet("""
-            QWidget#RadarDashboardPage { background:#03090d; }
+            QWidget#RadarDashboardPage { background:#030805; }
             QLabel { background:transparent; }
         """)
         root = QVBoxLayout(self)
-        root.setContentsMargins(14, 10, 14, 12)
-        root.setSpacing(8)
+        root.setContentsMargins(10, 8, 10, 9)
+        root.setSpacing(7)
 
+        # Instrument-console header.
         header = QHBoxLayout()
-        heading = QVBoxLayout()
-        heading.addWidget(self._label("AEROS  /  TACTICAL RADAR SYSTEM", "#d5f5df", 18))
-        heading.addWidget(
-            self._label(
-                "SURVEILLANCE PPI  /  AIR TRACKING  /  SENSOR FUSION", "#668b75", 8
-            )
-        )
-        header.addLayout(heading)
+        title_stack = QVBoxLayout()
+        title_stack.setSpacing(2)
+        title_stack.addWidget(self._label("AEROS  /  AIR SURVEILLANCE RADAR", "#d7f0d4", 16))
+        title_stack.addWidget(self._label(
+            "TACTICAL OPERATIONS DISPLAY     PPI / 360 DEG     NORTH-UP",
+            "#719578", 7, False
+        ))
+        header.addLayout(title_stack)
         header.addStretch()
-        header.addWidget(self._label("● RADAR ONLINE", "#70f5a4", 9))
-        header.addSpacing(14)
-        header.addWidget(
-            self._label("SIMULATION  |  NOT LIVE SENSOR DATA", "#e8b86d", 8)
-        )
+        header.addWidget(self._label("RADAR SET 01", "#a8c7a8", 8))
+        header.addSpacing(16)
+        header.addWidget(self._label("● TX/RX NORMAL", "#78d58c", 8))
+        header.addSpacing(16)
+        header.addWidget(self._label("SIMULATED FEED", "#e5bd75", 8))
         root.addLayout(header)
 
-        main = QGridLayout()
-        main.setHorizontalSpacing(9)
-        main.setVerticalSpacing(9)
-        root.addLayout(main, 1)
+        body = QHBoxLayout()
+        body.setSpacing(8)
+        root.addLayout(body, 1)
 
-        scope_panel = HudSection(
-            "01 / Primary surveillance scope", "PPI  ·  8.0 NM RANGE  ·  NORTH-UP"
+        # Main CRT / PPI scope, deliberately dominant.
+        scope_panel, scope_layout = self._panel(
+            "PRIMARY RADAR  /  PLAN POSITION INDICATOR",
+            "SEARCH MODE     RANGE 08 NM     BEARING 000-359 DEG     DISPLAY INTENSITY 72%"
         )
-        scope_panel.setStyleSheet("""
-            QFrame#RadarHudSection {
-                background:#06110e;
-                border:1px solid #28563e;
-                border-radius:5px;
-            }
-        """)
-        scope_top = QHBoxLayout()
-        scope_top.addWidget(self._label("MODE: SEARCH", "#7df0a5"))
-        scope_top.addStretch()
-        scope_top.addWidget(self._label("BEARING: RELATIVE", "#7da68a"))
-        scope_top.addSpacing(12)
-        scope_top.addWidget(self._label("SCAN: 24 RPM", "#7da68a"))
-        scope_panel.body_layout.addLayout(scope_top)
+        scope_panel.setStyleSheet(
+            "QFrame{background:#050b07;border:2px solid #53644b;border-radius:3px;}"
+        )
+        scope_info = QHBoxLayout()
+        scope_info.addWidget(self._label("RANGE: 08 NM", "#a2c99f", 7))
+        scope_info.addStretch()
+        scope_info.addWidget(self._label("GAIN:  AUTO", "#a2c99f", 7))
+        scope_info.addStretch()
+        scope_info.addWidget(self._label("CLUTTER: LOW", "#a2c99f", 7))
+        scope_layout.addLayout(scope_info)
         self.radar = CircularRadar()
-        scope_panel.body_layout.addWidget(self.radar, 1)
-        scope_bottom = QHBoxLayout()
-        scope_bottom.addWidget(self._label("OWN SHIP  ▲", "#75f2aa"))
-        scope_bottom.addStretch()
-        scope_bottom.addWidget(self._label("RANGE RINGS  /  2 NM INTERVAL", "#70927d"))
-        scope_bottom.addStretch()
-        scope_bottom.addWidget(self._label("TRACKS: 06", "#b5e9c3"))
-        scope_panel.body_layout.addLayout(scope_bottom)
-        main.addWidget(scope_panel, 0, 0, 2, 2)
+        self.radar.setMinimumSize(440, 440)
+        scope_layout.addWidget(self.radar, 1, alignment=0x84)
+        scope_footer = QHBoxLayout()
+        scope_footer.addWidget(self._label("OWN POSITION  ▲", "#8be5a0", 7))
+        scope_footer.addStretch()
+        scope_footer.addWidget(self._label("RINGS: 2 NM / RING", "#77977b", 7))
+        scope_footer.addStretch()
+        scope_footer.addWidget(self._label("CONTACTS: 06", "#c4e3c7", 7))
+        scope_layout.addLayout(scope_footer)
+        body.addWidget(scope_panel, 7)
 
-        tracks_panel = HudSection(
-            "02 / Track management", "IDENTIFIED RETURNS  ·  SIMULATED"
+        # Operator console: contact list, equipment controls and ownship data.
+        side = QVBoxLayout()
+        side.setSpacing(8)
+        body.addLayout(side, 3)
+
+        tracks_panel, tracks_layout = self._panel(
+            "AIR TRACKS  /  PLOT SUMMARY", "TRACK NO.     BEARING       RANGE       SPEED       IFF"
         )
-        self.track_rows = []
-        for track, bearing, range_nm, speed, state in (
-            ("T01", "032°", "2.4", "084 KT", "HOSTILE?"),
-            ("T02", "118°", "5.1", "112 KT", "UNKNOWN"),
-            ("T03", "207°", "6.3", "046 KT", "FRIENDLY"),
-            ("T04", "286°", "3.2", "091 KT", "UNKNOWN"),
-            ("T05", "154°", "7.0", "063 KT", "UNKNOWN"),
-            ("T06", "341°", "4.4", "078 KT", "FRIENDLY"),
+        self.track_values = []
+        for track, bearing, rng, speed, iff, color in (
+            ("T01", "032", "2.4", "084", "UNK", "#e5bd75"),
+            ("T02", "118", "5.1", "112", "UNK", "#e5bd75"),
+            ("T03", "207", "6.3", "046", "FR", "#82d99a"),
+            ("T04", "286", "3.2", "091", "UNK", "#e5bd75"),
+            ("T05", "154", "7.0", "063", "UNK", "#e5bd75"),
+            ("T06", "341", "4.4", "078", "FR", "#82d99a"),
         ):
-            row = QVBoxLayout()
-            top = QHBoxLayout()
-            top.addWidget(self._label(track, "#b8f4ca", 9))
-            top.addStretch()
-            state_color = (
-                "#f1b46c"
-                if "?" in state
-                else "#82dba0"
-                if state == "FRIENDLY"
-                else "#b5d6c0"
-            )
-            top.addWidget(self._label(state, state_color, 7))
-            row.addLayout(top)
-            row.addWidget(
-                self._label(
-                    f"BRG {bearing}     RNG {range_nm} NM     SPD {speed}",
-                    "#779986",
-                    7,
-                    False,
-                )
-            )
-            tracks_panel.body_layout.addLayout(row)
-            self.track_rows.append(row)
-        tracks_panel.body_layout.addStretch()
-        main.addWidget(tracks_panel, 0, 2, 1, 1)
+            row = QFrame()
+            row.setStyleSheet("QFrame{background:#0b1710;border-bottom:1px solid #263d2a;}")
+            cells = QHBoxLayout(row)
+            cells.setContentsMargins(5, 5, 5, 5)
+            cells.setSpacing(3)
+            cells.addWidget(self._label(track, "#c6e5c7", 8))
+            cells.addStretch()
+            cells.addWidget(self._label(bearing + "°", "#a6c7a6", 8))
+            cells.addSpacing(5)
+            cells.addWidget(self._label(rng, "#a6c7a6", 8))
+            cells.addSpacing(5)
+            cells.addWidget(self._label(speed, "#a6c7a6", 8))
+            cells.addSpacing(5)
+            cells.addWidget(self._label(iff, color, 8))
+            tracks_layout.addWidget(row)
+            self.track_values.append(row)
+        side.addWidget(tracks_panel, 5)
 
-        flight_panel = HudSection("03 / Ownship telemetry", "FLIGHT STATE")
-        gauges = QGridLayout()
-        gauges.setSpacing(2)
-        self.altitude_gauge = CircularGauge("ALT", 126, "M", 300)
-        self.speed_gauge = CircularGauge("SPD", 42, "KM/H", 120)
-        self.battery_gauge = CircularGauge("PWR", 86, "%", 100)
-        self.signal_gauge = CircularGauge("LINK", 94, "%", 100)
-        gauges.addWidget(self.altitude_gauge, 0, 0)
-        gauges.addWidget(self.speed_gauge, 0, 1)
-        gauges.addWidget(self.battery_gauge, 1, 0)
-        gauges.addWidget(self.signal_gauge, 1, 1)
-        flight_panel.body_layout.addLayout(gauges)
-        main.addWidget(flight_panel, 1, 2, 1, 1)
+        controls_panel, controls_layout = self._panel(
+            "RADAR CONTROL", "OPERATOR SETTINGS  /  SIMULATED PANEL"
+        )
+        for left, right in (
+            ("OPERATING MODE", "SEARCH"),
+            ("SCAN RATE", "24 RPM"),
+            ("RANGE SCALE", "08 NM"),
+            ("AZIMUTH", "360°"),
+            ("VIDEO GAIN", "AUTO"),
+            ("SEA / GROUND CLUTTER", "LOW"),
+            ("IFF INTERROGATOR", "STANDBY"),
+        ):
+            line = QHBoxLayout()
+            line.addWidget(self._label(left, "#77977b", 7))
+            line.addStretch()
+            line.addWidget(self._label(right, "#c0dfbd", 7))
+            controls_layout.addLayout(line)
+        side.addWidget(controls_panel, 4)
 
-        bottom_panel = HudSection(
-            "04 / Sensor and system data", "TREND HISTORY  ·  SIMULATED STREAM"
-        )
-        trend_row = QHBoxLayout()
-        self.altitude_trend = MiniTrend("ALTITUDE", "#70e6a0")
-        self.speed_trend = MiniTrend("VELOCITY", "#8bd6b0")
-        self.link_trend = MiniTrend("LINK QUALITY", "#e8bd78")
-        trend_row.addWidget(self.altitude_trend, 1)
-        trend_row.addWidget(self.speed_trend, 1)
-        trend_row.addWidget(self.link_trend, 1)
-        bottom_panel.body_layout.addLayout(trend_row)
-        status = QHBoxLayout()
-        self.heading_value = TelemetryStrip("Heading", "084", "DEG")
-        self.vertical_value = TelemetryStrip("Vertical rate", "+1.2", "M/S")
-        self.wind_value = TelemetryStrip("Wind", "08.4", "M/S")
-        status.addWidget(self.heading_value)
-        status.addWidget(self.vertical_value)
-        status.addWidget(self.wind_value)
-        bottom_panel.body_layout.addLayout(status)
-        main.addWidget(bottom_panel, 2, 0, 1, 3)
+        # Bottom readout strip.
+        footer_panel, footer_layout = self._panel("OWNSHIP / SYSTEM READOUT")
+        metric_row = QHBoxLayout()
+        self.heading_cell, self.heading_value = self._metric("HEADING", "084", "DEG")
+        self.altitude_cell, self.altitude_value = self._metric("ALTITUDE", "126", "M")
+        self.speed_cell, self.speed_value = self._metric("GROUND SPEED", "042", "KM/H")
+        self.link_cell, self.link_value = self._metric("DATA LINK", "94", "%")
+        for cell in (self.heading_cell, self.altitude_cell, self.speed_cell, self.link_cell):
+            metric_row.addWidget(cell, 1)
+        footer_layout.addLayout(metric_row)
+        root.addWidget(footer_panel)
 
-        footer = QHBoxLayout()
-        footer.addWidget(
-            self._label("AEROS TACTICAL DISPLAY  /  PPI SURVEILLANCE", "#496c57", 7)
+        note = self._label(
+            "AEROS SURVEILLANCE CONSOLE   /   DEMONSTRATION CONTACTS - NOT CONNECTED TO A LIVE RADAR",
+            "#58745d", 7, False
         )
-        footer.addStretch()
-        footer.addWidget(
-            self._label(
-                "ALL CONTACTS AND TELEMETRY ARE DEMONSTRATION DATA", "#496c57", 7
-            )
-        )
-        root.addLayout(footer)
+        root.addWidget(note)
 
     def _update_demo_data(self):
         self._phase += 0.12
-        altitude = 126 + 18 * math.sin(self._phase * 0.7)
-        speed = 42 + 12 * math.sin(self._phase)
-        battery = max(0, 86 - self._phase * 0.08)
-        link = 92 + 5 * math.sin(self._phase * 0.45)
-        self.altitude_gauge.set_value(altitude)
-        self.speed_gauge.set_value(speed)
-        self.battery_gauge.set_value(battery)
-        self.signal_gauge.set_value(link)
-        self.altitude_trend.add_sample(altitude / 300)
-        self.speed_trend.add_sample(speed / 120)
-        self.link_trend.add_sample(link / 100)
-        self.heading_value.set_value(f"{(84 + int(self._phase * 3)) % 360:03d}")
-        self.vertical_value.set_value(f"{1.2 + 0.5 * math.sin(self._phase):+.1f}")
-        self.wind_value.set_value(f"{8.4 + 1.2 * math.sin(self._phase * 0.6):.1f}")
+        self.heading_value.setText(f"{(84 + int(self._phase * 3)) % 360:03d}")
+        self.altitude_value.setText(f"{126 + 18 * math.sin(self._phase * 0.7):.0f}")
+        self.speed_value.setText(f"{42 + 12 * math.sin(self._phase):.0f}")
+        self.link_value.setText(f"{92 + 5 * math.sin(self._phase * 0.45):.0f}")
