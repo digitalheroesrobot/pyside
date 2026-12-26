@@ -1,0 +1,147 @@
+"""Live drone status dashboard with a central 3D wireframe airframe."""
+
+import math
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+
+from hud.widgets.drone_status_components import (
+    DroneWireframeView, HudDataPanel, HudTelemetryFooter
+)
+
+
+class DroneStatusPage(QWidget):
+    """Displays the current simulated vehicle state from DroneCommandPage."""
+
+    def __init__(self, drone_page, parent=None):
+        super().__init__(parent)
+        self.drone_page = drone_page
+        self._build_ui()
+        self.drone_page.flightTelemetryUpdated.connect(self.set_telemetry)
+        self.set_telemetry(self.drone_page.current_telemetry())
+
+    def _build_ui(self):
+        self.setObjectName("DroneStatusPage")
+        self.setStyleSheet("""
+            QWidget#DroneStatusPage {background:#030a12;}
+            QLabel {background:transparent;}
+        """)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(15, 12, 15, 12)
+        root.setSpacing(9)
+
+        header = QHBoxLayout()
+        brand = QLabel("AEROS  /  UAV SYSTEM DIAGNOSTICS")
+        brand.setStyleSheet("color:#d9f8ff;font-size:18px;font-weight:1000;letter-spacing:2.4px;")
+        header.addWidget(brand)
+        header.addStretch()
+        self.status = QLabel("●  TELEMETRY LINK / SIM")
+        self.status.setStyleSheet("color:#63f5d2;font-size:9px;font-weight:900;letter-spacing:1px;")
+        header.addWidget(self.status)
+        root.addLayout(header)
+
+        subtitle = QLabel("AIRFRAME DIGITAL TWIN  /  LIVE FLIGHT STATE  /  SENSOR & PROPULSION TELEMETRY")
+        subtitle.setStyleSheet("color:#578397;font-size:8px;font-weight:800;letter-spacing:1.1px;")
+        root.addWidget(subtitle)
+
+        main = QGridLayout()
+        main.setHorizontalSpacing(9)
+        main.setVerticalSpacing(9)
+        root.addLayout(main, 1)
+
+        left = HudDataPanel("01 / Flight dynamics")
+        self.left_panel = left
+        for key, label, unit in (
+            ("altitude", "Altitude", "M"),
+            ("speed", "Ground speed", "M/S"),
+            ("vertical", "Vertical speed", "M/S"),
+            ("heading", "Heading", "DEG"),
+            ("roll", "Roll", "DEG"),
+            ("pitch", "Pitch", "DEG"),
+        ):
+            left.add_value(key, label, "--", unit)
+        left.add_bar("throttle", "Throttle demand")
+        main.addWidget(left, 0, 0)
+
+        center = HudDataPanel("02 / Airframe wireframe")
+        self.airframe = DroneWireframeView()
+        center.layout_box.addWidget(self.airframe, 1)
+        main.addWidget(center, 0, 1)
+
+        right = HudDataPanel("03 / Propulsion & power")
+        self.right_panel = right
+        for key, label, unit in (
+            ("motor1", "Motor 01", "RPM"),
+            ("motor2", "Motor 02", "RPM"),
+            ("motor3", "Motor 03", "RPM"),
+            ("motor4", "Motor 04", "RPM"),
+            ("battery", "Battery", "%"),
+            ("mode", "Flight mode", ""),
+            ("armed", "Motor state", ""),
+        ):
+            right.add_value(key, label, "--", unit)
+        right.add_bar("battery_bar", "Battery reserve")
+        main.addWidget(right, 0, 2)
+
+        self.footer = HudTelemetryFooter()
+        for key, label in (
+            ("x", "WORLD X / M"), ("y", "WORLD Y / M"), ("z", "WORLD Z / M"),
+            ("vx", "VELOCITY X"), ("vy", "VELOCITY Y"), ("vz", "VELOCITY Z"),
+            ("motors", "MOTOR RPM AVG"),
+        ):
+            self.footer.add_field(key, label)
+        root.addWidget(self.footer)
+
+        note = QLabel("LIVE DATA SOURCE: AEROS QUADROTOR SIMULATOR  /  NOT CONNECTED TO A PHYSICAL AIRCRAFT")
+        note.setStyleSheet("color:#466b7d;font-size:7px;font-weight:800;letter-spacing:.8px;")
+        root.addWidget(note)
+
+    def set_telemetry(self, data):
+        """Update all HUD instruments from one simulator snapshot."""
+        if not data:
+            return
+        pos = data.get("position", (0, 0, 0))
+        vel = data.get("velocity", (0, 0, 0))
+        euler = data.get("euler", (0, 0, 0))
+        motors = data.get("motor_omega", (0, 0, 0, 0))
+        rpm = [abs(float(v)) * 60.0 / (2.0 * math.pi) for v in motors]
+        battery = float(data.get("battery_percent", 0.0))
+        speed = math.hypot(float(vel[0]), float(vel[1]))
+        values = {
+            "altitude": (f"{float(pos[2]):.2f}", "M"),
+            "speed": (f"{speed:.2f}", "M/S"),
+            "vertical": (f"{float(vel[2]):+.2f}", "M/S"),
+            "heading": (f"{math.degrees(float(euler[2])) % 360:03.0f}", "DEG"),
+            "roll": (f"{math.degrees(float(euler[0])):+.1f}", "DEG"),
+            "pitch": (f"{math.degrees(float(euler[1])):+.1f}", "DEG"),
+            "motor1": (f"{rpm[0]:.0f}", "RPM"),
+            "motor2": (f"{rpm[1]:.0f}", "RPM"),
+            "motor3": (f"{rpm[2]:.0f}", "RPM"),
+            "motor4": (f"{rpm[3]:.0f}", "RPM"),
+            "battery": (f"{battery:.0f}", "%"),
+            "mode": (str(data.get("flight_mode", "UNKNOWN")), ""),
+            "armed": ("ARMED" if data.get("armed") else "SAFE", ""),
+        }
+        for key, (value, unit) in values.items():
+            target = self.left_panel if key in self._left_keys else self.right_panel
+            target.set_value(key, value, unit)
+        self.left_panel.set_bar("throttle", float(data.get("throttle_percent", 0)))
+        self.right_panel.set_bar("battery_bar", battery)
+        self.airframe.set_telemetry(data)
+        for key, value in zip(("x", "y", "z"), pos):
+            self.footer.set_value(key, f"{float(value):+.3f}")
+        for key, value in zip(("vx", "vy", "vz"), vel):
+            self.footer.set_value(key, f"{float(value):+.3f}")
+        self.footer.set_value("motors", f"{sum(rpm)/max(1,len(rpm)):.0f}")
+        armed = bool(data.get("armed"))
+        self.status.setText("●  MOTORS ARMED / LIVE SIM" if armed else "●  TELEMETRY LINK / SIM")
+        self.status.setStyleSheet(
+            "color:#ffca75;font-size:9px;font-weight:900;letter-spacing:1px;"
+            if armed else
+            "color:#63f5d2;font-size:9px;font-weight:900;letter-spacing:1px;"
+        )
+
+    @property
+    def _left_keys(self):
+        return {"altitude", "speed", "vertical", "heading", "roll", "pitch"}
+
