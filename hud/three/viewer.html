@@ -358,8 +358,8 @@ if(window.__aerosPendingTerrainModels){
   window.__aerosApplyTerrainModels(window.__aerosPendingTerrainModels);
 }
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
-function setCamera(view){if(!current)return;const d=Math.max(radius,droneViewRadius*1.35);if(view==='front')spherical.set(d,Math.PI/2,Math.PI/2);else if(view==='side')spherical.set(d,Math.PI/2,0.001);else if(view==='top')spherical.set(d,.001,0);else spherical.set(d,.98,.78);radius=d;spherical.radius=d;updateCamera()}
-function updateCamera(){spherical.radius=Math.max(spherical.radius,droneViewRadius*1.18);radius=spherical.radius;camera.position.setFromSpherical(spherical).add(target);camera.lookAt(target)}
+function setCamera(view){if(!current)return;const d=Math.max(radius,droneViewRadius*3.6);if(view==='front')spherical.set(d,Math.PI/2,Math.PI/2);else if(view==='side')spherical.set(d,Math.PI/2,0.001);else if(view==='top')spherical.set(d,.001,0);else spherical.set(d,.98,.78);radius=d;spherical.radius=d;updateCamera()}
+function updateCamera(){spherical.radius=Math.max(spherical.radius,droneViewRadius*3.0);radius=spherical.radius;camera.position.setFromSpherical(spherical).add(target);camera.lookAt(target)}
 function updateCameraFollow(dt){if(!current)return;const box=new THREE.Box3().setFromObject(current);const sphere=box.getBoundingSphere(new THREE.Sphere());const desired=sphere.center.clone().add(followOffset);const a=1-Math.exp(-Math.max(0,Math.min(dt,.05))*5.5);target.lerp(desired,a);updateCamera();}
 function clearModel(){if(current){scene.remove(current);current.traverse(o=>{if(o.geometry)o.geometry.dispose()})}current=null;mixer=null}
 function showModel(i){if(!models[i])return;const entry=models[i];fpvMount=null;loading.style.display='flex';loading.textContent='LOADING / '+entry.title.toUpperCase();clearModel();
@@ -369,7 +369,7 @@ current.scale.setScalar(1.0); // glTF linear units are meters; preserve the auth
 droneDimensions.copy(size);
 droneGroundOffset=Math.max(0,size.y*.5);
 scene.add(current);findRotors(current);
-flightX=flightZ=velocityX=velocityZ=accelX=accelZ=0;verticalVelocity=verticalAcceleration=previousVerticalVelocity=previousVelocityX=previousVelocityZ=measuredAccelX=measuredAccelZ=0;animateFlight._lastAltitude=0;createWorldReference();droneViewRadius=Math.max(.35,new THREE.Sphere(new THREE.Vector3(),size.length()*.5).radius);radius=Math.max(droneViewRadius*2.35,Math.max(size.x,size.y,size.z)*3.0);followOffset.set(0,0,0);target.copy(current.position).add(new THREE.Vector3(0,droneGroundOffset,0));setCamera('reset');
+flightX=flightZ=velocityX=velocityZ=accelX=accelZ=0;verticalVelocity=verticalAcceleration=previousVerticalVelocity=previousVelocityX=previousVelocityZ=measuredAccelX=measuredAccelZ=0;animateFlight._lastAltitude=0;createWorldReference();droneViewRadius=Math.max(.35,new THREE.Sphere(new THREE.Vector3(),size.length()*.5).radius);radius=Math.max(droneViewRadius*4.0,Math.max(size.x,size.y,size.z)*3.0);followOffset.set(0,0,0);target.copy(current.position).add(new THREE.Vector3(0,droneGroundOffset,0));setCamera('reset');
 if(gltf.animations&&gltf.animations.length){mixer=new THREE.AnimationMixer(current);gltf.animations.forEach(a=>mixer.clipAction(a).play())}
 document.getElementById('modelTitle').textContent=entry.title.toUpperCase();document.getElementById('modelType').textContent=entry.category.toUpperCase();
 document.getElementById('modelSub').textContent=(gltf.animations?.length||0)+' ANIMATIONS  ·  '+countMeshes(current)+' MESHES  ·  ORIGINAL GLB MATERIALS';
@@ -420,9 +420,9 @@ if(window.__aerosPendingModels)window.__aerosApplyDroneModels(window.__aerosPend
 renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,button:e.button};renderer.domElement.setPointerCapture(e.pointerId);autoRotate=false;document.getElementById('autoBtn').classList.remove('active')});
 renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(drag.button===2){const pan=new THREE.Vector3(-dx*.006,dy*.006,0);pan.applyQuaternion(camera.quaternion);followOffset.add(pan)}else{spherical.theta-=dx*.006;spherical.phi=Math.max(.08,Math.min(Math.PI-.08,spherical.phi-dy*.006))}updateCamera()});
 renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-renderer.domElement.addEventListener('wheel',e=>{const minRadius=Math.max(.8,droneViewRadius*1.22);radius=Math.max(minRadius,Math.min(Math.max(5000,droneViewRadius*80),radius*Math.exp(e.deltaY*.001)));spherical.radius=radius;updateCamera();e.preventDefault()},{passive:false});
+renderer.domElement.addEventListener('wheel',e=>{const minRadius=Math.max(.8,droneViewRadius*3.0);radius=Math.max(minRadius,Math.min(Math.max(5000,droneViewRadius*80),radius*Math.exp(e.deltaY*.001)));spherical.radius=radius;updateCamera();e.preventDefault()},{passive:false});
 document.getElementById('autoBtn').onclick=()=>{autoRotate=!autoRotate;document.getElementById('autoBtn').classList.toggle('active',autoRotate)};
 document.getElementById('wireBtn').onclick=()=>{wire=!wire;document.getElementById('wireBtn').classList.toggle('active',wire);if(current)current.traverse(o=>{if(o.isMesh){const a=Array.isArray(o.material)?o.material:[o.material];a.forEach(m=>m.wireframe=wire)}})};
-document.getElementById('resetBtn').onclick=()=>{followOffset.set(0,0,0);radius=Math.max(droneViewRadius*2.35,2.0);spherical.set(radius,.98,.78);if(current){const b=new THREE.Box3().setFromObject(current);target.copy(b.getCenter(new THREE.Vector3()))}else target.set(0,0,0);updateCamera()};
+document.getElementById('resetBtn').onclick=()=>{followOffset.set(0,0,0);radius=Math.max(droneViewRadius*4.0,2.0);spherical.set(radius,.98,.78);if(current){const b=new THREE.Box3().setFromObject(current);target.copy(b.getCenter(new THREE.Vector3()))}else target.set(0,0,0);updateCamera()};
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setCamera(b.dataset.view));
 </script></body></html>
