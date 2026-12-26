@@ -28,6 +28,7 @@ Publish one complete snapshot per message:
       "battery": 87.0,
       "link": 96.0,
       "mission": "PERIMETER SURVEY",
+      "mission_progress": 48,
       "trail": [[145.0, 225.0], [158.0, 236.0], [185.2, 260.4]]
     }
   ],
@@ -64,9 +65,9 @@ Publish one complete snapshot per message:
 
 ## Coordinate and status conventions
 
-- x, y, route points, trail points, zone centers and zone radii use meters in one shared local 2D map frame.
+- x, y, route points, trail points, zone centers and zone radii use meters in one shared local 2D map frame. The current tactical viewport displays x=0..1000 m and y=0..700 m; out-of-window points are clamped to the viewport edge.
 - heading is degrees clockwise from the map's +Y/north axis.
-- battery and link are percentages from 0 to 100.
+- battery, link and mission_progress are percentages from 0 to 100. mission_progress is optional.
 - Status values: ACTIVE, NOMINAL, CAUTION, OFFLINE.
 - Zone severity: CAUTION or RESTRICTED.
 - Include a new received_at value with every snapshot. The UI displays the latest source timestamp.
