@@ -36,6 +36,30 @@ const STYLE_TEXT = `
 .tracking-component .scan-caption{position:absolute;top:calc(50% + 94px);left:50%;transform:translateX(-50%);font:800 8px/1 ui-monospace,monospace;letter-spacing:2.2px;color:#78f1ff;white-space:nowrap;text-shadow:0 0 9px #32cde8}
 .tracking-component.digital .track-group{background:linear-gradient(100deg,rgba(3,17,26,.72),rgba(3,17,26,.12));border-top-color:rgba(83,234,255,.65);border-left-color:rgba(83,234,255,.65)}
 
+
+.tracking-component.thermal,.tracking-component.thermal .track-frame{background:transparent!important}
+.tracking-component.thermal .track-frame{border:0;overflow:hidden}
+.tracking-component.thermal .thermal-overlay{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 4px rgba(185,244,255,.62))}
+.tracking-component.thermal .thermal-overlay path,.tracking-component.thermal .thermal-overlay line,.tracking-component.thermal .thermal-overlay rect,.tracking-component.thermal .thermal-overlay circle{fill:none;stroke:#d7f5ff;stroke-width:1;vector-effect:non-scaling-stroke}
+.tracking-component.thermal .thermal-overlay .soft{stroke:#91cddd;opacity:.52}
+.tracking-component.thermal .thermal-overlay .hot{stroke:#fff;stroke-width:1.6}
+.tracking-component.thermal .thermal-overlay .dash{stroke-dasharray:3 5;opacity:.72}
+.tracking-component.thermal .thermal-overlay .gate{stroke:#eaffff;stroke-width:1.5}
+.tracking-component.thermal .thermal-overlay .center{fill:#f5ffff;stroke:#9beaff;stroke-width:1.5}
+.tracking-component.thermal .thermal-readout{position:absolute;right:5.2%;top:28%;width:18%;font:700 clamp(7px,.85vw,11px)/1.8 ui-monospace,monospace;letter-spacing:.7px;color:#c9eff8;text-shadow:0 0 8px rgba(135,220,245,.72);white-space:nowrap;text-align:left}
+.tracking-component.thermal .thermal-readout .value{color:#fff;font-size:1.08em}
+.tracking-component.thermal .thermal-readout .label{color:#88c5d7;font-size:.78em;letter-spacing:1.2px}
+.tracking-component.thermal .thermal-left{position:absolute;left:5.5%;top:30%;font:700 clamp(7px,.8vw,10px)/1.8 ui-monospace,monospace;color:#d4f3fc;text-shadow:0 0 7px rgba(135,220,245,.65)}
+.tracking-component.thermal .thermal-left .muted{color:#8dbdcc}
+.tracking-component.thermal .thermal-bottom{position:absolute;left:8%;right:8%;bottom:8%;display:flex;justify-content:space-between;gap:8px;font:700 clamp(6px,.72vw,9px)/1 ui-monospace,monospace;letter-spacing:1px;color:#d6f5ff;text-shadow:0 0 7px rgba(135,220,245,.7);white-space:nowrap}
+.tracking-component.thermal .thermal-bottom .active{color:#fff}
+.tracking-component.thermal .track-data{position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none}
+@media(max-width:620px){
+ .tracking-component.thermal .thermal-readout{font-size:6px;right:3%;width:20%}
+ .tracking-component.thermal .thermal-left{font-size:6px;left:3%}
+ .tracking-component.thermal .thermal-bottom{font-size:5px;left:4%;right:4%;letter-spacing:0}
+}
+
 .tracking-component.aeros,.tracking-component.aeros .track-frame{background:transparent!important}
 .tracking-component.aeros .track-frame{border:0;box-shadow:none;overflow:hidden}
 .tracking-component.aeros .aeros-blueprint{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 3px rgba(78,218,255,.72))}
@@ -185,7 +209,8 @@ const THERMAL_MARKUP = `
 \nconst TRACKING_GRAPHICS = Object.freeze({
   classic: CLASSIC_MARKUP,
   digital: DIGITAL_MARKUP,
-  aeros: AEROS_MARKUP
+  aeros: AEROS_MARKUP,
+  thermal: THERMAL_MARKUP
 });
 
 export class TrackingHud {
