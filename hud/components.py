@@ -121,6 +121,7 @@ class Drone3DView(QFrame):
         self._terrain_models = []
         self._drone_models = self._discover_models()
         self._selected_drone_index = 0
+        self._tracking_graphic_style = "classic"
         self._flight_state = {
             "armed": False,
             "throttle": 0.42,
@@ -173,6 +174,16 @@ class Drone3DView(QFrame):
         if WEBENGINE_AVAILABLE and hasattr(self, "web"):
             self.web.page().runJavaScript(
                 f"window.selectDroneModel && window.selectDroneModel({index});"
+            )
+
+    def set_tracking_graphic_style(self, style):
+        """Select a reusable tracking graphic in the 3D viewer."""
+        self._tracking_graphic_style = style if style in {"classic", "digital"} else "classic"
+        if WEBENGINE_AVAILABLE and hasattr(self, "web"):
+            payload = json.dumps(self._tracking_graphic_style)
+            self.web.page().runJavaScript(
+                "window.__aerosSetTrackingGraphic && "
+                f"window.__aerosSetTrackingGraphic({payload});"
             )
 
     def set_flight_state(self, state):
@@ -231,6 +242,8 @@ class Drone3DView(QFrame):
         self.web.page().runJavaScript(
             f"window.selectDroneModel && window.selectDroneModel({self._selected_drone_index});"
             f"window.setDroneModels({payload});"
+            f"window.__aerosSetTrackingGraphic && "
+            f"window.__aerosSetTrackingGraphic({json.dumps(self._tracking_graphic_style)});"
         )
         self.droneModelsReady.emit(self.drone_models)
         self.set_flight_state(self._flight_state)
