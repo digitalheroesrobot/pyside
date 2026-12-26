@@ -9,7 +9,9 @@ from hud.widgets.drone_status_components import (
     HudCommunicationIndicator,
     HudDataPanel,
     HudMotorArray,
+    HudSignalGraph,
     HudTelemetryFooter,
+    HudVoiceCommandPanel,
 )
 
 
@@ -118,6 +120,14 @@ class DroneStatusPage(QWidget):
         right.layout_box.addWidget(self.motor_array)
         main.addWidget(right, 0, 2)
 
+        signal_row = QHBoxLayout()
+        signal_row.setSpacing(8)
+        self.signal_graph = HudSignalGraph()
+        self.voice_commands = HudVoiceCommandPanel()
+        signal_row.addWidget(self.signal_graph, 7)
+        signal_row.addWidget(self.voice_commands, 3)
+        root.addLayout(signal_row)
+
         self.footer = HudTelemetryFooter()
         for key, label in (
             ("x", "WORLD X / M"),
@@ -176,6 +186,7 @@ class DroneStatusPage(QWidget):
         self.right_panel.set_bar("battery_bar", battery)
         self.communication.set_link_state(True)
         self.motor_array.set_motor_state(motors, bool(data.get("armed")))
+        self.signal_graph.add_sample(float(pos[2]), float(vel[2]), speed)
         for key, value in zip(("x", "y", "z"), pos):
             self.footer.set_value(key, f"{float(value):+.3f}")
         for key, value in zip(("vx", "vy", "vz"), vel):
