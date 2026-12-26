@@ -4,7 +4,15 @@ import math
 from collections import deque
 
 from PySide6.QtCore import Qt, QTimer, QPointF, QRectF
-from PySide6.QtGui import QColor, QPainter, QPen, QBrush, QConicalGradient, QRadialGradient, QFont
+from PySide6.QtGui import (
+    QColor,
+    QPainter,
+    QPen,
+    QBrush,
+    QConicalGradient,
+    QRadialGradient,
+    QFont,
+)
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QHBoxLayout, QWidget
 
 
