@@ -183,6 +183,7 @@ class CommandControlCenterPage(QWidget):
                 "battery": 87,
                 "link": 96,
                 "mission": "PERIMETER SURVEY",
+                "mission_progress": 64,
                 "trail": [[145, 225], [158, 236], [171, 248], [185, 260]],
             },
             {
@@ -195,6 +196,7 @@ class CommandControlCenterPage(QWidget):
                 "battery": 72,
                 "link": 91,
                 "mission": "AREA MAPPING",
+                "mission_progress": 38,
                 "trail": [[475, 400], [488, 410], [500, 420], [510, 430]],
             },
             {
@@ -207,6 +209,7 @@ class CommandControlCenterPage(QWidget):
                 "battery": 54,
                 "link": 78,
                 "mission": "INSPECTION ROUTE",
+                "mission_progress": 72,
                 "trail": [[690, 160], [700, 168], [710, 176], [720, 185]],
             },
             {
@@ -219,6 +222,7 @@ class CommandControlCenterPage(QWidget):
                 "battery": 99,
                 "link": 99,
                 "mission": "PICK & PLACE CELL",
+                "mission_progress": 88,
             },
             {
                 "id": "USV-01",
@@ -230,6 +234,7 @@ class CommandControlCenterPage(QWidget):
                 "battery": 61,
                 "link": 0,
                 "mission": "HARBOR PATROL",
+                "mission_progress": 20,
             },
         ]
         self._snapshot = {
@@ -397,6 +402,14 @@ class CommandControlCenterPage(QWidget):
         self.battery_text = QLabel("-- %")
         self.battery_text.setStyleSheet("color:#a9dce5;font-size:9px;font-weight:900;")
         detail_box.addWidget(self.battery_text)
+        detail_box.addWidget(QLabel("MISSION PROGRESS"))
+        self.mission_progress_bar = QProgressBar()
+        self.mission_progress_bar.setRange(0, 100)
+        self.mission_progress_bar.setTextVisible(False)
+        detail_box.addWidget(self.mission_progress_bar)
+        self.mission_progress_text = QLabel("-- %")
+        self.mission_progress_text.setStyleSheet("color:#a9dce5;font-size:9px;font-weight:900;")
+        detail_box.addWidget(self.mission_progress_text)
         detail_box.addWidget(QLabel("ASSIGN DEMO MISSION"))
         self.mission_selector = QComboBox()
         self.mission_selector.addItems([
@@ -564,6 +577,9 @@ class CommandControlCenterPage(QWidget):
         battery = max(0, min(100, int(float(asset.get("battery", 0)))))
         self.battery_bar.setValue(battery)
         self.battery_text.setText(f"{battery:02d} %")
+        progress = max(0, min(100, int(float(asset.get("mission_progress", 0)))))
+        self.mission_progress_bar.setValue(progress)
+        self.mission_progress_text.setText(f"{progress:02d} %")
 
     def _assign_demo_mission(self):
         """Update only the local demo model; never publish a vehicle command."""
@@ -574,6 +590,7 @@ class CommandControlCenterPage(QWidget):
             return
         mission = self.mission_selector.currentText()
         asset["mission"] = mission
+        asset["mission_progress"] = 0
         asset["status"] = "ACTIVE"
         self._snapshot.setdefault("events", []).append({
             "message": f"Demo mission '{mission}' assigned to {self._selected_id}"
@@ -644,6 +661,7 @@ class CommandControlCenterPage(QWidget):
             asset["link"] = max(
                 60, min(99, asset["link"] + math.sin(self._phase * 0.8 + index) * 0.7)
             )
+            asset["mission_progress"] = min(100, float(asset.get("mission_progress", 0)) + 0.035)
             trail = list(asset.get("trail", []))
             trail.append([round(asset["x"], 2), round(asset["y"], 2)])
             asset["trail"] = trail[-24:]
