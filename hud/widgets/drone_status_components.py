@@ -768,25 +768,55 @@ class HudVoiceCommandPanel(QWidget):
 
 
 class HudMotorArray(QWidget):
-    """Four animated rotor indicators driven by simulated motor speed."""
+    """Four-channel propulsion and electrical-system HUD driven by simulator telemetry."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._rpm = [0.0] * 4
+        self._thrust = [0.0] * 4
         self._angles = [0.0] * 4
         self._armed = False
-        self.setMinimumHeight(112)
+        self._throttle = 0.0
+        self._max_rpm = 1.0
+        self._voltage = 0.0
+        self._current = 0.0
+        self._power = 0.0
+        self._total_thrust = 0.0
+        self.setMinimumHeight(248)
+        self.setMinimumWidth(0)
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._animate)
         self._timer.start(33)
 
-    def set_motor_state(self, motor_omega, armed):
-        values = list(motor_omega or ())[:4]
+    def set_motor_state(
+        self,
+        motor_omega,
+        armed,
+        motor_thrust=None,
+        electrical=None,
+        throttle_percent=0.0,
+        max_rotor_speed=1.0,
+    ):
+        """Update motor and bus instruments from one coherent simulator snapshot."""
+        omega = list(motor_omega or ())[:4]
+        thrust = list(motor_thrust or ())[:4]
         self._rpm = [
-            abs(float(values[i])) * 60.0 / (2.0 * math.pi) if i < len(values) else 0.0
+            abs(float(omega[i])) * 60.0 / (2.0 * math.pi)
+            if i < len(omega) else 0.0
+            for i in range(4)
+        ]
+        self._thrust = [
+            max(0.0, float(thrust[i])) if i < len(thrust) else 0.0
             for i in range(4)
         ]
         self._armed = bool(armed)
+        self._throttle = max(0.0, min(100.0, float(throttle_percent)))
+        self._max_rpm = max(1.0, abs(float(max_rotor_speed)) * 60.0 / (2.0 * math.pi))
+        bus = electrical or {}
+        self._voltage = float(bus.get("voltage_v", 0.0))
+        self._current = float(bus.get("current_a", 0.0))
+        self._power = float(bus.get("power_w", 0.0))
+        self._total_thrust = sum(self._thrust)
         self.update()
 
     def _animate(self):
@@ -799,55 +829,102 @@ class HudMotorArray(QWidget):
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w = self.width()
-        p.setPen(QPen(QColor("#153c4d"), 1))
-        p.drawLine(0, 1, w, 1)
-        base_color = QColor("#48e6f5") if self._armed else QColor("#557887")
-        cell_w = max(48.0, (w - 20.0) / 4.0)
+        w, h = self.width(), self.height()
+        p.fillRect(self.rect(), QColor("#04111c"))
+        p.setPen(QPen(QColor("#17485b"), 1))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 5, 5)
+
+        accent = QColor("#4cebd0") if self._armed else QColor("#668391")
+        p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+        p.setPen(QColor("#8db6c4"))
+        p.drawText(QRectF(9, 7, w - 18, 12), Qt.AlignmentFlag.AlignLeft,
+                   "PROPULSION CONTROL  /  4-CHANNEL ESC")
+        p.setPen(accent)
+        p.drawText(QRectF(9, 20, w - 18, 12), Qt.AlignmentFlag.AlignLeft,
+                   "SYSTEM ARMED" if self._armed else "DRIVE SAFE  /  MOTORS DISARMED")
+
+        margin = 8.0
+        gap = 6.0
+        tile_w = max(44.0, (w - 2 * margin - gap) / 2.0)
+        tile_h = 77.0
+        start_y = 37.0
         for index in range(4):
-            cx = 10 + cell_w * (index + 0.5)
-            cy = 39
+            col, row = index % 2, index // 2
+            x = margin + col * (tile_w + gap)
+            y = start_y + row * (tile_h + 5.0)
             rpm = self._rpm[index]
-            rotor_color = base_color if rpm > 20 else QColor("#526d78")
-            p.setPen(QPen(QColor("#1b5367"), 1))
-            p.setBrush(QColor("#082332"))
-            p.drawEllipse(QPointF(cx, cy), 19, 19)
-            p.setPen(
-                QPen(
-                    QColor(
-                        rotor_color.red(), rotor_color.green(), rotor_color.blue(), 90
-                    ),
-                    1,
-                    Qt.PenStyle.DashLine,
-                )
-            )
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(QPointF(cx, cy), 15, 15)
-            p.setPen(QPen(rotor_color, 2))
-            angle = self._angles[index]
-            for blade in range(2):
-                a = angle + blade * math.pi
-                p.drawLine(
-                    QPointF(cx, cy),
-                    QPointF(cx + math.cos(a) * 13, cy + math.sin(a) * 13),
-                )
-            p.setPen(QColor("#8fb9c6"))
+            thrust = self._thrust[index]
+            ratio = max(0.0, min(1.0, rpm / self._max_rpm))
+            running = rpm > 20.0
+            color = QColor("#4cebd0") if running else QColor("#55717f")
+            p.setPen(QPen(QColor("#1b4a5d"), 1))
+            p.setBrush(QColor(7, 29, 42, 235))
+            p.drawRoundedRect(QRectF(x, y, tile_w, tile_h), 4, 4)
+
             p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
-            p.drawText(
-                QRectF(cx - 20, 64, 40, 12),
-                Qt.AlignmentFlag.AlignCenter,
-                f"M{index + 1:02d}",
-            )
-            p.setPen(rotor_color)
-            p.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
-            p.drawText(
-                QRectF(cx - 25, 79, 50, 14), Qt.AlignmentFlag.AlignCenter, f"{rpm:.0f}"
-            )
-        p.setPen(QColor("#638b9b"))
-        p.setFont(QFont("DejaVu Sans Mono", 7))
-        p.drawText(
-            QRectF(8, 97, max(60, w - 16), 12),
-            Qt.AlignmentFlag.AlignLeft,
-            "ROTOR DRIVE / " + ("ARMED" if self._armed else "SAFE"),
+            p.setPen(QColor("#8db6c4"))
+            p.drawText(QRectF(x + 6, y + 5, 35, 11), Qt.AlignmentFlag.AlignLeft,
+                       f"MOTOR 0{index + 1}")
+            p.setPen(color)
+            p.drawText(QRectF(x + tile_w - 44, y + 5, 38, 11),
+                       Qt.AlignmentFlag.AlignRight, "RUN" if running else "IDLE")
+
+            # Tachometer arc: its sweep is normalized to the simulator's rotor limit.
+            gauge = QRectF(x + 7, y + 20, 34, 34)
+            p.setPen(QPen(QColor("#193b4a"), 3))
+            p.drawArc(gauge, 135 * 16, -270 * 16)
+            p.setPen(QPen(color, 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.drawArc(gauge, 135 * 16, int(-270 * 16 * ratio))
+            p.setPen(QColor("#dffaff"))
+            p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+            p.drawText(QRectF(x + 43, y + 23, max(25, tile_w - 49), 15),
+                       Qt.AlignmentFlag.AlignLeft, f"{rpm:,.0f}")
+            p.setPen(QColor("#688e9d"))
+            p.setFont(QFont("DejaVu Sans Mono", 6))
+            p.drawText(QRectF(x + 43, y + 38, max(25, tile_w - 49), 10),
+                       Qt.AlignmentFlag.AlignLeft, "RPM")
+
+            bar_x, bar_y = x + 7, y + 59
+            bar_w = max(20.0, tile_w - 14)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor("#163342"))
+            p.drawRoundedRect(QRectF(bar_x, bar_y, bar_w, 4), 2, 2)
+            p.setBrush(color)
+            p.drawRoundedRect(QRectF(bar_x, bar_y, bar_w * ratio, 4), 2, 2)
+            p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+            p.setPen(QColor("#9bc0cb"))
+            p.drawText(QRectF(x + 7, y + 65, tile_w - 14, 10),
+                       Qt.AlignmentFlag.AlignLeft, f"THRUST  {thrust:.2f} N")
+
+        # Electrical bus and mechanical output strip.
+        bus_y = start_y + 2 * (tile_h + 5.0) + 3.0
+        p.setPen(QPen(QColor("#17485b"), 1))
+        p.drawLine(8, int(bus_y), w - 8, int(bus_y))
+        p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+        p.setPen(QColor("#668e9e"))
+        p.drawText(QRectF(9, bus_y + 5, w - 18, 10), Qt.AlignmentFlag.AlignLeft,
+                   "DC BUS  /  LIVE ELECTRICAL LOAD")
+        col_w = max(45.0, (w - 18.0) / 3.0)
+        metrics = (
+            ("BUS VOLTAGE", f"{self._voltage:.2f}", "V"),
+            ("BUS CURRENT", f"{self._current:.2f}", "A"),
+            ("POWER", f"{self._power:.1f}", "W"),
         )
+        for i, (label, value, unit) in enumerate(metrics):
+            x = 9 + i * col_w
+            p.setPen(QColor("#668e9e"))
+            p.drawText(QRectF(x, bus_y + 18, col_w - 4, 9),
+                       Qt.AlignmentFlag.AlignLeft, label)
+            p.setFont(QFont("DejaVu Sans Mono", 9, QFont.Weight.Bold))
+            p.setPen(QColor("#dffaff"))
+            p.drawText(QRectF(x, bus_y + 29, col_w - 4, 13),
+                       Qt.AlignmentFlag.AlignLeft, f"{value} {unit}")
+            p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+
+        footer_y = min(h - 13.0, bus_y + 47.0)
+        p.setPen(QColor("#4cebd0"))
+        p.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+        p.drawText(QRectF(9, footer_y, w - 18, 10),
+                   Qt.AlignmentFlag.AlignLeft,
+                   f"TOTAL THRUST  {self._total_thrust:.2f} N    /    THROTTLE  {self._throttle:.0f}%")
         p.end()
