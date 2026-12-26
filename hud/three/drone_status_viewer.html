@@ -61,7 +61,7 @@ let active=null,models=[],selected=-1,meshTotal=0;
 const clock=new THREE.Clock();
 function clearModel(){
  while(root.children.length){
-  const child=root.children.pop();root.remove(child);
+  const child=root.children[0];root.remove(child);
   child.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const a=Array.isArray(o.material)?o.material:[o.material];a.forEach(m=>m.dispose())}});
  }
  active=null;
