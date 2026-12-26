@@ -5,7 +5,12 @@ import math
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from hud.widgets.drone_model_hud import DroneModelHudView
-from hud.widgets.drone_status_components import HudDataPanel, HudTelemetryFooter
+from hud.widgets.drone_status_components import (
+    HudCommunicationIndicator,
+    HudDataPanel,
+    HudMotorArray,
+    HudTelemetryFooter,
+)
 
 
 class DroneStatusPage(QWidget):
@@ -75,6 +80,11 @@ class DroneStatusPage(QWidget):
         ):
             left.add_value(key, label, "--", unit)
         left.add_bar("throttle", "Throttle demand")
+        link_title = QLabel("04 / Communication link")
+        link_title.setStyleSheet("color:#70dff2;font-size:8px;font-weight:900;letter-spacing:1px;padding-top:7px;")
+        left.layout_box.addWidget(link_title)
+        self.communication = HudCommunicationIndicator()
+        left.layout_box.addWidget(self.communication)
         main.addWidget(left, 0, 0)
 
         center = HudDataPanel("02 / Selected airframe geometry")
@@ -97,6 +107,11 @@ class DroneStatusPage(QWidget):
         ):
             right.add_value(key, label, "--", unit)
         right.add_bar("battery_bar", "Battery reserve")
+        motor_title = QLabel("05 / Rotor activity")
+        motor_title.setStyleSheet("color:#70dff2;font-size:8px;font-weight:900;letter-spacing:1px;padding-top:7px;")
+        right.layout_box.addWidget(motor_title)
+        self.motor_array = HudMotorArray()
+        right.layout_box.addWidget(self.motor_array)
         main.addWidget(right, 0, 2)
 
         self.footer = HudTelemetryFooter()
@@ -155,6 +170,8 @@ class DroneStatusPage(QWidget):
             target.set_value(key, value, unit)
         self.left_panel.set_bar("throttle", float(data.get("throttle_percent", 0)))
         self.right_panel.set_bar("battery_bar", battery)
+        self.communication.set_link_state(True)
+        self.motor_array.set_motor_state(motors, bool(data.get("armed")))
         for key, value in zip(("x", "y", "z"), pos):
             self.footer.set_value(key, f"{float(value):+.3f}")
         for key, value in zip(("vx", "vy", "vz"), vel):
