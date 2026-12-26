@@ -83,8 +83,8 @@ class TacticalOverview(QWidget):
         }
         # Geofences are shown as translucent operational boundaries.
         for zone in self.zones:
-            zx = margin + 35 + (float(zone.get("x", 0.0)) % 1000) / 1000 * max(1, w - 2 * (margin + 35))
-            zy = h - margin - 35 - (float(zone.get("y", 0.0)) % 700) / 700 * max(1, h - 2 * (margin + 35))
+            zx = margin + 35 + (max(0.0, min(1000.0, float(zone.get("x", 0.0))))) / 1000 * max(1, w - 2 * (margin + 35))
+            zy = h - margin - 35 - (max(0.0, min(700.0, float(zone.get("y", 0.0))))) / 700 * max(1, h - 2 * (margin + 35))
             zone_radius = max(8, float(zone.get("radius", 50.0)) / 1000 * max(1, w - 2 * (margin + 35)))
             zone_color = QColor("#ff6578" if str(zone.get("severity", "CAUTION")).upper() == "RESTRICTED" else "#ffc36a")
             painter.setPen(QPen(zone_color, 1, Qt.PenStyle.DashLine))
@@ -104,8 +104,8 @@ class TacticalOverview(QWidget):
             painter.setPen(QPen(route_color, 2 if route.get("asset_id") == self.selected_id else 1, Qt.PenStyle.DashLine))
             projected = []
             for point in points:
-                px = margin + 35 + (float(point[0]) % 1000) / 1000 * max(1, w - 2 * (margin + 35))
-                py = h - margin - 35 - (float(point[1]) % 700) / 700 * max(1, h - 2 * (margin + 35))
+                px = margin + 35 + (max(0.0, min(1000.0, float(point[0])))) / 1000 * max(1, w - 2 * (margin + 35))
+                py = h - margin - 35 - (max(0.0, min(700.0, float(point[1])))) / 700 * max(1, h - 2 * (margin + 35))
                 projected.append(QPointF(px, py))
             painter.drawPolyline(QPolygonF(projected))
 
@@ -115,8 +115,8 @@ class TacticalOverview(QWidget):
                 painter.setPen(QPen(QColor("#397b8d"), 1, Qt.PenStyle.DotLine))
                 trail_points = []
                 for point in trail:
-                    tx = margin + 35 + (float(point[0]) % 1000) / 1000 * max(1, w - 2 * (margin + 35))
-                    ty = h - margin - 35 - (float(point[1]) % 700) / 700 * max(1, h - 2 * (margin + 35))
+                    tx = margin + 35 + (max(0.0, min(1000.0, float(point[0])))) / 1000 * max(1, w - 2 * (margin + 35))
+                    ty = h - margin - 35 - (max(0.0, min(700.0, float(point[1])))) / 700 * max(1, h - 2 * (margin + 35))
                     trail_points.append(QPointF(tx, ty))
                 painter.drawPolyline(QPolygonF(trail_points))
 
@@ -125,7 +125,7 @@ class TacticalOverview(QWidget):
             px = (
                 margin
                 + 35
-                + (float(asset.get("x", 0.0)) % 1000)
+                + (max(0.0, min(1000.0, float(asset.get("x", 0.0)))))
                 / 1000
                 * max(1, w - 2 * (margin + 35))
             )
@@ -133,7 +133,7 @@ class TacticalOverview(QWidget):
                 h
                 - margin
                 - 35
-                - (float(asset.get("y", 0.0)) % 700)
+                - (max(0.0, min(700.0, float(asset.get("y", 0.0)))))
                 / 700
                 * max(1, h - 2 * (margin + 35))
             )
@@ -592,6 +592,14 @@ class CommandControlCenterPage(QWidget):
         asset["mission"] = mission
         asset["mission_progress"] = 0
         asset["status"] = "ACTIVE"
+        for demo_asset in self._demo_assets:
+            if demo_asset.get("id") == self._selected_id:
+                demo_asset.update({
+                    "mission": mission,
+                    "mission_progress": 0,
+                    "status": "ACTIVE",
+                })
+                break
         self._snapshot.setdefault("events", []).append({
             "message": f"Demo mission '{mission}' assigned to {self._selected_id}"
         })
@@ -665,6 +673,7 @@ class CommandControlCenterPage(QWidget):
             trail = list(asset.get("trail", []))
             trail.append([round(asset["x"], 2), round(asset["y"], 2)])
             asset["trail"] = trail[-24:]
+        self._demo_assets = [dict(asset) for asset in assets]
         alerts = [
             {"severity": "CAUTION", "message": "UGV-01 proximity threshold exceeded"},
             {"severity": "LINK", "message": "USV-01 communication unavailable"},
