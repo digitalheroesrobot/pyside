@@ -19,6 +19,7 @@ from hud.pages.settings import SettingsPage
 from hud.pages.ai_drone_lab import AIDroneLabPage
 from hud.pages.radar_dashboard import RadarDashboardPage
 from hud.pages.drone_status import DroneStatusPage
+from hud.pages.command_control_center import CommandControlCenterPage
 from hud.theme import APP_QSS
 
 
@@ -50,6 +51,7 @@ class AerosHudWindow(QMainWindow):
         tabs.addTab(AIDroneLabPage(), "06  AI LAB")
         tabs.addTab(RadarDashboardPage(), "07  RADAR DASHBOARD")
         tabs.addTab(DroneStatusPage(self.drone_page), "08  DRONE STATUS")
+        tabs.addTab(CommandControlCenterPage(), "09  COMMAND CENTER")
         self.setCentralWidget(tabs)
 
 
