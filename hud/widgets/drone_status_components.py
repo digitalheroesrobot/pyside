@@ -1053,15 +1053,24 @@ class HudMotorArray(QWidget):
         # RPM readout and stator/rotor key stay outside the rotating assembly.
         p.setFont(QFont(mono, 6, QFont.Weight.Bold))
         p.setPen(amber)
-        p.drawText(QRectF(10, diagram_top - 2, w * 0.48, 10),
-                   Qt.AlignmentFlag.AlignLeft, "STATOR / COPPER")
+        p.drawText(
+            QRectF(10, diagram_top - 2, w * 0.48, 10),
+            Qt.AlignmentFlag.AlignLeft,
+            "STATOR / COPPER",
+        )
         p.setPen(blue)
-        p.drawText(QRectF(w * 0.52, diagram_top - 2, w * 0.46 - 10, 10),
-                   Qt.AlignmentFlag.AlignRight, "ROTOR / MAGNET")
+        p.drawText(
+            QRectF(w * 0.52, diagram_top - 2, w * 0.46 - 10, 10),
+            Qt.AlignmentFlag.AlignRight,
+            "ROTOR / MAGNET",
+        )
         p.setPen(bright)
         p.setFont(QFont(mono, 7, QFont.Weight.Bold))
-        p.drawText(QRectF(10, diagram_bottom + 2, w - 20, 12),
-                   Qt.AlignmentFlag.AlignCenter, f"AVERAGE ROTOR SPEED  {rpm_avg:,.0f} RPM")
+        p.drawText(
+            QRectF(10, diagram_bottom + 2, w - 20, 12),
+            Qt.AlignmentFlag.AlignCenter,
+            f"AVERAGE ROTOR SPEED  {rpm_avg:,.0f} RPM",
+        )
 
         # Four animated flow ribbons visualize each motor's independent rotation.
         flow_top = diagram_bottom + 19.0
@@ -1076,13 +1085,18 @@ class HudMotorArray(QWidget):
             p.setBrush(QColor("#071925"))
             p.drawRoundedRect(QRectF(34, y + 1, w - 46, max(7.0, lane_h - 3)), 3, 3)
             p.setPen(muted)
-            p.drawText(QRectF(10, y, 22, lane_h - 1),
-                       Qt.AlignmentFlag.AlignVCenter, f"M{index + 1}")
+            p.drawText(
+                QRectF(10, y, 22, lane_h - 1),
+                Qt.AlignmentFlag.AlignVCenter,
+                f"M{index + 1}",
+            )
             bar_x = 37.0
             bar_w = max(12.0, w - 52.0)
             segment_count = 9
             segment_gap = 3.0
-            segment_w = max(2.0, (bar_w - segment_gap * (segment_count - 1)) / segment_count)
+            segment_w = max(
+                2.0, (bar_w - segment_gap * (segment_count - 1)) / segment_count
+            )
             speed_ratio = max(0.0, min(1.0, self._rpm[index] / self._max_rpm))
             for segment in range(segment_count):
                 sx = bar_x + segment * (segment_w + segment_gap)
@@ -1090,8 +1104,14 @@ class HudMotorArray(QWidget):
                 pulse = 0.22 + 0.78 * (0.5 + 0.5 * math.sin(phase))
                 alpha = int(35 + 205 * pulse * speed_ratio) if active else 35
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QColor(lane_color.red(), lane_color.green(), lane_color.blue(), alpha))
-                p.drawRoundedRect(QRectF(sx, y + 3, segment_w, max(4.0, lane_h - 7)), 2, 2)
+                p.setBrush(
+                    QColor(
+                        lane_color.red(), lane_color.green(), lane_color.blue(), alpha
+                    )
+                )
+                p.drawRoundedRect(
+                    QRectF(sx, y + 3, segment_w, max(4.0, lane_h - 7)), 2, 2
+                )
 
         # Four live ESC channels, each with RPM and proportional output.
         strip_y = h - 82.0
