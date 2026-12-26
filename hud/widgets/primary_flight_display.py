@@ -124,7 +124,9 @@ class PrimaryFlightDisplay(QWidget):
             for y in range(0, h, 32):
                 p.drawLine(0, y, w, y)
             p.setPen(QPen(QColor(225, 240, 245, 150), 1))
-            p.drawText(frame, Qt.AlignmentFlag.AlignCenter, "FPV CAMERA / WAITING FOR VIDEO")
+            p.drawText(
+                frame, Qt.AlignmentFlag.AlignCenter, "FPV CAMERA / WAITING FOR VIDEO"
+            )
 
         # Subtle edge shading preserves legibility without obscuring the camera.
         shade = QLinearGradient(0, 0, 0, h)
@@ -157,14 +159,22 @@ class PrimaryFlightDisplay(QWidget):
         p.fillRect(QRectF(12, 12, w - 24, 30), QColor(0, 0, 0, 112))
         self._text(p, 20, 31, "AEROS  /  EO-FPV", 8, white, True)
         self._text(
-            p, 132, 31,
+            p,
+            132,
+            31,
             "REC  ●" if self._armed else "LIVE  /  STANDBY",
-            8, green if self._armed else white, True,
+            8,
+            green if self._armed else white,
+            True,
         )
         self._text(
-            p, w - 154, 31,
+            p,
+            w - 154,
+            31,
             f"MODE  {self._flight_mode}",
-            8, white, True,
+            8,
+            white,
+            True,
         )
 
         # Compact live telemetry blocks; values come directly from the simulator.
@@ -211,24 +221,31 @@ class PrimaryFlightDisplay(QWidget):
             )
             if major:
                 value = int(round((self._heading + delta) / 5.0) * 5) % 360
-                label = {0: "N", 90: "E", 180: "S", 270: "W"}.get(
-                    value, f"{value:03d}"
-                )
+                label = {0: "N", 90: "E", 180: "S", 270: "W"}.get(value, f"{value:03d}")
                 self._text(p, x - 9, scale_y - 13, label, 7, white, True)
         p.setPen(QPen(green, 1.5))
         p.drawLine(QPointF(center, scale_y - 12), QPointF(center, scale_y + 3))
 
         # Bottom-left/right camera telemetry labels.
         self._text(
-            p, 20, h - 20,
+            p,
+            20,
+            h - 20,
             f"R {self._roll:+.1f}°   P {self._pitch:+.1f}°",
-            7, white, True,
+            7,
+            white,
+            True,
         )
         self._text(
-            p, w - 112, h - 20,
+            p,
+            w - 112,
+            h - 20,
             "UAV-01  /  SIM",
-            7, white, True,
+            7,
+            white,
+            True,
         )
+
     def _draw_tape(self, p, rect, title, value, unit, decimals=1, step=1.0):
         # Flat scale with a centered digital readout; ticks scroll continuously.
         p.setPen(QPen(QColor(46, 222, 255, 45), 5))
