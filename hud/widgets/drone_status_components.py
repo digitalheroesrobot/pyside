@@ -292,8 +292,10 @@ class HudDataReceptionView(QWidget):
             interval = now - self._last_packet_ms
             if interval > 0:
                 measured = 1000.0 / interval
-                self._rate_hz = measured if self._rate_hz <= 0 else (
-                    self._rate_hz * 0.78 + measured * 0.22
+                self._rate_hz = (
+                    measured
+                    if self._rate_hz <= 0
+                    else (self._rate_hz * 0.78 + measured * 0.22)
                 )
         self._last_packet_ms = now
         self._packet_count += 1
@@ -318,9 +320,15 @@ class HudDataReceptionView(QWidget):
 
         p.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
         p.setPen(QColor("#6e9eaf"))
-        p.drawText(QRectF(10, 7, w - 20, 13), Qt.AlignmentFlag.AlignLeft, "INCOMING TELEMETRY")
+        p.drawText(
+            QRectF(10, 7, w - 20, 13), Qt.AlignmentFlag.AlignLeft, "INCOMING TELEMETRY"
+        )
         p.setPen(QColor("#42f0c8"))
-        p.drawText(QRectF(10, 20, w - 20, 12), Qt.AlignmentFlag.AlignLeft, "PACKET STREAM  /  RX")
+        p.drawText(
+            QRectF(10, 20, w - 20, 12),
+            Qt.AlignmentFlag.AlignLeft,
+            "PACKET STREAM  /  RX",
+        )
 
         # Three independent data lanes; packets travel toward the receiver node.
         lane_y = (42, 55, 68)
@@ -352,9 +360,15 @@ class HudDataReceptionView(QWidget):
         p.setPen(QColor("#638b9b"))
         p.drawText(QRectF(10, 84, 30, 12), Qt.AlignmentFlag.AlignLeft, "RX")
         p.setPen(QColor("#d7f8ff"))
-        p.drawText(QRectF(31, 84, 66, 12), Qt.AlignmentFlag.AlignLeft, f"{self._packet_count:06d}")
+        p.drawText(
+            QRectF(31, 84, 66, 12),
+            Qt.AlignmentFlag.AlignLeft,
+            f"{self._packet_count:06d}",
+        )
         p.setPen(QColor("#638b9b"))
-        p.drawText(QRectF(max(100, w - 105), 84, 38, 12), Qt.AlignmentFlag.AlignRight, "RATE")
+        p.drawText(
+            QRectF(max(100, w - 105), 84, 38, 12), Qt.AlignmentFlag.AlignRight, "RATE"
+        )
         p.setPen(QColor("#42f0c8"))
         p.drawText(
             QRectF(max(139, w - 65), 84, 55, 12),
@@ -390,16 +404,22 @@ class HudCommunicationIndicator(QWidget):
         self.link_led.setStyleSheet("color:#42f0c8;font-size:13px;font-weight:900;")
         top.addWidget(self.link_led)
         title = QLabel("DATA LINK")
-        title.setStyleSheet("color:#d7f8ff;font-size:9px;font-weight:900;letter-spacing:1.5px;")
+        title.setStyleSheet(
+            "color:#d7f8ff;font-size:9px;font-weight:900;letter-spacing:1.5px;"
+        )
         top.addWidget(title)
         top.addStretch()
         self.state_label = QLabel("ONLINE")
-        self.state_label.setStyleSheet("color:#42f0c8;font-size:8px;font-weight:900;letter-spacing:1px;")
+        self.state_label.setStyleSheet(
+            "color:#42f0c8;font-size:8px;font-weight:900;letter-spacing:1px;"
+        )
         top.addWidget(self.state_label)
         layout.addLayout(top)
 
         self.detail_label = QLabel("SIMULATOR TELEMETRY CHANNEL")
-        self.detail_label.setStyleSheet("color:#668fa0;font-size:7px;font-weight:800;letter-spacing:.6px;")
+        self.detail_label.setStyleSheet(
+            "color:#668fa0;font-size:7px;font-weight:800;letter-spacing:.6px;"
+        )
         layout.addWidget(self.detail_label)
 
         self.receiver = HudDataReceptionView()
@@ -408,11 +428,15 @@ class HudCommunicationIndicator(QWidget):
         bottom = QHBoxLayout()
         bottom.setContentsMargins(1, 0, 1, 0)
         self.protocol_label = QLabel("SOURCE  /  FLIGHT SIM")
-        self.protocol_label.setStyleSheet("color:#638b9b;font-size:7px;font-weight:800;")
+        self.protocol_label.setStyleSheet(
+            "color:#638b9b;font-size:7px;font-weight:800;"
+        )
         bottom.addWidget(self.protocol_label)
         bottom.addStretch()
         self.flow_label = QLabel("STREAMING")
-        self.flow_label.setStyleSheet("color:#42f0c8;font-size:7px;font-weight:900;letter-spacing:.8px;")
+        self.flow_label.setStyleSheet(
+            "color:#42f0c8;font-size:7px;font-weight:900;letter-spacing:.8px;"
+        )
         bottom.addWidget(self.flow_label)
         layout.addLayout(bottom)
 
