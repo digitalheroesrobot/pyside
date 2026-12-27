@@ -230,7 +230,7 @@ class VisionPage(QWidget):
         root.addLayout(bar)
         self.group = QButtonGroup(self)
         for i, name in enumerate(MODES):
-            b = QPushButton(f"0{i+1}     {name}")
+            b = QPushButton(f"0{i + 1}     {name}")
             b.setCheckable(True)
             b.setMinimumHeight(46)
             self.group.addButton(b, i)
