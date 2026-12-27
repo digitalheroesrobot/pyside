@@ -21,6 +21,7 @@ from hud.pages.radar_dashboard import RadarDashboardPage
 from hud.pages.drone_status import DroneStatusPage
 from hud.pages.command_control_center import CommandControlCenterPage
 from hud.pages.industrial_twin import IndustrialTwinPage
+from hud.pages.vision import VisionPage
 from hud.theme import APP_QSS
 
 
@@ -54,6 +55,7 @@ class AerosHudWindow(QMainWindow):
         tabs.addTab(DroneStatusPage(self.drone_page), "08  DRONE STATUS")
         tabs.addTab(CommandControlCenterPage(), "09  COMMAND CENTER")
         tabs.addTab(IndustrialTwinPage(), "10  INDUSTRIAL DIGITAL TWIN")
+        tabs.addTab(VisionPage(), "11  VISION HUD")
         self.setCentralWidget(tabs)
 
 

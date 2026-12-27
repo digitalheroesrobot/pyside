@@ -299,3 +299,17 @@ tracking, pause/hold, resume, RTL, GNSS/link/battery guards, controlled landing,
 and controlled abort landing. The Mission & Navigation page delegates its
 controls and 20 Hz updates to this core. End-to-end lifecycle tests are in
 `tests/test_mission_simulation.py`.
+
+## 11  Vision HUD
+
+Open the last tab in `python app.py` or embed `hud.pages.vision.VisionPage`.
+This simulation uses generated portraits, object positions and fixed example
+scores. It has no camera, identification model or connection to flight controls.
+
+- Face Recognition cycles between two synthetic samples.
+- Object Recognition lets you select an ID in the yard or the list.
+- Target Search filters the list and overlay by class and minimum score.
+- Track Selected opens Target Tracking with the selected ID and a five-second
+  position trail in scene coordinates. Pause freezes the simulation.
+
+Run the widget test with `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests`.
