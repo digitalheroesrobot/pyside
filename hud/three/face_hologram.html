@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body,#stage{margin:0;width:100%;height:100%;overflow:hidden;background:#04121b}
+#stage{position:relative;background:radial-gradient(ellipse at 50% 53%,#0b3947 0%,#061c29 42%,#031019 78%)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#top{position:absolute;left:22px;top:18px;color:#63e9e6;font:800 10px 'DejaVu Sans Mono',monospace;letter-spacing:2px}
+#state{position:absolute;right:22px;top:18px;color:#82b9c4;font:9px 'DejaVu Sans Mono',monospace;letter-spacing:1px}
+#readouts{position:absolute;right:22px;bottom:25px;color:#64d9df;font:9px 'DejaVu Sans Mono',monospace;line-height:2;text-align:right}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#69eee9;font:800 11px 'DejaVu Sans Mono',monospace;letter-spacing:2px;background:#04121b99}
+#corners{position:absolute;inset:12px;border:1px solid #1a5260;pointer-events:none}
+#corners:before,#corners:after{content:'';position:absolute;left:0;right:0;height:1px;background:#1a5260}
+#corners:before{top:33px}#corners:after{bottom:33px}
+</style></head>
+<body><div id="stage"><div id="top">AEROS // BIOMETRIC HOLOGRAM</div><div id="state">3D SUBJECT MODEL / LIVE CAMERA OVERLAY</div><div id="readouts">SUBJECT MESH  /  ACTIVE<br>OPTICAL SCAN  /  STANDBY<br>IDENTITY LINK  /  LOCAL</div><div id="loading">INITIALIZING HUMAN HOLOGRAM…</div><div id="corners"></div></div>
+<script type="module">
+import * as THREE from './three.module.min.js';
+import { GLTFLoader } from './GLTFLoader.js';
+const stage=document.getElementById('stage');
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(32,1,.01,100);
+camera.position.set(0,1.15,5.7);camera.lookAt(0,0.95,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.setSize(stage.clientWidth,stage.clientHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;
+stage.insertBefore(renderer.domElement,stage.firstChild);
+scene.add(new THREE.HemisphereLight(0x8dfaff,0x06212c,2.1));
+const key=new THREE.DirectionalLight(0x6dfcff,2.5);key.position.set(2,4,4);scene.add(key);
+const rim=new THREE.PointLight(0x00aaff,38,8);rim.position.set(-2,1.5,-1);scene.add(rim);
+const fill=new THREE.PointLight(0x00ffe0,28,7);fill.position.set(2,1,2);scene.add(fill);
+const subject=new THREE.Group();scene.add(subject);
+const cyan=new THREE.MeshBasicMaterial({color:0x31e9f3,wireframe:true,transparent:true,opacity:.78});
+const glow=new THREE.MeshBasicMaterial({color:0x08aabd,transparent:true,opacity:.075,side:THREE.DoubleSide});
+const loader=new GLTFLoader();
+let human=null,clock=new THREE.Clock();
+const rings=[];
+for(let i=0;i<4;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.02+i*.13,.008,6,120),new THREE.MeshBasicMaterial({color:i%2?0x087caa:0x21e7ee,transparent:true,opacity:.8-i*.12}));ring.rotation.x=Math.PI/2;ring.position.y=.025+i*.008;subject.add(ring);rings.push(ring)}
+const disc=new THREE.Mesh(new THREE.CircleGeometry(1.35,96),new THREE.MeshBasicMaterial({color:0x00a9bd,transparent:true,opacity:.08,side:THREE.DoubleSide}));disc.rotation.x=-Math.PI/2;disc.position.y=-.015;subject.add(disc);
+const grid=new THREE.GridHelper(3.1,32,0x1a9aa8,0x10505f);grid.position.y=0;grid.material.transparent=true;grid.material.opacity=.32;subject.add(grid);
+const scan=new THREE.Mesh(new THREE.PlaneGeometry(2.3,.012),new THREE.MeshBasicMaterial({color:0x79ffff,transparent:true,opacity:.7,side:THREE.DoubleSide}));scan.position.set(0,.1,0);subject.add(scan);
+loader.load('../../models/human/male-base-mesh-t-pose.glb',g=>{
+ human=g.scene;
+ const box=new THREE.Box3().setFromObject(human),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+ human.position.sub(center);
+ const scale=2.55/Math.max(size.y,.01);human.scale.setScalar(scale);
+ human.position.y=1.30;
+ human.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(()=>cyan.clone()):cyan.clone();o.material.side=THREE.DoubleSide}});
+ subject.add(human);
+ document.getElementById('loading').style.display='none';
+},undefined,e=>{document.getElementById('loading').textContent='MODEL NOT FOUND / CHECK models/human/male-base-mesh-t-pose.glb';console.error('Human hologram load failed',e)});
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);
+function frame(){requestAnimationFrame(frame);const t=clock.getElapsedTime();if(human){human.rotation.y=Math.sin(t*.22)*.07;human.position.y=1.30+Math.sin(t*1.1)*.012}rings.forEach((r,i)=>{r.rotation.z=t*(i%2?-.10:.08);r.material.opacity=.55+.25*Math.sin(t*2+i)});scan.position.y=.12+((t*.48)%2.45);renderer.render(scene,camera)}
+frame();
+</script></body></html>
