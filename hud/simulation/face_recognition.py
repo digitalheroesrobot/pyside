@@ -163,7 +163,7 @@ class OpenCVFaceEngine:
             if x1 <= x0 or y1 <= y0:
                 continue
             try:
-                aligned = self.recognizer.alignCrop(frame, face)
+                aligned = self.recognizer.alignCrop(frame, face[:-1])
                 feature = self.recognizer.feature(aligned).reshape(-1)
                 embedding = normalize_embedding(feature)
             except self.cv2.error:
