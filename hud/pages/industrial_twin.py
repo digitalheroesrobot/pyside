@@ -316,4 +316,7 @@ class IndustrialTwinPage(QWidget):
         self.reject_value.setText(f"{0.8 + 0.08 * math.sin(phase * 0.4):.1f}")
         self.cycle_progress.setValue(50 + int(48 * (0.5 + 0.5 * math.sin(phase))))
         if self.viewer and self._tick % 2 == 0:
-            self.viewer.page().runJavaScript("advanceFactoryScene(0.25);")
+            self.viewer.page().runJavaScript(
+                "if (typeof window.advanceFactoryScene === 'function') "
+                "{ window.advanceFactoryScene(0.25); }"
+            )
