@@ -177,6 +177,18 @@ class FaceCameraView(QWidget):
                 label_rect.adjusted(7, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text
             )
 
+            if self.landmarks_enabled:
+                painter.setPen(Qt.PenStyle.NoPen)
+                for point_x, point_y in observation.get("landmarks", []):
+                    landmark_point = QPointF(
+                        image_rect.left() + point_x * scale,
+                        image_rect.top() + point_y * scale,
+                    )
+                    painter.setBrush(QColor(92, 240, 229, 65))
+                    painter.drawEllipse(landmark_point, 6.0, 6.0)
+                    painter.setBrush(QColor("#75fff0"))
+                    painter.drawEllipse(landmark_point, 2.7, 2.7)
+
         if self.scan_enabled:
             y = image_rect.top() + (self.scan_phase % max(1, int(image_rect.height())))
             painter.fillRect(
