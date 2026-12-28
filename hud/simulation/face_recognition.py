@@ -10,7 +10,6 @@ import time
 from pathlib import Path
 
 
-
 MODEL_DIR = Path(__file__).resolve().parents[2] / "models" / "face"
 DETECTOR_MODEL = MODEL_DIR / "face_detection_yunet_2023mar.onnx"
 RECOGNIZER_MODEL = MODEL_DIR / "face_recognition_sface_2021dec.onnx"
@@ -121,6 +120,7 @@ def normalize_embedding(embedding):
         raise ValueError("Invalid face embedding.")
     return [value / norm for value in vector]
 
+
 def match_embedding(embedding, templates, threshold=COSINE_THRESHOLD):
     probe = normalize_embedding(embedding)
     best = None
@@ -139,6 +139,7 @@ def match_embedding(embedding, templates, threshold=COSINE_THRESHOLD):
 class OpenCVFaceEngine:
     def __init__(self):
         import cv2
+
         self.cv2 = cv2
         if not DETECTOR_MODEL.is_file() or not RECOGNIZER_MODEL.is_file():
             raise FaceModelUnavailable(

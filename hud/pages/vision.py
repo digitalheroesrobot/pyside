@@ -53,9 +53,15 @@ class EnrollmentDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setSpacing(12)
         title = QLabel("NEW LOCAL FACE ENROLLMENT")
-        title.setStyleSheet("color:#65e9e3;font-size:13px;font-weight:900;letter-spacing:1px;")
+        title.setStyleSheet(
+            "color:#65e9e3;font-size:13px;font-weight:900;letter-spacing:1px;"
+        )
         layout.addWidget(title)
-        layout.addWidget(QLabel("Enter the person's name. Enrollment captures face features from the live camera."))
+        layout.addWidget(
+            QLabel(
+                "Enter the person's name. Enrollment captures face features from the live camera."
+            )
+        )
         self.name = QLineEdit()
         self.name.setPlaceholderText("Full name / subject label")
         layout.addWidget(self.name)
@@ -140,8 +146,12 @@ class VisionPage(QWidget):
         brand = QVBoxLayout()
         brand.setSpacing(2)
         title = QLabel("AEROS  /  FACE INTELLIGENCE")
-        title.setStyleSheet("color:#eafaff;font-size:17px;font-weight:900;letter-spacing:2px;")
-        subtitle = QLabel("LIVE OPTICS  •  FACE DETECTION  /  OPT-IN ENROLLMENT  /  LOCAL IDENTIFICATION")
+        title.setStyleSheet(
+            "color:#eafaff;font-size:17px;font-weight:900;letter-spacing:2px;"
+        )
+        subtitle = QLabel(
+            "LIVE OPTICS  •  FACE DETECTION  /  OPT-IN ENROLLMENT  /  LOCAL IDENTIFICATION"
+        )
         subtitle.setObjectName("Eyebrow")
         brand.addWidget(title)
         brand.addWidget(subtitle)
@@ -188,9 +198,16 @@ class VisionPage(QWidget):
         metrics.setSpacing(8)
         self.metric_faces = self._metric("FACES DETECTED", "00", "LIVE FRAME")
         self.metric_tracks = self._metric("ACTIVE TRACKS", "00", "TEMPORAL IDs")
-        self.metric_registered = self._metric("ENROLLED SUBJECTS", f"{len(self.templates):02d}", "LOCAL DATABASE")
+        self.metric_registered = self._metric(
+            "ENROLLED SUBJECTS", f"{len(self.templates):02d}", "LOCAL DATABASE"
+        )
         self.metric_fps = self._metric("CAMERA RATE", "--", "FRAMES / SEC")
-        for metric in (self.metric_faces, self.metric_tracks, self.metric_registered, self.metric_fps):
+        for metric in (
+            self.metric_faces,
+            self.metric_tracks,
+            self.metric_registered,
+            self.metric_fps,
+        ):
             metrics.addWidget(metric, 1)
         root.addLayout(metrics)
 
@@ -259,7 +276,9 @@ class VisionPage(QWidget):
         right_layout.addWidget(self._eyebrow("03  /  IDENTIFICATION RESULT"))
         self.identity_name = QLabel("NO SUBJECT LOCK")
         self.identity_name.setWordWrap(True)
-        self.identity_name.setStyleSheet("color:#effcff;font-size:15px;font-weight:900;")
+        self.identity_name.setStyleSheet(
+            "color:#effcff;font-size:15px;font-weight:900;"
+        )
         right_layout.addWidget(self.identity_name)
         self.identity_id = QLabel("TRACK ID  /  --")
         self.identity_id.setObjectName("Mono")
@@ -285,7 +304,9 @@ class VisionPage(QWidget):
         right_layout.addStretch()
         self.enrollment_status = QLabel("ENROLLMENT IDLE")
         self.enrollment_status.setWordWrap(True)
-        self.enrollment_status.setStyleSheet("color:#ffca7c;font-size:9px;font-weight:800;")
+        self.enrollment_status.setStyleSheet(
+            "color:#ffca7c;font-size:9px;font-weight:800;"
+        )
         right_layout.addWidget(self.enrollment_status)
         body.addWidget(right)
 
@@ -293,8 +314,12 @@ class VisionPage(QWidget):
         event_row = QHBoxLayout(event_panel)
         event_row.setContentsMargins(12, 8, 12, 8)
         event_row.addWidget(self._eyebrow("SYSTEM EVENT"))
-        self.event_label = QLabel("READY — START THE LIVE CAMERA TO BEGIN FACE ANALYSIS")
-        self.event_label.setStyleSheet("color:#a4bdc9;font-family:'DejaVu Sans Mono';font-size:8px;")
+        self.event_label = QLabel(
+            "READY — START THE LIVE CAMERA TO BEGIN FACE ANALYSIS"
+        )
+        self.event_label.setStyleSheet(
+            "color:#a4bdc9;font-family:'DejaVu Sans Mono';font-size:8px;"
+        )
         event_row.addWidget(self.event_label, 1)
         self.privacy_pill = self._pill("LOCAL PROCESSING", "#55dfc6")
         event_row.addWidget(self.privacy_pill)
@@ -302,7 +327,9 @@ class VisionPage(QWidget):
 
         self.refresh_subjects()
         models_ready = DETECTOR_MODEL.is_file() and RECOGNIZER_MODEL.is_file()
-        self.model_pill.setText("AI MODELS READY" if models_ready else "AI MODELS MISSING")
+        self.model_pill.setText(
+            "AI MODELS READY" if models_ready else "AI MODELS MISSING"
+        )
         self.model_pill.setStyleSheet(
             self._pill_style("#55dfc6" if models_ready else "#ffbf69")
         )
@@ -454,17 +481,24 @@ class VisionPage(QWidget):
                 if count >= self.enrollment_target:
                     self._complete_enrollment()
             elif len(observations) > 1:
-                self.enrollment_status.setText("ENROLLMENT PAUSED — ONLY ONE FACE MAY BE IN FRAME")
+                self.enrollment_status.setText(
+                    "ENROLLMENT PAUSED — ONLY ONE FACE MAY BE IN FRAME"
+                )
             else:
                 self.enrollment_status.setText("ALIGN ONE FACE WITH THE CAMERA")
 
         self.view.set_frame(image, identified, fps)
         self._set_metric(self.metric_faces, f"{len(observations):02d}")
-        self._set_metric(self.metric_tracks, f"{len({item['track_id'] for item in observations}):02d}")
+        self._set_metric(
+            self.metric_tracks,
+            f"{len({item['track_id'] for item in observations}):02d}",
+        )
         self._set_metric(self.metric_fps, f"{fps:04.1f}")
 
         if identified:
-            primary = max(identified, key=lambda item: item["bbox"][2] * item["bbox"][3])
+            primary = max(
+                identified, key=lambda item: item["bbox"][2] * item["bbox"][3]
+            )
             self.identity_id.setText(f"TRACK ID  /  TRK-{primary['track_id']:03d}")
             if primary["identity"]:
                 self.identity_name.setText(primary["label"])
@@ -508,8 +542,9 @@ class VisionPage(QWidget):
         name, consented = dialog.values()
         if not name or not consented:
             QMessageBox.information(
-                self, "Enrollment not started",
-                "A name and explicit consent confirmation are required."
+                self,
+                "Enrollment not started",
+                "A name and explicit consent confirmation are required.",
             )
             return
         self.enrollment_name = name
@@ -550,7 +585,8 @@ class VisionPage(QWidget):
         identity_id = item.data(Qt.ItemDataRole.UserRole)
         name = item.text().splitlines()[0]
         answer = QMessageBox.question(
-            self, "Delete enrolled face",
+            self,
+            "Delete enrolled face",
             f"Delete the local face template for {name}?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
