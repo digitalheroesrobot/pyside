@@ -64,7 +64,8 @@ class CameraWorker(QThread):
             engine = None
             try:
                 engine = OpenCVFaceEngine()
-            except Exception as exc:
+            except Exception:
+                pass
 
             tracker = IoUFaceTracker()
             previous = time.perf_counter()
