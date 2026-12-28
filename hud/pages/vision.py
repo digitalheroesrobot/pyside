@@ -6,7 +6,6 @@ biometric identification or to connect to a physical camera.
 
 from math import sin
 from PySide6.QtCore import Qt, QPointF, QTimer, Signal
-from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
