@@ -237,11 +237,14 @@ class VisionPage(QWidget):
         right_layout.addWidget(self._eyebrow("SUBJECT PORTRAIT  /  LOCAL RECORD"))
         self.portrait = QLabel("NO STORED PORTRAIT")
         self.portrait.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.portrait.setFixedSize(188, 188)
+        self.portrait.setFixedSize(244, 164)
+        self.portrait.setWordWrap(True)
         self.portrait.setStyleSheet(
-            "color:#7194a3;background:#06131d;border:1px solid #2c6570;font-family:'DejaVu Sans Mono';font-size:8px;font-weight:800;"
+            "color:#8eacb9;background:#071722;border:1px dashed #35616d;"
+            "border-radius:4px;font-family:'DejaVu Sans Mono';font-size:9px;"
+            "font-weight:800;padding:10px;"
         )
-        right_layout.addWidget(self.portrait, 0, Qt.AlignmentFlag.AlignLeft)
+        right_layout.addWidget(self.portrait, 0, Qt.AlignmentFlag.AlignHCenter)
         self.identity_state = self._pill("SEARCHING", "#7f9baa")
         right_layout.addWidget(self.identity_state, 0, Qt.AlignmentFlag.AlignLeft)
         right_layout.addWidget(self._separator())
@@ -261,32 +264,41 @@ class VisionPage(QWidget):
         self.telemetry.setMinimumHeight(105)
         right_layout.addWidget(self.telemetry)
         right_layout.addStretch()
-        right_layout.addWidget(self._eyebrow("ENROLLMENT PROGRESS"))
+        right_layout.addWidget(self._separator())
+        right_layout.addWidget(self._eyebrow("ENROLLMENT CAPTURE"))
+        progress_head = QHBoxLayout()
+        self.enrollment_count_label = QLabel(f"00 / {self.enrollment_target:02d}")
+        self.enrollment_count_label.setStyleSheet(
+            "color:#eaffff;font-family:'DejaVu Sans Mono';font-size:19px;font-weight:900;"
+        )
+        self.enrollment_percent_label = QLabel("0%")
+        self.enrollment_percent_label.setStyleSheet(
+            "color:#63eee2;font-family:'DejaVu Sans Mono';font-size:15px;font-weight:900;"
+        )
+        progress_head.addWidget(self.enrollment_count_label)
+        progress_head.addStretch()
+        progress_head.addWidget(self.enrollment_percent_label)
+        right_layout.addLayout(progress_head)
         self.enrollment_progress = QProgressBar()
         self.enrollment_progress.setRange(0, self.enrollment_target)
         self.enrollment_progress.setValue(0)
-        self.enrollment_progress.setFormat("%p%  /  %v OF %m")
-        self.enrollment_progress.setTextVisible(True)
-        self.enrollment_progress.setFixedHeight(18)
+        self.enrollment_progress.setTextVisible(False)
+        self.enrollment_progress.setFixedHeight(11)
         self.enrollment_progress.setStyleSheet("""
             QProgressBar {
-                color:#dfffff;
-                background:#04131c;
-                border:1px solid #28515d;
-                border-radius:2px;
-                text-align:center;
-                font-family:'DejaVu Sans Mono';
-                font-size:8px;
-                font-weight:900;
+                background:#020d15;
+                border:1px solid #315765;
+                border-radius:3px;
+                padding:1px;
             }
             QProgressBar::chunk {
                 background:qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #168f9b, stop:0.55 #42d9d0, stop:1 #a0fff2);
-                border-radius:1px;
+                    stop:0 #087f91, stop:0.45 #25c9c5, stop:1 #b1fff3);
+                border-radius:2px;
             }
         """)
         right_layout.addWidget(self.enrollment_progress)
-        self.enrollment_status = QLabel("ENROLLMENT IDLE")
+        self.enrollment_status = QLabel("READY — WAITING FOR ENROLLMENT")
         self.enrollment_status.setWordWrap(True)
         self.enrollment_status.setStyleSheet(
             "color:#ffca7c;font-size:9px;font-weight:800;"
@@ -399,14 +411,31 @@ class VisionPage(QWidget):
     def _show_selected_portrait(self):
         item = self.subjects.currentItem()
         if not item:
-            self.portrait.clear()
-            self.portrait.setText("NO SUBJECT SELECTED")
+            self.portrait.setPixmap(QPixmap())
+            self.portrait.setText(
+                "◈  SUBJECT PROFILE\n\n"
+                "NO PERSON SELECTED\n"
+                "──────────────────\n"
+                "Choose a registered person\n"
+                "from the database on the left\n"
+                "to display their saved portrait."
+            )
+            self.portrait.setStyleSheet(
+                "color:#8eacb9;background:#071722;border:1px dashed #35616d;"
+                "border-radius:4px;font-family:'DejaVu Sans Mono';font-size:9px;"
+                "font-weight:800;padding:10px;"
+            )
             return
         identity_id = item.data(Qt.ItemDataRole.UserRole)
         photo = self.store.portrait(identity_id)
         if not photo:
             self.portrait.setPixmap(QPixmap())
-            self.portrait.setText("NO STORED PORTRAIT")
+            self.portrait.setText(
+                "◈  SUBJECT SELECTED\n\n"
+                "PORTRAIT NOT AVAILABLE\n"
+                "This record has no saved photo.\n"
+                "Re-enroll to capture a portrait."
+            )
             return
         pixmap = QPixmap()
         if not pixmap.loadFromData(photo, "JPEG"):
@@ -414,6 +443,9 @@ class VisionPage(QWidget):
             self.portrait.setText("PORTRAIT UNAVAILABLE")
             return
         self.portrait.setText("")
+        self.portrait.setStyleSheet(
+            "background:#06131d;border:1px solid #2c6570;border-radius:4px;"
+        )
         self.portrait.setPixmap(
             pixmap.scaled(
                 self.portrait.size(),
@@ -502,7 +534,7 @@ class VisionPage(QWidget):
                         buffer.close()
                     self.last_enrollment_sample_at = now
                 count = len(self.enrollment_samples)
-                self.enrollment_progress.setValue(min(count, self.enrollment_target))
+                self._set_enrollment_progress(count)
                 if not quality_ok:
                     message = "MOVE CLOSER / CENTER FACE / IMPROVE LIGHTING"
                 else:
@@ -585,7 +617,7 @@ class VisionPage(QWidget):
         self.enrollment_samples = []
         self.enrollment_photo = None
         self.last_enrollment_sample_at = 0.0
-        self.enrollment_progress.setValue(0)
+        self._set_enrollment_progress(0)
         self.enroll_button.setEnabled(False)
         self.enrollment_status.setText(
             f"ALIGN {name.upper()} WITH CAMERA  /  CAPTURING {self.enrollment_target} FRAMES"
@@ -609,19 +641,28 @@ class VisionPage(QWidget):
             enrolled_name = self.enrollment_name
             self.templates = self.store.templates()
             self.refresh_subjects()
-            self.enrollment_progress.setValue(self.enrollment_target)
+            self._set_enrollment_progress(self.enrollment_target)
             self.enrollment_status.setText(f"ENROLLMENT COMPLETE  /  {enrolled_name}")
             self._event(f"LOCAL FACE TEMPLATE ENROLLED: {enrolled_name}")
         except Exception as exc:
             QMessageBox.warning(self, "Enrollment failed", str(exc))
             self.enrollment_status.setText("ENROLLMENT FAILED")
-            self.enrollment_progress.setValue(0)
+            self._set_enrollment_progress(0)
         finally:
             self.enrollment_name = None
             self.enrollment_consent = None
             self.enrollment_samples = []
             self.enrollment_photo = None
             self.enroll_button.setEnabled(bool(self.worker and self.worker.isRunning()))
+
+    def _set_enrollment_progress(self, value):
+        value = max(0, min(int(value), self.enrollment_target))
+        percent = round(value * 100 / self.enrollment_target)
+        self.enrollment_progress.setValue(value)
+        self.enrollment_count_label.setText(
+            f"{value:02d} / {self.enrollment_target:02d}"
+        )
+        self.enrollment_percent_label.setText(f"{percent:02d}%")
 
     def subject_selected(self, current, previous):
         self.delete_button.setEnabled(current is not None)
