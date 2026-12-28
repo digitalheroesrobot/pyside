@@ -3,7 +3,7 @@
 from datetime import datetime
 import time
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, Qt, QTimer
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMessageBox,
+    QPixmap,
     QPushButton,
     QSlider,
     QVBoxLayout,
@@ -42,6 +43,7 @@ class VisionPage(QWidget):
         self.enrollment_name = None
         self.enrollment_consent = None
         self.enrollment_samples = []
+        self.enrollment_photo = None
         self.enrollment_target = 24
         self.last_enrollment_sample_at = 0.0
         self.last_event = "SYSTEM INITIALIZED"
@@ -231,6 +233,12 @@ class VisionPage(QWidget):
         self.identity_id = QLabel("TRACK ID  /  --")
         self.identity_id.setObjectName("Mono")
         right_layout.addWidget(self.identity_id)
+        right_layout.addWidget(self._eyebrow("SUBJECT PORTRAIT  /  LOCAL RECORD"))
+        self.portrait = QLabel("NO STORED PORTRAIT")
+        self.portrait.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.portrait.setFixedSize(188, 188)
+        self.portrait.setStyleSheet("color:#7194a3;background:#06131d;border:1px solid #2c6570;font-family:'DejaVu Sans Mono';font-size:8px;font-weight:800;")
+        right_layout.addWidget(self.portrait, 0, Qt.AlignmentFlag.AlignLeft)
         self.identity_state = self._pill("SEARCHING", "#7f9baa")
         right_layout.addWidget(self.identity_state, 0, Qt.AlignmentFlag.AlignLeft)
         right_layout.addWidget(self._separator())
@@ -358,6 +366,27 @@ class VisionPage(QWidget):
         self.templates = self.store.templates()
         self._set_metric(self.metric_registered, f"{len(self.templates):02d}")
         self.delete_button.setEnabled(self.subjects.currentItem() is not None)
+        self._show_selected_portrait()
+
+    def _show_selected_portrait(self):
+        item = self.subjects.currentItem()
+        if not item:
+            self.portrait.clear()
+            self.portrait.setText("NO SUBJECT SELECTED")
+            return
+        identity_id = item.data(Qt.ItemDataRole.UserRole)
+        photo = self.store.portrait(identity_id)
+        if not photo:
+            self.portrait.setPixmap(QPixmap())
+            self.portrait.setText("NO STORED PORTRAIT")
+            return
+        pixmap = QPixmap()
+        if not pixmap.loadFromData(photo, "JPEG"):
+            self.portrait.setPixmap(QPixmap())
+            self.portrait.setText("PORTRAIT UNAVAILABLE")
+            return
+        self.portrait.setText("")
+        self.portrait.setPixmap(pixmap.scaled(self.portrait.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
 
     def start_camera(self):
         if self.worker and self.worker.isRunning():
@@ -429,6 +458,14 @@ class VisionPage(QWidget):
                 now = time.monotonic()
                 if quality_ok and now - self.last_enrollment_sample_at >= 0.20:
                     self.enrollment_samples.append(candidate["embedding"])
+                    x, y, crop_width, crop_height = candidate["bbox"]
+                    face_crop = image.copy(x, y, crop_width, crop_height)
+                    encoded = QByteArray()
+                    buffer = QBuffer(encoded)
+                    if buffer.open(QIODevice.OpenModeFlag.WriteOnly):
+                        if face_crop.save(buffer, "JPEG", 92):
+                            self.enrollment_photo = bytes(encoded)
+                        buffer.close()
                     self.last_enrollment_sample_at = now
                 count = len(self.enrollment_samples)
                 if not quality_ok:
@@ -511,6 +548,7 @@ class VisionPage(QWidget):
         self.enrollment_name = name
         self.enrollment_consent = consent_record
         self.enrollment_samples = []
+        self.enrollment_photo = None
         self.last_enrollment_sample_at = 0.0
         self.enrollment_status.setText(
             f"ALIGN {name.upper()} WITH CAMERA  /  CAPTURING {self.enrollment_target} FRAMES"
@@ -525,7 +563,7 @@ class VisionPage(QWidget):
                 sum(sample[index] for sample in self.enrollment_samples) / sample_count
                 for index in range(dimensions)
             ]
-            self.store.enroll(self.enrollment_name, average, self.enrollment_consent)
+            self.store.enroll(self.enrollment_name, average, self.enrollment_consent, portrait_jpeg=self.enrollment_photo)
             enrolled_name = self.enrollment_name
             self.templates = self.store.templates()
             self.refresh_subjects()
@@ -538,9 +576,11 @@ class VisionPage(QWidget):
             self.enrollment_name = None
             self.enrollment_consent = None
             self.enrollment_samples = []
+            self.enrollment_photo = None
 
     def subject_selected(self, current, previous):
         self.delete_button.setEnabled(current is not None)
+        self._show_selected_portrait()
 
     def delete_subject(self):
         item = self.subjects.currentItem()
@@ -551,7 +591,7 @@ class VisionPage(QWidget):
         answer = QMessageBox.question(
             self,
             "Delete enrolled face",
-            f"Delete the local face template for {name}?",
+            f"Delete the local face template and stored portrait for {name}?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
         if answer != QMessageBox.StandardButton.Yes:
