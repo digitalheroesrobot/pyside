@@ -104,9 +104,14 @@ try{
       depthWrite:false,
       toneMapped:false
     });
+    // Collect meshes first. Adding children from inside Object3D.traverse()
+    // mutates the child list being traversed and can recurse until the JS stack overflows.
+    const sourceMeshes=[];
     human.traverse(o=>{
-      if(!o.isMesh)return;
-      meshCount++;
+      if(o.isMesh)sourceMeshes.push(o);
+    });
+    meshCount=sourceMeshes.length;
+    for(const o of sourceMeshes){
       if(o.isSkinnedMesh)skinnedCount++;
       if(o.geometry && o.geometry.attributes.position)vertexCount+=o.geometry.attributes.position.count;
       o.visible=true;
@@ -116,9 +121,9 @@ try{
       wire.name='AEROS_HOLOGRAM_WIREFRAME';
       wire.frustumCulled=false;
       wire.renderOrder=10;
-      // Parent the overlay to the original mesh so skinned transforms are shared.
+      // Add overlays only after traversal has completed.
       o.add(wire);
-    });
+    }
     if(meshCount===0){
       fail('GLB LOADED BUT CONTAINS NO VISIBLE MESH',new Error('No THREE.Mesh objects found in gltf.scene'));
       return;
