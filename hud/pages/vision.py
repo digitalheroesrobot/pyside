@@ -324,7 +324,7 @@ class VisionPage(QWidget):
         event_row.setContentsMargins(12, 8, 12, 8)
         event_row.addWidget(self._eyebrow("SYSTEM EVENT"))
         self.event_label = QLabel(
-            "READY — START THE LIVE CAMERA TO BEGIN FACE ANALYSIS"
+            "VISION HUD ACTIVE — LIVE CAMERA STARTS AUTOMATICALLY"
         )
         self.event_label.setStyleSheet(
             "color:#a4bdc9;font-family:'DejaVu Sans Mono';font-size:8px;"
@@ -651,4 +651,5 @@ class VisionPage(QWidget):
     def hideEvent(self, event):
         if self.worker and self.worker.isRunning():
             self.stop_camera()
+        self._auto_camera_started = False
         super().hideEvent(event)
