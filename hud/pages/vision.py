@@ -316,7 +316,9 @@ class VisionPage(QWidget):
         right.addWidget(self.pose_bar)
         right.addWidget(self._separator())
         right.addWidget(self._eyebrow("TRACK TELEMETRY"))
-        self.detail = QLabel("TRACK ID     F-001\nSTATE        LOCKED\nPOSITION     CENTER\nLAST SEEN    NOW")
+        self.detail = QLabel(
+            "TRACK ID     F-001\nSTATE        LOCKED\nPOSITION     CENTER\nLAST SEEN    NOW"
+        )
         self.detail.setObjectName("MonoValue")
         self.detail.setStyleSheet(
             "color:#9bd8df;font-family:'DejaVu Sans Mono';font-size:9px;"
@@ -346,7 +348,9 @@ class VisionPage(QWidget):
         event_layout.setContentsMargins(12, 8, 12, 8)
         event_layout.setSpacing(12)
         event_layout.addWidget(self._eyebrow("EVENT STREAM"))
-        self.event_text = QLabel("17:10:02  FACE ACQUIRED  /  F-001     •     17:10:03  LANDMARKS STABLE     •     17:10:04  MATCH CANDIDATE")
+        self.event_text = QLabel(
+            "17:10:02  FACE ACQUIRED  /  F-001     •     17:10:03  LANDMARKS STABLE     •     17:10:04  MATCH CANDIDATE"
+        )
         self.event_text.setStyleSheet(
             "color:#87a5b4;font-family:'DejaVu Sans Mono';font-size:8px;"
         )
@@ -421,7 +425,8 @@ class VisionPage(QWidget):
         self.threshold_value.setText(f"{level}%")
         mode_filter = self.kind.currentIndex()
         self.view.items = [
-            item for item in FACES
+            item
+            for item in FACES
             if item[2] >= level
             and (
                 mode_filter == 0
@@ -439,8 +444,11 @@ class VisionPage(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, face_id)
             self.results.addItem(item)
         row = next(
-            (i for i, item in enumerate(self.view.items)
-             if self.view.active and item[0] == self.view.active[0]),
+            (
+                i
+                for i, item in enumerate(self.view.items)
+                if self.view.active and item[0] == self.view.active[0]
+            ),
             0 if self.view.items else -1,
         )
         self.results.setCurrentRow(row)
@@ -461,7 +469,9 @@ class VisionPage(QWidget):
             self.match_bar.set_value(0)
             self.face_bar.set_value(0)
             self.pose_bar.set_value(0)
-            self.detail.setText("TRACK ID     --\nSTATE        SEARCHING\nPOSITION     --\nLAST SEEN    --")
+            self.detail.setText(
+                "TRACK ID     --\nSTATE        SEARCHING\nPOSITION     --\nLAST SEEN    --"
+            )
             self.view.active = None
             self.view.update()
             return
@@ -475,8 +485,10 @@ class VisionPage(QWidget):
         self.identity_status.setStyleSheet(
             "color:%s;background:#102d2b;border:1px solid %s;border-radius:3px;"
             "padding:4px 8px;font-size:8px;font-weight:900;"
-            % (MINT if enrollment == "ENROLLED" else AMBER,
-               "#398c78" if enrollment == "ENROLLED" else "#9a7137")
+            % (
+                MINT if enrollment == "ENROLLED" else AMBER,
+                "#398c78" if enrollment == "ENROLLED" else "#9a7137",
+            )
         )
         self.match_bar.set_value(score)
         self.face_bar.set_value(min(99, score + 1))
@@ -517,9 +529,7 @@ class VisionPage(QWidget):
     def tick(self):
         self.view.t += 0.033
         if self.view.mode == 2 and self.view.active:
-            self.view.path.append(QPointF(
-                0.5 + 0.025 * sin(self.view.t * 0.7), 0.5
-            ))
+            self.view.path.append(QPointF(0.5 + 0.025 * sin(self.view.t * 0.7), 0.5))
             self.view.path = self.view.path[-120:]
         if self.view.active:
             self.detail.setText(
