@@ -33,51 +33,106 @@ class CameraWorker(QThread):
             return
 
         self._running = True
-        capture = cv2.VideoCapture(self.camera_index, cv2.CAP_V4L2)
-        if not capture.isOpened():
-            capture.release()
-            capture = cv2.VideoCapture(self.camera_index)
-        if not capture.isOpened():
-            self.failed.emit(
-                f"Cannot open camera {self.camera_index}. Check camera permission and device index."
-            )
-            self._running = False
-            return
+        capture = None
+        backend_errors = []
+        backends = []
+        if hasattr(cv2, "CAP_V4L2"):
+            backends.append(cv2.CAP_V4L2)
+        backends.append(cv2.CAP_ANY)
 
-        capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-        capture.set(cv2.CAP_PROP_FPS, 30)
         try:
-            engine = OpenCVFaceEngine()
+            for backend in backends:
+                candidate = cv2.VideoCapture(self.camera_index, backend)
+                if candidate.isOpened():
+                    capture = candidate
+                    break
+                candidate.release()
+                backend_errors.append(str(backend))
+
+            if capture is None:
+                self.failed.emit(
+                    f"Cannot open camera {self.camera_index}. "
+                    "Check that the camera is connected, not busy in another app, "
+                    "and accessible to this user (for example /dev/video* permissions)."
+                )
+                return
+
+            # Keep the preview independent from the face-recognition models.
+            # A missing or incompatible YuNet/SFace model must never blank the camera.
+            capture.set(cv2.CAP_PROP_FRAME_WIDTH, 960)
+            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 540)
+            capture.set(cv2.CAP_PROP_FPS, 30)
+
+            engine = None
+            engine_error = None
+            try:
+                engine = OpenCVFaceEngine()
+            except Exception as exc:
+                engine_error = str(exc)
+
+            tracker = IoUFaceTracker()
+            previous = time.perf_counter()
+            failed_reads = 0
+            inference_error_reported = False
+
+            if engine is None:
+                self.status_changed.emit(
+                    "CAMERA ONLINE", "VIDEO ONLY / AI MODEL UNAVAILABLE"
+                )
+            else:
+                self.status_changed.emit("CAMERA ONLINE", "LIVE FACE ANALYSIS")
+
+            while self._running:
+                ok, frame = capture.read()
+                if not ok or frame is None:
+                    failed_reads += 1
+                    if failed_reads >= 90:
+                        self.failed.emit(
+                            f"Camera {self.camera_index} opened but produced no frames. "
+                            "Try another camera device or close other camera applications."
+                        )
+                        break
+                    self.msleep(20)
+                    continue
+
+                failed_reads = 0
+                observations = []
+                if engine is not None:
+                    try:
+                        observations = tracker.update(engine.process(frame))
+                    except Exception as exc:
+                        # Preserve live video if inference fails at runtime.
+                        engine = None
+                        if not inference_error_reported:
+                            self.status_changed.emit(
+                                "CAMERA ONLINE",
+                                f"VIDEO ONLY / AI INFERENCE ERROR: {exc}",
+                            )
+                            inference_error_reported = True
+
+                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                height, width, channels = rgb.shape
+                image = QImage(
+                    rgb.data,
+                    width,
+                    height,
+                    channels * width,
+                    QImage.Format.Format_RGB888,
+                ).copy()
+
+                now = time.perf_counter()
+                fps = 1.0 / max(1e-6, now - previous)
+                previous = now
+                self.frame_ready.emit(image, observations, fps)
+                self.msleep(1)
+
         except Exception as exc:
-            capture.release()
-            self.failed.emit(str(exc))
+            self.failed.emit(f"Camera pipeline error: {exc}")
+        finally:
+            if capture is not None:
+                capture.release()
             self._running = False
-            return
-
-        tracker = IoUFaceTracker()
-        previous = time.perf_counter()
-        self.status_changed.emit("CAMERA ONLINE", "READY")
-        while self._running:
-            ok, frame = capture.read()
-            if not ok:
-                self.msleep(15)
-                continue
-            observations = tracker.update(engine.process(frame))
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            height, width, channels = rgb.shape
-            image = QImage(
-                rgb.data, width, height, channels * width, QImage.Format.Format_RGB888
-            ).copy()
-            now = time.perf_counter()
-            fps = 1.0 / max(1e-6, now - previous)
-            previous = now
-            self.frame_ready.emit(image, observations, fps)
-            self.msleep(1)
-
-        capture.release()
-        self.status_changed.emit("CAMERA OFFLINE", "STOPPED")
-
+            self.status_changed.emit("CAMERA OFFLINE", "STOPPED")
 
 class FaceCameraView(QWidget):
     """Actual camera image with precise face boxes and identity tracking overlays."""
