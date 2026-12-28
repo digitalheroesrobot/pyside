@@ -206,7 +206,7 @@ class VisionPage(QWidget):
         camera_row.addWidget(camera_label, 1)
         camera_row.addWidget(self.camera_status)
         left.addLayout(camera_row)
-        self.camera_info = QLabel("1920 × 1080  •  30 FPS\\nSOURCE: SYNTHETIC TEST FEED")
+        self.camera_info = QLabel("1920 × 1080  •  30 FPS\nSOURCE: SYNTHETIC TEST FEED")
         self.camera_info.setObjectName("Muted")
         left.addWidget(self.camera_info)
         left.addWidget(self._separator())
@@ -316,7 +316,7 @@ class VisionPage(QWidget):
         right.addWidget(self.pose_bar)
         right.addWidget(self._separator())
         right.addWidget(self._eyebrow("TRACK TELEMETRY"))
-        self.detail = QLabel("TRACK ID     F-001\\nSTATE        LOCKED\\nPOSITION     CENTER\\nLAST SEEN    NOW")
+        self.detail = QLabel("TRACK ID     F-001\nSTATE        LOCKED\nPOSITION     CENTER\nLAST SEEN    NOW")
         self.detail.setObjectName("MonoValue")
         self.detail.setStyleSheet(
             "color:#9bd8df;font-family:'DejaVu Sans Mono';font-size:9px;"
@@ -434,7 +434,7 @@ class VisionPage(QWidget):
         self.results.clear()
         for face_id, name, score, enrollment, state in self.view.items:
             item = QListWidgetItem(
-                f"{face_id}     {name}\\n{enrollment}  /  {score:02d}%  /  {state}"
+                f"{face_id}     {name}\n{enrollment}  /  {score:02d}%  /  {state}"
             )
             item.setData(Qt.ItemDataRole.UserRole, face_id)
             self.results.addItem(item)
@@ -461,7 +461,7 @@ class VisionPage(QWidget):
             self.match_bar.set_value(0)
             self.face_bar.set_value(0)
             self.pose_bar.set_value(0)
-            self.detail.setText("TRACK ID     --\\nSTATE        SEARCHING\\nPOSITION     --\\nLAST SEEN    --")
+            self.detail.setText("TRACK ID     --\nSTATE        SEARCHING\nPOSITION     --\nLAST SEEN    --")
             self.view.active = None
             self.view.update()
             return
@@ -482,8 +482,8 @@ class VisionPage(QWidget):
         self.face_bar.set_value(min(99, score + 1))
         self.pose_bar.set_value(max(60, score - 2))
         self.detail.setText(
-            f"TRACK ID     {face_id}\\nSTATE        {state}\\n"
-            f"POSITION     CENTER\\nLAST SEEN    {self.view.t:05.1f} SEC"
+            f"TRACK ID     {face_id}\nSTATE        {state}\n"
+            f"POSITION     CENTER\nLAST SEEN    {self.view.t:05.1f} SEC"
         )
         self.metric_track.set_value(face_id, "LOCK ACQUIRED")
         self.metric_match.set_value(f"{score:.1f}", "CONFIDENCE %")
@@ -523,9 +523,9 @@ class VisionPage(QWidget):
             self.view.path = self.view.path[-120:]
         if self.view.active:
             self.detail.setText(
-                f"TRACK ID     {self.view.active[0]}\\n"
-                f"STATE        {self.view.track_state}\\n"
-                "POSITION     CENTER\\n"
+                f"TRACK ID     {self.view.active[0]}\n"
+                f"STATE        {self.view.track_state}\n"
+                "POSITION     CENTER\n"
                 f"LAST SEEN    {self.view.t:05.1f} SEC"
             )
         self.view.update()
