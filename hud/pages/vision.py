@@ -498,7 +498,7 @@ class VisionPage(QWidget):
         if not self.worker or not self.worker.isRunning():
             return
         dialog = FaceEnrollmentDialog(self)
-        if dialog.exec() != FaceEnrollmentDialog.DialogCode.Accepted:
+        if dialog.exec() != 1:
             return
         name, consent_record = dialog.values()
         if not name or not consent_record or consent_record.get("granted") is not True:
