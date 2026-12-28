@@ -8,8 +8,6 @@ from PySide6.QtGui import (
     QColor,
     QPainter,
     QPen,
-    QBrush,
-    QConicalGradient,
     QRadialGradient,
     QFont,
 )
