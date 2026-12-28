@@ -80,7 +80,8 @@ class CameraWorker(QThread):
 
             if engine is None:
                 self.status_changed.emit(
-                    "CAMERA ONLINE", f"DEVICE {self.camera_index} / VIDEO ONLY - AI MODEL UNAVAILABLE"
+                    "CAMERA ONLINE",
+                    f"DEVICE {self.camera_index} / VIDEO ONLY - AI MODEL UNAVAILABLE",
                 )
             else:
                 self.status_changed.emit(
@@ -137,6 +138,7 @@ class CameraWorker(QThread):
             if capture is not None:
                 capture.release()
             self._running = False
+
 
 class FaceCameraView(QWidget):
     """Actual camera image with precise face boxes and identity tracking overlays."""

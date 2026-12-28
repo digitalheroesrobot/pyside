@@ -24,13 +24,13 @@ class FaceHologramView(QWidget):
         self.camera_view.setMinimumSize(280, 170)
         self.camera_view.setMaximumSize(390, 235)
         self.camera_view.set_status("CAMERA STANDBY")
-        self.camera_view.setStyleSheet(
-            "background:#040b12;border:1px solid #38cbd0;"
-        )
+        self.camera_view.setStyleSheet("background:#040b12;border:1px solid #38cbd0;")
         self.camera_view.scan_enabled = True
         self.camera_view.landmarks_enabled = True
 
-        scene_file = Path(__file__).resolve().parents[1] / "three" / "face_hologram.html"
+        scene_file = (
+            Path(__file__).resolve().parents[1] / "three" / "face_hologram.html"
+        )
         self.web.load(QUrl.fromLocalFile(str(scene_file)))
 
     def set_status(self, status):
