@@ -155,7 +155,7 @@ class FaceEnrollmentDialog(QDialog):
         consent_row = QHBoxLayout()
         self.consent = QCheckBox(
             "I am the person being enrolled. I understand this notice and voluntarily "
-            "agree to create and store my face template on this device."
+            "agree to store my face template and a cropped face portrait on this device."
         )
         self.consent.setChecked(False)
         self.consent.stateChanged.connect(self._update_begin_state)
@@ -164,9 +164,9 @@ class FaceEnrollmentDialog(QDialog):
 
         privacy = QLabel(
             "CONSENT NOTICE  /  Face detection and template matching run locally. "
-            "Raw camera frames are not saved. A numerical face template and the "
-            "entered label are stored in this computer's local database for "
-            "recognition. Enrollment is optional. You may cancel now or ask the "
+            "Full camera frames are not saved. A numerical face template, a cropped "
+            "face portrait, and the entered label are stored in this computer's "
+            "local database for recognition. Enrollment is optional. You may cancel now or ask the "
             "operator to delete your template later. Do not continue unless you "
             "understand and freely agree."
         )
@@ -174,7 +174,7 @@ class FaceEnrollmentDialog(QDialog):
         privacy.setWordWrap(True)
         panel.addWidget(privacy)
 
-        status = QLabel("CONSENT VERSION 1.0  /  NO SAMPLES BEFORE CONSENT")
+        status = QLabel("CONSENT VERSION 1.1  /  NO SAMPLES BEFORE CONSENT")
         status.setObjectName("Status")
         panel.addWidget(status)
 
@@ -217,10 +217,10 @@ class FaceEnrollmentDialog(QDialog):
         return self.name.text().strip(), {
             "granted": True,
             "consented_at": time.time(),
-            "consent_version": "1.0",
+            "consent_version": "1.1",
             "statement": (
-                "I am the person being enrolled. I understand that a numerical "
-                "face template and entered label will be stored locally for "
-                "recognition, and I voluntarily agree."
+                "I am the person being enrolled. I understand that a numerical face "
+                "template, a cropped face portrait, and my entered label will "
+                "be stored locally for recognition, and I voluntarily agree."
             ),
         }
