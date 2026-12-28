@@ -31,6 +31,7 @@ class VisionTest(unittest.TestCase):
         self.assertFalse(page.action.isEnabled())
 
         page.threshold.setValue(70)
+        page.kind.setCurrentIndex(0)
         page.group.button(2).click()
         self.assertEqual(page.view.mode, 2)
         self.assertIsNotNone(page.view.active)
