@@ -11,7 +11,14 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
 )
-from PySide6.QtWidgets import QFrame, QLabel, QProgressBar, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QLabel,
+    QProgressBar,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 
 CYAN = "#64e8f5"
@@ -69,8 +76,7 @@ class HudMetric(QFrame):
             "QLabel#VisionMetricValue{color:#e7faff;font-size:23px;font-weight:800;"
             "background:transparent;}"
             "QLabel#VisionMetricUnit{color:#6f8999;font-size:8px;font-weight:700;"
-            "background:transparent;}"
-            % accent
+            "background:transparent;}" % accent
         )
 
     def set_value(self, value, unit=None):
@@ -123,7 +129,9 @@ class ConfidenceBar(QWidget):
         fill = QRectF(0, 19, track.width() * self.value / 100, 5)
         p.setBrush(self.accent)
         p.drawRoundedRect(fill, 2, 2)
-        p.setBrush(QColor(self.accent.red(), self.accent.green(), self.accent.blue(), 50))
+        p.setBrush(
+            QColor(self.accent.red(), self.accent.green(), self.accent.blue(), 50)
+        )
         p.drawEllipse(QPointF(fill.right(), 21.5), 4, 4)
         p.end()
 
@@ -220,7 +228,9 @@ class FaceViewport(QWidget):
         p.drawPath(hair)
 
         # Eye sockets, eyebrows, eyes and nose.
-        p.setPen(QPen(QColor("#513a35"), 5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.setPen(
+            QPen(QColor("#513a35"), 5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        )
         p.drawLine(QPointF(-67, -49), QPointF(-23, -55))
         p.drawLine(QPointF(23, -55), QPointF(67, -49))
         p.setPen(QPen(QColor("#3d3330"), 2.2))
@@ -233,7 +243,9 @@ class FaceViewport(QWidget):
         p.setBrush(QColor("#e8c2a8"))
         p.drawEllipse(QRectF(-50, -39, 3, 3))
         p.drawEllipse(QRectF(38, -39, 3, 3))
-        p.setPen(QPen(QColor("#855748"), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.setPen(
+            QPen(QColor("#855748"), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        )
         p.drawLine(QPointF(0, -24), QPointF(-5, 30))
         p.drawLine(QPointF(-5, 30), QPointF(8, 35))
         p.setPen(QPen(QColor("#70453f"), 2.4))
@@ -241,32 +253,93 @@ class FaceViewport(QWidget):
 
         # Facial feature landmarks and triangulated mesh.
         landmarks = [
-            (-68, -40), (-55, -48), (-39, -50), (-24, -45), (-18, -38),
-            (18, -38), (24, -45), (39, -50), (55, -48), (68, -40),
-            (-60, -18), (-38, -14), (0, -12), (38, -14), (60, -18),
-            (-44, 5), (-25, 13), (0, 18), (25, 13), (44, 5),
-            (-28, 65), (-14, 72), (0, 75), (14, 72), (28, 65),
-            (0, 105), (-62, 25), (62, 25), (-48, 88), (48, 88),
+            (-68, -40),
+            (-55, -48),
+            (-39, -50),
+            (-24, -45),
+            (-18, -38),
+            (18, -38),
+            (24, -45),
+            (39, -50),
+            (55, -48),
+            (68, -40),
+            (-60, -18),
+            (-38, -14),
+            (0, -12),
+            (38, -14),
+            (60, -18),
+            (-44, 5),
+            (-25, 13),
+            (0, 18),
+            (25, 13),
+            (44, 5),
+            (-28, 65),
+            (-14, 72),
+            (0, 75),
+            (14, 72),
+            (28, 65),
+            (0, 105),
+            (-62, 25),
+            (62, 25),
+            (-48, 88),
+            (48, 88),
         ]
         if self.mesh_enabled:
             p.setPen(QPen(QColor(71, 231, 238, 95), 0.8))
             links = [
-                (0, 1), (1, 2), (2, 3), (3, 4), (5, 6), (6, 7), (7, 8), (8, 9),
-                (0, 10), (4, 10), (5, 13), (9, 14), (10, 11), (11, 12), (12, 13),
-                (13, 14), (10, 15), (11, 16), (12, 17), (13, 18), (14, 19),
-                (15, 16), (16, 17), (17, 18), (18, 19), (15, 20), (16, 21),
-                (17, 22), (18, 23), (19, 24), (20, 21), (21, 22), (22, 23),
-                (23, 24), (20, 25), (24, 25), (26, 28), (27, 29),
+                (0, 1),
+                (1, 2),
+                (2, 3),
+                (3, 4),
+                (5, 6),
+                (6, 7),
+                (7, 8),
+                (8, 9),
+                (0, 10),
+                (4, 10),
+                (5, 13),
+                (9, 14),
+                (10, 11),
+                (11, 12),
+                (12, 13),
+                (13, 14),
+                (10, 15),
+                (11, 16),
+                (12, 17),
+                (13, 18),
+                (14, 19),
+                (15, 16),
+                (16, 17),
+                (17, 18),
+                (18, 19),
+                (15, 20),
+                (16, 21),
+                (17, 22),
+                (18, 23),
+                (19, 24),
+                (20, 21),
+                (21, 22),
+                (22, 23),
+                (23, 24),
+                (20, 25),
+                (24, 25),
+                (26, 28),
+                (27, 29),
             ]
             for a, b in links:
                 p.drawLine(QPointF(*landmarks[a]), QPointF(*landmarks[b]))
         if self.landmarks_enabled:
             for i, (x, y) in enumerate(landmarks):
-                color = QColor("#f4ffff") if i in (2, 7, 12, 17, 22) else QColor("#62f2e2")
+                color = (
+                    QColor("#f4ffff") if i in (2, 7, 12, 17, 22) else QColor("#62f2e2")
+                )
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(color)
-                p.drawEllipse(QPointF(x, y), 2.1 if i in (2, 7, 12, 17, 22) else 1.35,
-                              2.1 if i in (2, 7, 12, 17, 22) else 1.35)
+                p.drawEllipse(
+                    QPointF(x, y),
+                    2.1 if i in (2, 7, 12, 17, 22) else 1.35,
+                    2.1 if i in (2, 7, 12, 17, 22) else 1.35,
+                )
 
         # Soft face contour guides.
         p.setPen(QPen(QColor(91, 239, 233, 120), 1, Qt.PenStyle.DashLine))
@@ -282,7 +355,9 @@ class FaceViewport(QWidget):
         p.fillRect(rect, QColor("#06111b"))
 
         # Deep camera vignette with a subtle technical grid.
-        bg = QLinearGradientCompat(0, 0, self.width(), self.height(), "#0b202d", "#07121d")
+        bg = QLinearGradientCompat(
+            0, 0, self.width(), self.height(), "#0b202d", "#07121d"
+        )
         p.fillRect(rect, bg)
         p.setPen(QPen(QColor(68, 183, 205, 18), 1))
         for x in range(0, self.width(), 36):
@@ -294,7 +369,9 @@ class FaceViewport(QWidget):
         margin = 18
         p.setPen(QPen(QColor("#284957"), 1))
         p.drawRect(rect.adjusted(margin, margin, -margin, -margin))
-        self._corner(p, QRectF(12, 12, self.width() - 24, self.height() - 24), QColor(CYAN), 24)
+        self._corner(
+            p, QRectF(12, 12, self.width() - 24, self.height() - 24), QColor(CYAN), 24
+        )
 
         # Face and acquisition frame.
         scale = min((self.width() - 150) / 460, (self.height() - 110) / 520)
@@ -320,8 +397,11 @@ class FaceViewport(QWidget):
         p.setPen(QPen(QColor(MINT), 1))
         p.drawRect(tag)
         p.setPen(QColor(MINT))
-        p.drawText(tag.adjusted(8, 0, -5, 0), Qt.AlignmentFlag.AlignVCenter,
-                   f"LOCK  {self.confidence:02d}%")
+        p.drawText(
+            tag.adjusted(8, 0, -5, 0),
+            Qt.AlignmentFlag.AlignVCenter,
+            f"LOCK  {self.confidence:02d}%",
+        )
 
         # Corner metadata, scale ticks and center reticle.
         p.setPen(QPen(QColor("#4e8190"), 1))
@@ -348,14 +428,23 @@ class FaceViewport(QWidget):
         p.fillRect(footer, QColor(3, 13, 21, 220))
         p.setPen(QColor("#91aebd"))
         p.setFont(_font(8, QFont.Weight.Bold, "DejaVu Sans Mono"))
-        p.drawText(footer.adjusted(10, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter,
-                   "SOURCE  /  SYNTHETIC CAMERA")
+        p.drawText(
+            footer.adjusted(10, 0, 0, 0),
+            Qt.AlignmentFlag.AlignVCenter,
+            "SOURCE  /  SYNTHETIC CAMERA",
+        )
         p.setPen(QColor(MINT))
-        p.drawText(footer.adjusted(footer.width() * 0.43, 0, 0, 0),
-                   Qt.AlignmentFlag.AlignVCenter, "TRACK  " + self.track_state)
+        p.drawText(
+            footer.adjusted(footer.width() * 0.43, 0, 0, 0),
+            Qt.AlignmentFlag.AlignVCenter,
+            "TRACK  " + self.track_state,
+        )
         p.setPen(QColor("#91aebd"))
-        p.drawText(footer.adjusted(footer.width() * 0.73, 0, -8, 0),
-                   Qt.AlignmentFlag.AlignVCenter, "30 FPS  •  DEMO")
+        p.drawText(
+            footer.adjusted(footer.width() * 0.73, 0, -8, 0),
+            Qt.AlignmentFlag.AlignVCenter,
+            "30 FPS  •  DEMO",
+        )
         p.end()
 
     @staticmethod
@@ -370,6 +459,7 @@ class FaceViewport(QWidget):
 class QRadialGradientCompat:
     def __new__(cls, cx, cy, radius):
         from PySide6.QtGui import QRadialGradient
+
         return QRadialGradient(QPointF(cx, cy), radius)
 
 
@@ -383,4 +473,5 @@ class QLinearGradientCompat:
     @staticmethod
     def _create(x1, y1, x2, y2):
         from PySide6.QtGui import QLinearGradient
+
         return QLinearGradient(x1, y1, x2, y2)
