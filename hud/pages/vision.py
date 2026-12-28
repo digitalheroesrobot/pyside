@@ -480,11 +480,26 @@ class VisionPage(QWidget):
 
         if self.enrollment_name:
             if len(observations) == 1:
-                self.enrollment_samples.append(observations[0]["embedding"])
-                count = len(self.enrollment_samples)
-                self.enrollment_status.setText(
-                    f"CAPTURING CONSENTED FACE TEMPLATE  /  {count:02d} OF {self.enrollment_target}"
+                candidate = observations[0]
+                _, _, width, height = candidate["bbox"]
+                quality_ok = (
+                    candidate["detection"] >= 0.85
+                    and width >= 100
+                    and height >= 100
                 )
+                now = time.monotonic()
+                if quality_ok and now - self.last_enrollment_sample_at >= 0.20:
+                    self.enrollment_samples.append(candidate["embedding"])
+                    self.last_enrollment_sample_at = now
+                count = len(self.enrollment_samples)
+                if not quality_ok:
+                    message = "MOVE CLOSER / CENTER FACE / IMPROVE LIGHTING"
+                else:
+                    message = (
+                        f"CAPTURING CONSENTED TEMPLATE  /  "
+                        f"{count:02d} OF {self.enrollment_target}"
+                    )
+                self.enrollment_status.setText(message)
                 if count >= self.enrollment_target:
                     self._complete_enrollment()
             elif len(observations) > 1:
