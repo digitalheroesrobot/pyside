@@ -70,36 +70,97 @@ try{
   loader.load(modelUrl,gltf=>{
     human=gltf.scene;
     human.updateMatrixWorld(true);
-    const box=new THREE.Box3().setFromObject(human);
-    const size=box.getSize(new THREE.Vector3());
-    const center=box.getCenter(new THREE.Vector3());
-    const meshStats={meshes:0,skinned:0};
-    human.traverse(o=>{if(o.isMesh){meshStats.meshes++;if(o.isSkinnedMesh)meshStats.skinned++;}});
-    if(meshStats.meshes===0){fail('GLB LOADED BUT CONTAINS NO MESH',new Error(JSON.stringify(meshStats)));return;}
-    const maxDimension=Math.max(size.x,size.y,size.z,.01);
-    const scale=2.7/maxDimension;
+    const sourceBox=new THREE.Box3().setFromObject(human);
+    const sourceSize=sourceBox.getSize(new THREE.Vector3());
+    const sourceCenter=sourceBox.getCenter(new THREE.Vector3());
+    const maxDimension=Math.max(sourceSize.x,sourceSize.y,sourceSize.z,0.001);
+    const scale=2.65/maxDimension;
+
+    // Normalize the complete model around its geometric center before placement.
     human.scale.setScalar(scale);
-    human.position.set(-center.x*scale,-center.y*scale,-center.z*scale);
-    const cyan=new THREE.MeshBasicMaterial({color:0x31e9f3,wireframe:true,transparent:true,opacity:.86,depthWrite:false,side:THREE.DoubleSide});
-    human.traverse(o=>{
-      if(o.isMesh){
-        o.visible=true;
-        o.material=Array.isArray(o.material)?o.material.map(()=>cyan.clone()):cyan.clone();
-      }
+    human.position.set(
+      -sourceCenter.x*scale,
+      -sourceCenter.y*scale,
+      -sourceCenter.z*scale
+    );
+    human.updateMatrixWorld(true);
+
+    let meshCount=0,skinnedCount=0,vertexCount=0;
+    const solidMaterial=new THREE.MeshBasicMaterial({
+      color:0x16cbdc,
+      transparent:true,
+      opacity:0.24,
+      side:THREE.DoubleSide,
+      depthWrite:false,
+      toneMapped:false
     });
+    const wireMaterial=new THREE.MeshBasicMaterial({
+      color:0x8effff,
+      wireframe:true,
+      transparent:true,
+      opacity:0.95,
+      side:THREE.DoubleSide,
+      depthTest:false,
+      depthWrite:false,
+      toneMapped:false
+    });
+    human.traverse(o=>{
+      if(!o.isMesh)return;
+      meshCount++;
+      if(o.isSkinnedMesh)skinnedCount++;
+      if(o.geometry && o.geometry.attributes.position)vertexCount+=o.geometry.attributes.position.count;
+      o.visible=true;
+      o.material=solidMaterial.clone();
+      o.renderOrder=5;
+      const wire=new THREE.Mesh(o.geometry,wireMaterial.clone());
+      wire.name='AEROS_HOLOGRAM_WIREFRAME';
+      wire.frustumCulled=false;
+      wire.renderOrder=10;
+      // Parent the overlay to the original mesh so skinned transforms are shared.
+      o.add(wire);
+    });
+    if(meshCount===0){
+      fail('GLB LOADED BUT CONTAINS NO VISIBLE MESH',new Error('No THREE.Mesh objects found in gltf.scene'));
+      return;
+    }
+
     subject.add(human);
     human.updateMatrixWorld(true);
-    const fitted=new THREE.Box3().setFromObject(human);
-    baseHumanY=-1.20-fitted.min.y;
-    human.position.y=baseHumanY;
-    const fitDistance=(2.7/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))))*1.35;
-    camera.position.set(fitDistance*.12,fitDistance*.10,fitDistance);
-    camera.lookAt(0,0,0);
-    document.getElementById('loading').style.display='none';
+    const fittedBox=new THREE.Box3().setFromObject(human);
+    const fittedSize=fittedBox.getSize(new THREE.Vector3());
+    const fittedCenter=fittedBox.getCenter(new THREE.Vector3());
+    const sphere=fittedBox.getBoundingSphere(new THREE.Sphere());
+    // Keep the complete body visible, including on portrait-shaped widget layouts.
+    const aspect=Math.max(0.25,stage.clientWidth/Math.max(1,stage.clientHeight));
+    const verticalHalfFov=THREE.MathUtils.degToRad(camera.fov*0.5);
+    const horizontalHalfFov=Math.atan(Math.tan(verticalHalfFov)*aspect);
+    const limitingHalfFov=Math.max(0.05,Math.min(verticalHalfFov,horizontalHalfFov));
+    const distance=Math.max(3.8,sphere.radius/Math.sin(limitingHalfFov)*1.28);
+    camera.position.set(fittedCenter.x,distance*0.06,fittedCenter.z+distance);
+    camera.lookAt(fittedCenter);
+    camera.near=Math.max(0.01,distance/100);
+    camera.far=distance*20;
+    camera.updateProjectionMatrix();
+
+    // Place the scan platform just below the normalized human model.
+    const floorY=fittedBox.min.y-0.08;
+    rings.forEach(r=>r.position.y=floorY);
+    disc.position.y=floorY-0.015;
+    grid.position.y=floorY-0.01;
+    scan.position.y=floorY+0.04;
+    baseHumanY=human.position.y;
+
+    loading.style.display='none';
     state.textContent='3D HUMAN MODEL / LOADED';
     readouts.innerHTML='SUBJECT MESH  /  ONLINE<br>OPTICAL SCAN  /  ACTIVE<br>IDENTITY LINK  /  LOCAL';
-    document.getElementById('diagnostic').textContent='GLB LOAD SUCCESS\\nMeshes: '+meshStats.meshes+' / Skinned: '+meshStats.skinned+'\\nBounds: '+size.x.toFixed(3)+' × '+size.y.toFixed(3)+' × '+size.z.toFixed(3)+'\\nURL: '+modelUrl;
-    console.info('[AEROS hologram] Model loaded',modelUrl,'dimensions',size,'meshStats',meshStats);
+    document.getElementById('diagnostic').textContent=
+      'MODEL VISIBLE / RENDER PIPELINE READY\\n'+
+      'Meshes: '+meshCount+' / Skinned: '+skinnedCount+' / Vertices: '+vertexCount+'\\n'+
+      'Bounds: '+fittedSize.x.toFixed(3)+' × '+fittedSize.y.toFixed(3)+' × '+fittedSize.z.toFixed(3)+'\\n'+
+      'Camera distance: '+distance.toFixed(2)+' / Aspect: '+aspect.toFixed(2);
+    console.info('[AEROS hologram] Visible model configured',{
+      meshCount,skinnedCount,vertexCount,size:fittedSize,distance,aspect
+    });
   },event=>{
     if(event.total>0)loading.textContent='LOADING HUMAN MODEL  /  '+Math.round(event.loaded/event.total*100)+'%';
   },error=>{
@@ -116,7 +177,7 @@ try{
     const t=clock.getElapsedTime();
     if(human){human.rotation.y=Math.sin(t*.22)*.07;human.position.y=baseHumanY+Math.sin(t*1.1)*.012;}
     rings.forEach((r,i)=>{r.rotation.z=t*(i%2?-.10:.08);r.material.opacity=.55+.25*Math.sin(t*2+i);});
-    scan.position.y=-1.17+((t*.48)%1.95);
+    scan.position.y=(rings[0]?.position.y ?? -1.2)+0.05+((t*.48)%1.35);
     renderer.render(scene,camera);
   }
   resize();frame();
