@@ -90,7 +90,6 @@ class FaceCameraView(QWidget):
         self.observations = []
         self.scan_enabled = True
         self.landmarks_enabled = True
-        self.show_landmarks = False
         self.status = "WAITING FOR CAMERA"
         self.fps = 0.0
         self.scan_phase = 0
