@@ -237,7 +237,9 @@ class VisionPage(QWidget):
         self.portrait = QLabel("NO STORED PORTRAIT")
         self.portrait.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.portrait.setFixedSize(188, 188)
-        self.portrait.setStyleSheet("color:#7194a3;background:#06131d;border:1px solid #2c6570;font-family:'DejaVu Sans Mono';font-size:8px;font-weight:800;")
+        self.portrait.setStyleSheet(
+            "color:#7194a3;background:#06131d;border:1px solid #2c6570;font-family:'DejaVu Sans Mono';font-size:8px;font-weight:800;"
+        )
         right_layout.addWidget(self.portrait, 0, Qt.AlignmentFlag.AlignLeft)
         self.identity_state = self._pill("SEARCHING", "#7f9baa")
         right_layout.addWidget(self.identity_state, 0, Qt.AlignmentFlag.AlignLeft)
@@ -386,7 +388,13 @@ class VisionPage(QWidget):
             self.portrait.setText("PORTRAIT UNAVAILABLE")
             return
         self.portrait.setText("")
-        self.portrait.setPixmap(pixmap.scaled(self.portrait.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        self.portrait.setPixmap(
+            pixmap.scaled(
+                self.portrait.size(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
 
     def start_camera(self):
         if self.worker and self.worker.isRunning():
@@ -563,7 +571,12 @@ class VisionPage(QWidget):
                 sum(sample[index] for sample in self.enrollment_samples) / sample_count
                 for index in range(dimensions)
             ]
-            self.store.enroll(self.enrollment_name, average, self.enrollment_consent, portrait_jpeg=self.enrollment_photo)
+            self.store.enroll(
+                self.enrollment_name,
+                average,
+                self.enrollment_consent,
+                portrait_jpeg=self.enrollment_photo,
+            )
             enrolled_name = self.enrollment_name
             self.templates = self.store.templates()
             self.refresh_subjects()

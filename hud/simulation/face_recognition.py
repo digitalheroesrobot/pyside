@@ -84,7 +84,10 @@ class FaceIdentityStore:
 
     def portrait(self, identity_id):
         with self._connect() as db:
-            row = db.execute("SELECT portrait_jpeg FROM identities WHERE identity_id = ?", (int(identity_id),)).fetchone()
+            row = db.execute(
+                "SELECT portrait_jpeg FROM identities WHERE identity_id = ?",
+                (int(identity_id),),
+            ).fetchone()
         return bytes(row["portrait_jpeg"]) if row and row["portrait_jpeg"] else None
 
     def templates(self):
