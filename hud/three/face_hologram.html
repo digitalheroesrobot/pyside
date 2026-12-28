@@ -6,66 +6,113 @@
 *{box-sizing:border-box}html,body,#stage{margin:0;width:100%;height:100%;overflow:hidden;background:#04121b}
 #stage{position:relative;background:radial-gradient(ellipse at 50% 53%,#0b3947 0%,#061c29 42%,#031019 78%)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#top{position:absolute;left:22px;top:18px;color:#63e9e6;font:800 10px 'DejaVu Sans Mono',monospace;letter-spacing:2px}
-#state{position:absolute;right:22px;top:18px;color:#82b9c4;font:9px 'DejaVu Sans Mono',monospace;letter-spacing:1px}
-#readouts{position:absolute;right:22px;bottom:25px;color:#64d9df;font:9px 'DejaVu Sans Mono',monospace;line-height:2;text-align:right}
-#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#69eee9;font:800 11px 'DejaVu Sans Mono',monospace;letter-spacing:2px;background:#04121b99}
-#corners{position:absolute;inset:12px;border:1px solid #1a5260;pointer-events:none}
+#top{position:absolute;left:22px;top:18px;color:#63e9e6;font:800 10px 'DejaVu Sans Mono',monospace;letter-spacing:2px;z-index:2}
+#state{position:absolute;right:22px;top:18px;color:#82b9c4;font:9px 'DejaVu Sans Mono',monospace;letter-spacing:1px;z-index:2}
+#readouts{position:absolute;right:22px;bottom:25px;color:#64d9df;font:9px 'DejaVu Sans Mono',monospace;line-height:2;text-align:right;z-index:2}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#69eee9;font:800 11px 'DejaVu Sans Mono',monospace;letter-spacing:2px;background:#04121bcc;z-index:3;text-align:center;padding:24px}
+#corners{position:absolute;inset:12px;border:1px solid #1a5260;pointer-events:none;z-index:2}
 #corners:before,#corners:after{content:'';position:absolute;left:0;right:0;height:1px;background:#1a5260}
 #corners:before{top:33px}#corners:after{bottom:33px}
-</style></head>
-<body><div id="stage"><div id="top">AEROS // BIOMETRIC HOLOGRAM</div><div id="state">3D SUBJECT MODEL / LIVE CAMERA OVERLAY</div><div id="readouts">SUBJECT MESH  /  ACTIVE<br>OPTICAL SCAN  /  STANDBY<br>IDENTITY LINK  /  LOCAL</div><div id="loading">INITIALIZING HUMAN HOLOGRAM…</div><div id="corners"></div></div>
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage">
+<div id="top">AEROS // BIOMETRIC HOLOGRAM</div>
+<div id="state">3D SUBJECT MODEL / INITIALIZING</div>
+<div id="readouts">SUBJECT MESH  /  LOADING<br>OPTICAL SCAN  /  STANDBY<br>IDENTITY LINK  /  LOCAL</div>
+<div id="loading">LOADING THREE.JS ENGINE…</div><div id="corners"></div>
+</div>
 <script type="module">
-import * as THREE from './three.module.min.js';
-import { GLTFLoader } from './GLTFLoader.js';
-const stage=document.getElementById('stage');
-const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(32,1,.01,100);
-camera.position.set(0,0.35,5.4);camera.lookAt(0,0.05,0);
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
-renderer.setSize(stage.clientWidth,stage.clientHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;
-stage.insertBefore(renderer.domElement,stage.firstChild);
-scene.add(new THREE.HemisphereLight(0x8dfaff,0x06212c,2.1));
-const key=new THREE.DirectionalLight(0x6dfcff,2.5);key.position.set(2,4,4);scene.add(key);
-const rim=new THREE.PointLight(0x00aaff,38,8);rim.position.set(-2,1.5,-1);scene.add(rim);
-const fill=new THREE.PointLight(0x00ffe0,28,7);fill.position.set(2,1,2);scene.add(fill);
-const subject=new THREE.Group();scene.add(subject);
-const cyan=new THREE.MeshBasicMaterial({color:0x31e9f3,wireframe:true,transparent:true,opacity:.78});
-const loader=new GLTFLoader();
-let human=null,clock=new THREE.Clock();
-const rings=[];
-for(let i=0;i<4;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.02+i*.13,.008,6,120),new THREE.MeshBasicMaterial({color:i%2?0x087caa:0x21e7ee,transparent:true,opacity:.8-i*.12}));ring.rotation.x=Math.PI/2;ring.position.y=-1.28+i*.008;subject.add(ring);rings.push(ring)}
-const disc=new THREE.Mesh(new THREE.CircleGeometry(1.35,96),new THREE.MeshBasicMaterial({color:0x00a9bd,transparent:true,opacity:.08,side:THREE.DoubleSide}));disc.rotation.x=-Math.PI/2;disc.position.y=-1.30;subject.add(disc);
-const grid=new THREE.GridHelper(3.1,32,0x1a9aa8,0x10505f);grid.position.y=-1.29;grid.material.transparent=true;grid.material.opacity=.32;subject.add(grid);
-const scan=new THREE.Mesh(new THREE.PlaneGeometry(2.3,.012),new THREE.MeshBasicMaterial({color:0x79ffff,transparent:true,opacity:.7,side:THREE.DoubleSide}));scan.position.set(0,-1.15,0);subject.add(scan);
-const modelUrl=new URL('../../models/human/male-base-mesh-t-pose.glb',import.meta.url).href;
-loader.load(modelUrl,g=>{
- human=g.scene;
- human.updateMatrixWorld(true);
- const box=new THREE.Box3().setFromObject(human);
- const size=box.getSize(new THREE.Vector3());
- const center=box.getCenter(new THREE.Vector3());
- const maxDimension=Math.max(size.x,size.y,size.z,.01);
- const scale=2.48/maxDimension;
- human.scale.setScalar(scale);
- human.position.set(-center.x*scale,-center.y*scale,-center.z*scale);
- human.traverse(o=>{if(o.isMesh){o.visible=true;o.material=Array.isArray(o.material)?o.material.map(()=>cyan.clone()):cyan.clone();if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{m.wireframe=true;m.transparent=true;m.opacity=.88;m.depthWrite=false;m.side=THREE.DoubleSide})}}});
- subject.add(human);
- const finalBox=new THREE.Box3().setFromObject(human);
- const floorY=finalBox.min.y;
- human.position.y-=floorY+1.25;
- document.getElementById('loading').style.display='none';
- document.getElementById('state').textContent='3D HUMAN MODEL / LOADED';
- console.info('Human hologram loaded',modelUrl,size);
-},undefined,e=>{
- const loading=document.getElementById('loading');
- loading.textContent='3D MODEL LOAD FAILED — CHECK LOCAL FILE ACCESS';
- loading.style.background='#04121b';loading.style.color='#ffbd78';
- console.error('Human hologram load failed',modelUrl,e);
-});
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}
-new ResizeObserver(resize).observe(stage);
-function frame(){requestAnimationFrame(frame);const t=clock.getElapsedTime();if(human){human.rotation.y=Math.sin(t*.22)*.07;human.position.y=1.30+Math.sin(t*1.1)*.012}rings.forEach((r,i)=>{r.rotation.z=t*(i%2?-.10:.08);r.material.opacity=.55+.25*Math.sin(t*2+i)});scan.position.y=-1.18+((t*.48)%2.35);renderer.render(scene,camera)}
-frame();
-</script></body></html>
+const loading=document.getElementById('loading');
+const state=document.getElementById('state');
+const readouts=document.getElementById('readouts');
+function fail(message,error){
+  loading.style.display='flex';loading.style.background='#04121bf2';
+  loading.style.color='#ffbd78';loading.textContent=message;
+  state.textContent='3D RENDERER / ERROR';
+  console.error('[AEROS hologram]',message,error||'');
+}
+window.addEventListener('error',e=>console.error('[AEROS hologram window error]',e.message,e.filename,e.lineno));
+window.addEventListener('unhandledrejection',e=>console.error('[AEROS hologram promise error]',e.reason));
+try{
+  const THREE=await import('three');
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+  const stage=document.getElementById('stage');
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(36,1,.01,100);
+  camera.position.set(0,.12,5.2);camera.lookAt(0,-.03,0);
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+  renderer.setSize(stage.clientWidth,stage.clientHeight);
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  stage.insertBefore(renderer.domElement,stage.firstChild);
+  scene.add(new THREE.HemisphereLight(0x8dfaff,0x06212c,2.1));
+  const key=new THREE.DirectionalLight(0x6dfcff,2.5);key.position.set(2,4,4);scene.add(key);
+  const rim=new THREE.PointLight(0x00aaff,38,8);rim.position.set(-2,1.5,-1);scene.add(rim);
+  const fill=new THREE.PointLight(0x00ffe0,28,7);fill.position.set(2,1,2);scene.add(fill);
+  const subject=new THREE.Group();scene.add(subject);
+  const rings=[];
+  for(let i=0;i<4;i++){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.02+i*.13,.008,6,120),new THREE.MeshBasicMaterial({color:i%2?0x087caa:0x21e7ee,transparent:true,opacity:.8-i*.12}));
+    ring.rotation.x=Math.PI/2;ring.position.y=-1.22+i*.008;subject.add(ring);rings.push(ring);
+  }
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(1.35,96),new THREE.MeshBasicMaterial({color:0x00a9bd,transparent:true,opacity:.08,side:THREE.DoubleSide}));
+  disc.rotation.x=-Math.PI/2;disc.position.y=-1.24;subject.add(disc);
+  const grid=new THREE.GridHelper(3.1,32,0x1a9aa8,0x10505f);grid.position.y=-1.23;grid.material.transparent=true;grid.material.opacity=.32;subject.add(grid);
+  const scan=new THREE.Mesh(new THREE.PlaneGeometry(2.3,.012),new THREE.MeshBasicMaterial({color:0x79ffff,transparent:true,opacity:.7,side:THREE.DoubleSide}));
+  scan.position.set(0,-1.15,0);subject.add(scan);
+  const modelUrl=new URL('../../models/human/male-base-mesh-t-pose.glb',window.location.href).href;
+  const loader=new GLTFLoader();
+  let human=null,baseHumanY=0;
+  loader.load(modelUrl,gltf=>{
+    human=gltf.scene;
+    human.updateMatrixWorld(true);
+    const box=new THREE.Box3().setFromObject(human);
+    const size=box.getSize(new THREE.Vector3());
+    const center=box.getCenter(new THREE.Vector3());
+    const maxDimension=Math.max(size.x,size.y,size.z,.01);
+    const scale=2.42/maxDimension;
+    human.scale.setScalar(scale);
+    human.position.set(-center.x*scale,-center.y*scale,-center.z*scale);
+    const cyan=new THREE.MeshBasicMaterial({color:0x31e9f3,wireframe:true,transparent:true,opacity:.86,depthWrite:false,side:THREE.DoubleSide});
+    human.traverse(o=>{
+      if(o.isMesh){
+        o.visible=true;
+        o.material=Array.isArray(o.material)?o.material.map(()=>cyan.clone()):cyan.clone();
+      }
+    });
+    subject.add(human);
+    human.updateMatrixWorld(true);
+    const fitted=new THREE.Box3().setFromObject(human);
+    baseHumanY=-1.20-fitted.min.y;
+    human.position.y=baseHumanY;
+    document.getElementById('loading').style.display='none';
+    state.textContent='3D HUMAN MODEL / LOADED';
+    readouts.innerHTML='SUBJECT MESH  /  ONLINE<br>OPTICAL SCAN  /  ACTIVE<br>IDENTITY LINK  /  LOCAL';
+    console.info('[AEROS hologram] Model loaded',modelUrl,'dimensions',size);
+  },event=>{
+    if(event.total>0)loading.textContent='LOADING HUMAN MODEL  /  '+Math.round(event.loaded/event.total*100)+'%';
+  },error=>{
+    fail('3D MODEL LOAD FAILED<br>'+modelUrl+'<br>Open the application log for details.',error);
+  });
+  function resize(){
+    const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  }
+  if(window.ResizeObserver)new ResizeObserver(resize).observe(stage);else window.addEventListener('resize',resize);
+  const clock=new THREE.Clock();
+  function frame(){
+    requestAnimationFrame(frame);
+    const t=clock.getElapsedTime();
+    if(human){human.rotation.y=Math.sin(t*.22)*.07;human.position.y=baseHumanY+Math.sin(t*1.1)*.012;}
+    rings.forEach((r,i)=>{r.rotation.z=t*(i%2?-.10:.08);r.material.opacity=.55+.25*Math.sin(t*2+i);});
+    scan.position.y=-1.17+((t*.48)%1.95);
+    renderer.render(scene,camera);
+  }
+  resize();frame();
+}catch(error){fail('3D ENGINE INITIALIZATION FAILED<br>'+String(error),error);}
+</script>
+</body></html>
