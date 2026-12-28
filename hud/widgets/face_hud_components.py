@@ -1,12 +1,10 @@
 """Reusable face-analysis HUD components for the Vision workspace."""
 
-from math import cos, pi, sin
+from math import sin
 from PySide6.QtCore import Qt, QPointF, QRectF, QSize
 from PySide6.QtGui import (
     QColor,
-    QBrush,
     QFont,
-    QLinearGradient,
     QPainter,
     QPainterPath,
     QPen,
@@ -14,7 +12,6 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QFrame,
     QLabel,
-    QProgressBar,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -472,6 +469,6 @@ class QLinearGradientCompat:
 
     @staticmethod
     def _create(x1, y1, x2, y2):
-        from PySide6.QtGui import QLinearGradient
+        from PySide6.QtGui import QLinearGradient as LinearGradient
 
-        return QLinearGradient(x1, y1, x2, y2)
+        return LinearGradient(x1, y1, x2, y2)
