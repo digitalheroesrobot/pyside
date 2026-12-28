@@ -2,3 +2,5 @@ venv/
 *.pyc
 __pycache__/
 hud/models/terrain/*
+# Downloaded face detection and recognition model weights
+models/face/*.onnx
