@@ -40,6 +40,7 @@ class VisionPage(QWidget):
         self.templates = self.store.templates()
         self.worker = None
         self.enrollment_name = None
+        self.enrollment_consent = None
         self.enrollment_samples = []
         self.enrollment_target = 24
         self.last_enrollment_sample_at = 0.0
@@ -497,17 +498,18 @@ class VisionPage(QWidget):
         if not self.worker or not self.worker.isRunning():
             return
         dialog = FaceEnrollmentDialog(self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
+        if dialog.exec() != FaceEnrollmentDialog.DialogCode.Accepted:
             return
-        name, consented = dialog.values()
-        if not name or not consented:
+        name, consent_record = dialog.values()
+        if not name or not consent_record or consent_record.get("granted") is not True:
             QMessageBox.information(
                 self,
                 "Enrollment not started",
-                "A name and explicit consent confirmation are required.",
+                "The enrolled person must provide explicit consent.",
             )
             return
         self.enrollment_name = name
+        self.enrollment_consent = consent_record
         self.enrollment_samples = []
         self.last_enrollment_sample_at = 0.0
         self.enrollment_status.setText(
@@ -523,7 +525,9 @@ class VisionPage(QWidget):
                 sum(sample[index] for sample in self.enrollment_samples) / sample_count
                 for index in range(dimensions)
             ]
-            self.store.enroll(self.enrollment_name, average, consented=True)
+            self.store.enroll(
+                self.enrollment_name, average, self.enrollment_consent
+            )
             enrolled_name = self.enrollment_name
             self.templates = self.store.templates()
             self.refresh_subjects()
@@ -534,6 +538,7 @@ class VisionPage(QWidget):
             self.enrollment_status.setText("ENROLLMENT FAILED")
         finally:
             self.enrollment_name = None
+            self.enrollment_consent = None
             self.enrollment_samples = []
 
     def subject_selected(self, current, previous):
