@@ -1,7 +1,7 @@
 """Local camera face detection and opt-in face-template recognition.
 
 Uses OpenCV YuNet for detection and SFace for embeddings. Only numerical
-templates are stored; camera frames are never written to disk.
+templates and consented cropped face portraits are stored; full camera frames are never written to disk.
 """
 
 import json
@@ -52,6 +52,7 @@ class FaceIdentityStore:
                     consented_at REAL NOT NULL,
                     consent_version TEXT NOT NULL DEFAULT '1.0',
                     consent_statement TEXT NOT NULL DEFAULT '',
+                    portrait_jpeg BLOB,
                     updated_at REAL NOT NULL
                 )
                 """
@@ -70,14 +71,21 @@ class FaceIdentityStore:
                     "ALTER TABLE identities ADD COLUMN consent_statement "
                     "TEXT NOT NULL DEFAULT ''"
                 )
+            if "portrait_jpeg" not in columns:
+                db.execute("ALTER TABLE identities ADD COLUMN portrait_jpeg BLOB")
 
     def list_identities(self):
         with self._connect() as db:
             rows = db.execute(
-                "SELECT identity_id, display_name, updated_at FROM identities "
+                "SELECT identity_id, display_name, updated_at, portrait_jpeg IS NOT NULL AS has_portrait FROM identities "
                 "ORDER BY display_name"
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def portrait(self, identity_id):
+        with self._connect() as db:
+            row = db.execute("SELECT portrait_jpeg FROM identities WHERE identity_id = ?", (int(identity_id),)).fetchone()
+        return bytes(row["portrait_jpeg"]) if row and row["portrait_jpeg"] else None
 
     def templates(self):
         with self._connect() as db:
@@ -93,7 +101,7 @@ class FaceIdentityStore:
             for row in rows
         ]
 
-    def enroll(self, display_name, embedding, consent_record):
+    def enroll(self, display_name, embedding, consent_record, portrait_jpeg=None):
         name = " ".join(display_name.split())
         if (
             not isinstance(consent_record, dict)
@@ -114,14 +122,15 @@ class FaceIdentityStore:
                 """
                 INSERT INTO identities(
                     display_name, embedding_json, consented_at,
-                    consent_version, consent_statement, updated_at
+                    consent_version, consent_statement, portrait_jpeg, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(display_name) DO UPDATE SET
                     embedding_json=excluded.embedding_json,
                     consented_at=excluded.consented_at,
                     consent_version=excluded.consent_version,
                     consent_statement=excluded.consent_statement,
+                    portrait_jpeg=COALESCE(excluded.portrait_jpeg, identities.portrait_jpeg),
                     updated_at=excluded.updated_at
                 """,
                 (
@@ -130,6 +139,7 @@ class FaceIdentityStore:
                     consented_at,
                     consent_version,
                     consent_statement,
+                    sqlite3.Binary(portrait_jpeg) if portrait_jpeg else None,
                     now,
                 ),
             )
