@@ -525,9 +525,7 @@ class VisionPage(QWidget):
                 sum(sample[index] for sample in self.enrollment_samples) / sample_count
                 for index in range(dimensions)
             ]
-            self.store.enroll(
-                self.enrollment_name, average, self.enrollment_consent
-            )
+            self.store.enroll(self.enrollment_name, average, self.enrollment_consent)
             enrolled_name = self.enrollment_name
             self.templates = self.store.templates()
             self.refresh_subjects()

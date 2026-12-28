@@ -95,7 +95,10 @@ class FaceIdentityStore:
 
     def enroll(self, display_name, embedding, consent_record):
         name = " ".join(display_name.split())
-        if not isinstance(consent_record, dict) or consent_record.get("granted") is not True:
+        if (
+            not isinstance(consent_record, dict)
+            or consent_record.get("granted") is not True
+        ):
             raise ValueError("The enrolled person must explicitly grant consent.")
         consented_at = float(consent_record.get("consented_at", 0))
         consent_version = str(consent_record.get("consent_version", "")).strip()
