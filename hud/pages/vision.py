@@ -521,8 +521,12 @@ class VisionPage(QWidget):
 
     def _complete_enrollment(self):
         try:
-            import numpy as np
-            average = np.mean(np.stack(self.enrollment_samples), axis=0)
+            sample_count = len(self.enrollment_samples)
+            dimensions = len(self.enrollment_samples[0])
+            average = [
+                sum(sample[index] for sample in self.enrollment_samples) / sample_count
+                for index in range(dimensions)
+            ]
             self.store.enroll(self.enrollment_name, average, consented=True)
             enrolled_name = self.enrollment_name
             self.templates = self.store.templates()
