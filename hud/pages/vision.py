@@ -1,378 +1,556 @@
-"""Interactive synthetic vision console. No sensor or flight-control access."""
+"""Modern face recognition and tracking HUD workspace.
 
-from math import sin, cos, pi
-from PySide6.QtCore import Qt, QPointF, QRectF, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPen, QFont, QLinearGradient, QPolygonF
+The current visual feed is intentionally synthetic. It does not claim to perform
+biometric identification or to connect to a physical camera.
+"""
+
+from math import sin
+from PySide6.QtCore import Qt, QPointF, QTimer, Signal
+from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
-    QWidget,
-    QLabel,
-    QVBoxLayout,
-    QHBoxLayout,
-    QPushButton,
     QButtonGroup,
     QComboBox,
-    QSlider,
-    QListWidget,
     QFrame,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
 )
 
-CYAN = "#59efdb"
-AMBER = "#ffbf67"
-MODES = ("FACE RECOGNITION", "OBJECT RECOGNITION", "TARGET TRACKING", "TARGET SEARCH")
-# Demo ID, class, simulated score, scene origin
-OBJECTS = [
-    ("V-01", "Truck", 98, 230, 235),
-    ("C-02", "Container", 94, 635, 140),
-    ("V-03", "Truck", 89, 590, 395),
-    ("C-04", "Container", 83, 156, 425),
-    ("D-05", "Drone", 76, 410, 120),
+from hud.widgets.face_hud_components import (
+    AMBER,
+    CYAN,
+    MINT,
+    ConfidenceBar,
+    FaceViewport,
+    HudMetric,
+    StatusPill,
+)
+
+
+MODES = (
+    "FACE DETECTION",
+    "IDENTITY MATCH",
+    "LIVE TRACKING",
+    "SUBJECT SEARCH",
+)
+
+# Demo subjects are explicitly marked as synthetic/enrollment examples.
+FACES = [
+    ("F-001", "SUBJECT ALPHA", 98, "ENROLLED", "ACTIVE"),
+    ("F-002", "SUBJECT BRAVO", 93, "ENROLLED", "ACTIVE"),
+    ("F-003", "UNKNOWN SUBJECT", 71, "UNENROLLED", "REVIEW"),
+    ("F-004", "SUBJECT DELTA", 86, "ENROLLED", "RECENT"),
 ]
-FACES = [("F-01", "Sample A", 97, 400, 260), ("F-02", "Sample B", 86, 400, 260)]
 
 
-def position(item, t):
-    key, kind, _, x, y = item
-    if kind == "Truck":
-        x += 140 * sin(t * 0.45 + (pi if key == "V-03" else 0))
-    if kind == "Drone":
-        x += 95 * cos(t)
-        y += 55 * sin(t)
-    return QPointF(x, y)
-
-
-def brackets(p, r, color):
-    p.setPen(QPen(QColor(color), 2))
-    for x, dx in [(r.left(), 15), (r.right(), -15)]:
-        for y, dy in [(r.top(), 15), (r.bottom(), -15)]:
-            p.drawPolyline(
-                QPolygonF([QPointF(x + dx, y), QPointF(x, y), QPointF(x, y + dy)])
-            )
-
-
-class Monitor(QWidget):
+class Monitor(FaceViewport):
     picked = Signal(str)
 
     def __init__(self):
         super().__init__()
-        self.setMinimumSize(550, 370)
-        self.t = 0
-        self.mode = 0
         self.items = []
         self.active = None
         self.path = []
-        self.setCursor(Qt.CursorShape.CrossCursor)
-
-    def scale_factor(self):
-        return min(self.width() / 800, self.height() / 520)
 
     def mousePressEvent(self, event):
-        if not self.mode:
-            return
-        point = (
-            event.position() - QPointF(self.width() / 2, self.height() / 2)
-        ) / self.scale_factor() + QPointF(400, 260)
-        for item in reversed(self.items):
-            if (point - position(item, self.t)).manhattanLength() < 75:
-                self.picked.emit(item[0])
-                break
-
-    def portrait(self, p):
-        if not self.active:
-            return
-        p.save()
-        p.translate(400, 252)
-        width = 125 if self.active[0] == "F-01" else 109
-        # Ellipsoid mesh with tapered jaw and a raised nose.
-        for i in range(-24, 25):
-            lat = i * pi / 52
-            line = QPolygonF()
-            for j in range(-26, 27):
-                lon = j * pi / 54
-                z = cos(lat) * cos(lon)
-                x = width * cos(lat) * sin(lon) * (1 - 0.22 * max(0, sin(lat)))
-                y = 169 * sin(lat)
-                relief = max(0, 1 - abs(x) / 24) * max(0, 1 - abs(y - 28) / 62)
-                line.append(
-                    QPointF(
-                        x + sin(self.t * 0.7) * (z * 18 + relief * 22), y + relief * 10
-                    )
-                )
-            p.setPen(QColor("#327b82"))
-            p.drawPolyline(line)
-            p.setPen(QPen(QColor("#8fd7da"), 1.8))
-            p.drawPoints(line)
-        p.translate(18 * sin(self.t * 0.7), 0)
-        p.setPen(QPen(QColor(CYAN), 2))
-        for s in (-1, 1):
-            p.drawEllipse(QPointF(s * 49, -27), 23, 8)
-            p.drawEllipse(QPointF(s * 49, -27), 5, 5)
-            p.drawLine(s * 22, -46, s * 73, -54)
-        p.drawPolyline(QPolygonF([QPointF(-14, 28), QPointF(0, 35), QPointF(14, 28)]))
-        p.drawArc(-39, 55, 78, 24, 190 * 16, 160 * 16)
-        p.restore()
-        brackets(p, QRectF(246, 60, 308, 384), CYAN)
-
-    def yard(self, p):
-        p.fillRect(0, 184, 800, 266, QColor("#182e39"))
-        for y in (185, 290, 344, 448):
-            p.fillRect(0, y, 800, 2, QColor("#49606a"))
-        for x in range(0, 800, 47):
-            p.fillRect(x, 316, 24, 3, QColor("#899181"))
-        for x, y in [(35, 62), (197, 62), (540, 58), (30, 466), (525, 463)]:
-            p.fillRect(x + 8, y + 9, 144, 90, QColor("#030d18"))
-            p.fillRect(x, y, 144, 90, QColor("#284452"))
-            for j in range(6, 144, 9):
-                p.fillRect(x + j, y, 2, 90, QColor("#375865"))
-        for item in OBJECTS:
-            p.save()
-            p.translate(position(item, self.t))
-            p.setPen(QColor("#94acb2"))
-            if item[1] == "Drone":
-                for x in (-18, 18):
-                    for y in (-18, 18):
-                        p.drawLine(0, 0, x, y)
-                        p.drawEllipse(QPointF(x, y), 11, 11)
-                p.fillRect(-7, -10, 14, 20, QColor("#a9c9ca"))
-            elif item[1] == "Truck":
-                p.fillRect(-38, -12, 81, 36, QColor("#07141b"))
-                p.fillRect(-42, -18, 59, 35, QColor("#8ba4ac"))
-                p.fillRect(19, -16, 21, 31, QColor("#cb985c"))
-                p.fillRect(30, -12, 6, 24, QColor("#203540"))
-            else:
-                p.fillRect(-41, -17, 82, 34, QColor("#996446"))
-                for x in range(-37, 40, 6):
-                    p.drawLine(x, -15, x, 15)
-            p.restore()
-        if len(self.path) > 1:
-            p.setPen(QPen(QColor(AMBER), 2))
-            p.drawPolyline(QPolygonF(self.path))
-        for item in self.items:
-            pt = position(item, self.t)
-            r = QRectF(pt.x() - 52, pt.y() - 35, 104, 70)
-            color = AMBER if item == self.active else CYAN
-            brackets(p, r, color)
-            p.fillRect(QRectF(r.x(), r.y() - 20, 104, 19), QColor("#061520"))
-            p.drawText(r.topLeft() + QPointF(5, -6), f"{item[0]}   {item[2]}%")
-
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(), QColor("#081822"))
-        p.translate(self.width() / 2, self.height() / 2)
-        p.scale(self.scale_factor(), self.scale_factor())
-        p.translate(-400, -260)
-        p.setClipRect(0, 0, 800, 520)
-        p.setFont(QFont("DejaVu Sans Mono", 10))
-        if self.mode:
-            self.yard(p)
-        else:
-            self.portrait(p)
-        p.setPen(QColor(98, 189, 211, 25))
-        for x in range(0, 801, 40):
-            p.drawLine(x, 0, x, 520)
-        for y in range(0, 521, 40):
-            p.drawLine(0, y, 800, y)
-        if self.mode in (0, 3):
-            y = int(self.t * 115 % 520)
-            g = QLinearGradient(0, y - 64, 0, y)
-            g.setColorAt(0, QColor(55, 240, 211, 0))
-            g.setColorAt(1, QColor(55, 240, 211, 55))
-            p.fillRect(0, y - 64, 800, 64, g)
-            p.fillRect(0, y, 800, 1, QColor(CYAN))
-        if self.mode == 2 and self.active:
-            pt = position(self.active, self.t)
-            p.setPen(QColor(AMBER))
-            p.drawEllipse(pt, 65, 65)
-            p.drawLine(QPointF(pt.x(), 0), pt - QPointF(0, 65))
-            p.drawLine(QPointF(0, pt.y()), pt - QPointF(65, 0))
-        for y in (0, 482):
-            p.fillRect(0, y, 800, 38, QColor("#081824"))
-        brackets(p, QRectF(2, 2, 796, 516), CYAN)
-        p.drawText(20, 25, "SIM  /  " + MODES[self.mode])
-        p.drawText(657, 25, f"T + {self.t:06.1f} s")
-        p.drawText(
-            20, 507, "NO MATCH" if not self.items else f"{len(self.items):02}  MATCHES"
-        )
-        p.drawText(610, 507, "GRID   800 × 520")
-        p.end()
+        if self.active:
+            self.picked.emit(self.active[0])
+        super().mousePressEvent(event)
 
 
 class VisionPage(QWidget):
+    """Face-analysis workspace with camera canvas, subject details and event rail."""
+
     def __init__(self):
         super().__init__()
+        self.setObjectName("VisionPage")
         self.setStyleSheet("""
-        QPushButton,QComboBox,QListWidget { background:#0e2130; border:1px solid #284553;
-        padding:10px; color:#b0cbd6; font-weight:600; border-radius:4px }
-        QPushButton:hover { border-color:#59efdb }
-        QPushButton:checked,QListWidget::item:selected { background:#123d40; color:#62f4dc; border:1px solid #3ebbaa }
-        QListWidget::item { padding:10px }
-        QLabel { background:transparent; color:#95b4c5; font-weight:600 }
-        QSlider::groove:horizontal {height:4px;background:#284553}
-        QSlider::handle:horizontal {width:12px;margin:-6px 0;background:#59efdb}
+            QWidget#VisionPage { background:#07111b; color:#d9eaf2; }
+            QFrame#VisionPanel {
+                background:#0b1924; border:1px solid #1b3544; border-radius:5px;
+            }
+            QFrame#VisionPanel[accent="true"] { border-top:2px solid #54e8ef; }
+            QLabel#Eyebrow {
+                color:#7290a2; font-size:8px; font-weight:900; letter-spacing:1.7px;
+            }
+            QLabel#PanelTitle {
+                color:#e1f4fa; font-size:11px; font-weight:900; letter-spacing:1.2px;
+            }
+            QLabel#Muted { color:#7894a5; font-size:9px; }
+            QLabel#BrightValue {
+                color:#e9fbff; font-size:21px; font-weight:800;
+            }
+            QLabel#MonoValue {
+                color:#72e9ed; font-family:'DejaVu Sans Mono'; font-size:10px;
+                font-weight:800;
+            }
+            QPushButton {
+                background:#102331; border:1px solid #294756; border-radius:3px;
+                color:#a9c1cd; padding:8px 10px; font-size:8px; font-weight:900;
+                letter-spacing:1px;
+            }
+            QPushButton:hover { border-color:#58e7ed; color:#e8fcff; background:#15313d; }
+            QPushButton:checked {
+                color:#71f4ed; background:#10343b; border:1px solid #3cb8b9;
+            }
+            QPushButton#PrimaryAction {
+                color:#06171c; background:#57e6dc; border:1px solid #57e6dc;
+            }
+            QPushButton#PrimaryAction:hover { background:#8afff2; }
+            QPushButton#PauseButton {
+                color:#ffc66f; border-color:#6a5230; background:#2b2419;
+            }
+            QComboBox {
+                color:#d6e9f0; background:#102330; border:1px solid #294756;
+                padding:7px; border-radius:3px; font-size:9px;
+            }
+            QListWidget {
+                background:#08151f; border:1px solid #1c3543; border-radius:3px;
+                outline:0; color:#9bb3c0; font-size:9px;
+            }
+            QListWidget::item { padding:10px 8px; border-bottom:1px solid #142a36; }
+            QListWidget::item:selected {
+                color:#eaffff; background:#123541; border-left:2px solid #5ce9e7;
+            }
+            QSlider::groove:horizontal { height:3px; background:#29404d; }
+            QSlider::handle:horizontal {
+                width:12px; margin:-5px 0; border-radius:6px;
+                background:#63e9e7; border:1px solid #b9ffff;
+            }
         """)
+
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 18, 24, 18)
-        root.setSpacing(14)
-        head = QHBoxLayout()
-        root.addLayout(head)
-        title = QLabel("VISION  /  ANALYSIS")
-        title.setStyleSheet("font-size:20px;color:#e1f6ff;letter-spacing:2px")
-        head.addWidget(title)
-        head.addStretch()
-        sim = QLabel("●   SIMULATION    /    SYNTHETIC DATA      ")
-        sim.setStyleSheet("color:#ffbf67")
-        head.addWidget(sim)
-        self.pause = QPushButton("Ⅱ   PAUSE")
+        root.setContentsMargins(18, 14, 18, 15)
+        root.setSpacing(11)
+
+        # Command header.
+        header = QHBoxLayout()
+        header.setSpacing(12)
+        brand = QVBoxLayout()
+        brand.setSpacing(2)
+        title = QLabel("AEROS  /  BIOMETRIC VISION")
+        title.setStyleSheet(
+            "color:#e8f8ff;font-size:17px;font-weight:900;letter-spacing:2px;"
+        )
+        subtitle = QLabel("FACE ANALYSIS  •  DETECTION / MATCHING / TRACK MANAGEMENT")
+        subtitle.setObjectName("Eyebrow")
+        brand.addWidget(title)
+        brand.addWidget(subtitle)
+        header.addLayout(brand)
+        header.addStretch(1)
+        self.system_state = StatusPill("●  SYSTEM READY", MINT)
+        header.addWidget(self.system_state)
+        self.source_state = StatusPill("DEMO SOURCE", AMBER)
+        header.addWidget(self.source_state)
+        self.pause = QPushButton("Ⅱ  PAUSE")
+        self.pause.setObjectName("PauseButton")
         self.pause.setCheckable(True)
         self.pause.toggled.connect(self.toggle)
-        head.addWidget(self.pause)
-        bar = QHBoxLayout()
-        root.addLayout(bar)
+        header.addWidget(self.pause)
+        root.addLayout(header)
+
+        # Mode rail.
+        mode_frame = QFrame()
+        mode_frame.setObjectName("VisionPanel")
+        mode_layout = QHBoxLayout(mode_frame)
+        mode_layout.setContentsMargins(9, 7, 9, 7)
+        mode_layout.setSpacing(7)
         self.group = QButtonGroup(self)
-        for i, name in enumerate(MODES):
-            b = QPushButton(f"0{i + 1}     {name}")
-            b.setCheckable(True)
-            b.setMinimumHeight(46)
-            self.group.addButton(b, i)
-            bar.addWidget(b, 1)
+        self.group.setExclusive(True)
+        for index, name in enumerate(MODES):
+            button = QPushButton(f"{index + 1:02d}  /  {name}")
+            button.setCheckable(True)
+            button.setMinimumHeight(35)
+            self.group.addButton(button, index)
+            mode_layout.addWidget(button, 1)
         self.group.idClicked.connect(self.change)
+        root.addWidget(mode_frame)
+
+        # KPI row.
+        metrics = QHBoxLayout()
+        metrics.setSpacing(9)
+        self.metric_faces = HudMetric("Faces in view", "01", "SUBJECTS", CYAN)
+        self.metric_track = HudMetric("Active track", "F-001", "LOCK ACQUIRED", MINT)
+        self.metric_match = HudMetric("Best match", "98.4", "CONFIDENCE %", CYAN)
+        self.metric_fps = HudMetric("Processing", "30", "FPS • DEMO", AMBER)
+        for metric in (
+            self.metric_faces,
+            self.metric_track,
+            self.metric_match,
+            self.metric_fps,
+        ):
+            metrics.addWidget(metric, 1)
+        root.addLayout(metrics)
+
+        # Main three-column workspace.
         body = QHBoxLayout()
+        body.setSpacing(10)
         root.addLayout(body, 1)
-        self.view = Monitor()
-        body.addWidget(self.view, 1)
-        panel = QFrame()
-        panel.setObjectName("Panel")
-        panel.setFixedWidth(344)
-        body.addWidget(panel)
-        side = QVBoxLayout(panel)
-        side.setContentsMargins(18, 18, 18, 18)
-        side.setSpacing(12)
-        self.label = QLabel()
+
+        self.left_panel = self._panel()
+        self.left_panel.setFixedWidth(244)
+        left = QVBoxLayout(self.left_panel)
+        left.setContentsMargins(13, 13, 13, 13)
+        left.setSpacing(9)
+        left.addWidget(self._eyebrow("01  /  INPUT & SUBJECTS"))
+        left.addWidget(self._heading("CAMERA CHANNEL"))
+        camera_row = QHBoxLayout()
+        camera_label = QLabel("CAM-01  /  FRONT OPTIC")
+        camera_label.setObjectName("MonoValue")
+        self.camera_status = StatusPill("ONLINE", MINT)
+        camera_row.addWidget(camera_label, 1)
+        camera_row.addWidget(self.camera_status)
+        left.addLayout(camera_row)
+        self.camera_info = QLabel("1920 × 1080  •  30 FPS\\nSOURCE: SYNTHETIC TEST FEED")
+        self.camera_info.setObjectName("Muted")
+        left.addWidget(self.camera_info)
+        left.addWidget(self._separator())
+        left.addWidget(self._eyebrow("DETECTION FILTER"))
+        self.kind = QComboBox()
+        self.kind.addItems(["All subjects", "Enrolled only", "Unknown only"])
+        left.addWidget(self.kind)
+        threshold_row = QHBoxLayout()
+        threshold_row.addWidget(self._eyebrow("MATCH THRESHOLD"))
+        self.threshold_value = QLabel("70%")
+        self.threshold_value.setObjectName("MonoValue")
+        threshold_row.addStretch()
+        threshold_row.addWidget(self.threshold_value)
+        left.addLayout(threshold_row)
         self.threshold = QSlider(Qt.Orientation.Horizontal)
         self.threshold.setRange(0, 100)
         self.threshold.setValue(70)
-        self.kind = QComboBox()
-        self.kind.addItems(["All classes", "Truck", "Container", "Drone"])
+        self.threshold.valueChanged.connect(self.refresh)
+        left.addWidget(self.threshold)
+        left.addWidget(self._separator())
+        subject_header = QHBoxLayout()
+        subject_header.addWidget(self._heading("SUBJECT QUEUE"))
+        self.subject_count = QLabel("04")
+        self.subject_count.setObjectName("MonoValue")
+        subject_header.addStretch()
+        subject_header.addWidget(self.subject_count)
+        left.addLayout(subject_header)
         self.results = QListWidget()
-        self.results.setMinimumHeight(210)
-        self.detail = QLabel()
-        self.detail.setStyleSheet("font: bold 14px monospace;color:#59efdb")
-        self.action = QPushButton()
-        for w in (
-            self.label,
-            self.threshold,
-            self.kind,
-            QLabel("MATCHES    /    SELECT ID"),
-            self.results,
-            QLabel("SELECTION    /    TELEMETRY"),
-            self.detail,
-            self.action,
-        ):
-            side.addWidget(w)
-        self.hint = QLabel()
-        root.addWidget(self.hint)
+        self.results.setMinimumHeight(220)
         self.results.currentRowChanged.connect(self.select)
+        left.addWidget(self.results, 1)
+        self.queue_footer = QLabel("SELECT A SUBJECT TO INSPECT TRACK DATA")
+        self.queue_footer.setObjectName("Muted")
+        self.queue_footer.setWordWrap(True)
+        left.addWidget(self.queue_footer)
+        body.addWidget(self.left_panel)
+
+        # Main face-analysis viewport.
+        center = QVBoxLayout()
+        center.setSpacing(7)
+        center_header = QHBoxLayout()
+        center_header.addWidget(self._eyebrow("02  /  OPTICAL ANALYSIS VIEW"))
+        center_header.addStretch()
+        self.view_mode_label = QLabel("FACE LANDMARKS  /  68-POINT MODEL")
+        self.view_mode_label.setObjectName("MonoValue")
+        center_header.addWidget(self.view_mode_label)
+        center.addLayout(center_header)
+        self.view = Monitor()
+        center.addWidget(self.view, 1)
+        view_footer = QHBoxLayout()
+        self.scan_toggle = QPushButton("SCAN OVERLAY  /  ON")
+        self.scan_toggle.setCheckable(True)
+        self.scan_toggle.setChecked(True)
+        self.scan_toggle.toggled.connect(self._toggle_scan)
+        self.mesh_toggle = QPushButton("FACIAL MESH  /  ON")
+        self.mesh_toggle.setCheckable(True)
+        self.mesh_toggle.setChecked(True)
+        self.mesh_toggle.toggled.connect(self._toggle_mesh)
+        self.landmark_toggle = QPushButton("LANDMARKS  /  ON")
+        self.landmark_toggle.setCheckable(True)
+        self.landmark_toggle.setChecked(True)
+        self.landmark_toggle.toggled.connect(self._toggle_landmarks)
+        view_footer.addWidget(self.scan_toggle)
+        view_footer.addWidget(self.mesh_toggle)
+        view_footer.addWidget(self.landmark_toggle)
+        view_footer.addStretch()
+        center.addLayout(view_footer)
+        body.addLayout(center, 1)
+
+        # Subject intelligence panel.
+        self.right_panel = self._panel()
+        self.right_panel.setFixedWidth(292)
+        right = QVBoxLayout(self.right_panel)
+        right.setContentsMargins(14, 13, 14, 13)
+        right.setSpacing(10)
+        right.addWidget(self._eyebrow("03  /  SUBJECT INTELLIGENCE"))
+        identity_row = QHBoxLayout()
+        identity_glyph = QLabel("F")
+        identity_glyph.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        identity_glyph.setFixedSize(55, 55)
+        identity_glyph.setStyleSheet(
+            "background:#102f3b;border:1px solid #3e9da7;border-radius:5px;"
+            "color:#a4ffff;font-size:25px;font-weight:900;"
+        )
+        identity_text = QVBoxLayout()
+        identity_text.setSpacing(4)
+        self.identity_name = QLabel("SUBJECT ALPHA")
+        self.identity_name.setStyleSheet(
+            "color:#edfbff;font-size:13px;font-weight:900;"
+        )
+        self.identity_id = QLabel("TRACK ID  /  F-001")
+        self.identity_id.setObjectName("MonoValue")
+        self.identity_status = StatusPill("ENROLLED", MINT)
+        identity_text.addWidget(self.identity_name)
+        identity_text.addWidget(self.identity_id)
+        identity_text.addWidget(self.identity_status, 0, Qt.AlignmentFlag.AlignLeft)
+        identity_row.addWidget(identity_glyph)
+        identity_row.addLayout(identity_text, 1)
+        right.addLayout(identity_row)
+        right.addWidget(self._separator())
+        right.addWidget(self._eyebrow("MATCH QUALITY"))
+        self.match_bar = ConfidenceBar("Identity similarity", 98, MINT)
+        self.face_bar = ConfidenceBar("Face detection", 99, CYAN)
+        self.pose_bar = ConfidenceBar("Pose / alignment", 96, AMBER)
+        right.addWidget(self.match_bar)
+        right.addWidget(self.face_bar)
+        right.addWidget(self.pose_bar)
+        right.addWidget(self._separator())
+        right.addWidget(self._eyebrow("TRACK TELEMETRY"))
+        self.detail = QLabel("TRACK ID     F-001\\nSTATE        LOCKED\\nPOSITION     CENTER\\nLAST SEEN    NOW")
+        self.detail.setObjectName("MonoValue")
+        self.detail.setStyleSheet(
+            "color:#9bd8df;font-family:'DejaVu Sans Mono';font-size:9px;"
+            "line-height:1.6;"
+        )
+        self.detail.setMinimumHeight(88)
+        right.addWidget(self.detail)
+        right.addWidget(self._separator())
+        right.addWidget(self._eyebrow("TRACK CONTROL"))
+        self.action = QPushButton("▶  START TRACK")
+        self.action.setObjectName("PrimaryAction")
+        self.action.setMinimumHeight(38)
+        self.action.clicked.connect(self.advance)
+        right.addWidget(self.action)
+        self.hint = QLabel("DEMO MODE — NO BIOMETRIC IDENTITY CLAIMS")
+        self.hint.setWordWrap(True)
+        self.hint.setStyleSheet(
+            "color:#d9a85e;font-size:8px;font-weight:800;letter-spacing:.6px;"
+        )
+        right.addWidget(self.hint)
+        right.addStretch(1)
+        body.addWidget(self.right_panel)
+
+        # Bottom event strip.
+        event_panel = self._panel()
+        event_layout = QHBoxLayout(event_panel)
+        event_layout.setContentsMargins(12, 8, 12, 8)
+        event_layout.setSpacing(12)
+        event_layout.addWidget(self._eyebrow("EVENT STREAM"))
+        self.event_text = QLabel("17:10:02  FACE ACQUIRED  /  F-001     •     17:10:03  LANDMARKS STABLE     •     17:10:04  MATCH CANDIDATE")
+        self.event_text.setStyleSheet(
+            "color:#87a5b4;font-family:'DejaVu Sans Mono';font-size:8px;"
+        )
+        event_layout.addWidget(self.event_text, 1)
+        self.event_state = StatusPill("NO ALARMS", MINT)
+        event_layout.addWidget(self.event_state)
+        root.addWidget(event_panel)
+
+        self.timer = QTimer(self)
+        self.timer.setInterval(33)
+        self.timer.timeout.connect(self.tick)
         self.view.picked.connect(self.pick)
         self.kind.currentIndexChanged.connect(self.refresh)
-        self.threshold.valueChanged.connect(self.refresh)
-        self.action.clicked.connect(self.advance)
-        self.timer = QTimer(self)
-        self.timer.setInterval(40)
-        self.timer.timeout.connect(self.tick)
         self.change(0)
+
+    @staticmethod
+    def _panel():
+        panel = QFrame()
+        panel.setObjectName("VisionPanel")
+        return panel
+
+    @staticmethod
+    def _eyebrow(text):
+        label = QLabel(text)
+        label.setObjectName("Eyebrow")
+        return label
+
+    @staticmethod
+    def _heading(text):
+        label = QLabel(text)
+        label.setObjectName("PanelTitle")
+        return label
+
+    @staticmethod
+    def _separator():
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setStyleSheet("color:#1a3442;background:#1a3442;max-height:1px;")
+        return line
 
     def change(self, mode):
         self.group.button(mode).setChecked(True)
         self.view.mode = mode
-        self.kind.setVisible(mode == 3)
+        self.view_mode_label.setText(
+            (
+                "FACE LANDMARKS  /  68-POINT MODEL",
+                "IDENTITY CANDIDATE  /  SIMILARITY ANALYSIS",
+                "MULTI-FRAME TRACK  /  TEMPORAL LOCK",
+                "SUBJECT FILTER  /  MATCH CANDIDATES",
+            )[mode]
+        )
         self.action.setText(
-            ("NEXT SAMPLE", "TRACK SELECTED", "RETURN TO OBJECTS", "TRACK SELECTED")[
-                mode
-            ]
+            (
+                "▶  NEXT SUBJECT",
+                "✓  VERIFY CANDIDATE",
+                "◎  TRACK SELECTED",
+                "◎  ACQUIRE SUBJECT",
+            )[mode]
         )
         self.hint.setText(
             (
-                "Select a synthetic face sample to inspect its mesh and simulated match score.",
-                "Select an object in the scene or list to inspect its position.",
-                "Amber trail shows recent positions. Select another ID to switch tracks.",
-                "Filter by class and minimum score. Select a match to start tracking.",
+                "DEMO MODE — SYNTHETIC FACE / NO BIOMETRIC IDENTIFICATION",
+                "SIMULATED MATCH SCORE — NOT A VERIFIED IDENTITY",
+                "TRACK PATH IS SIMULATED — NO LIVE CAMERA INPUT",
+                "FILTERED DEMO SUBJECTS — NO EXTERNAL DATABASE",
             )[mode]
         )
         self.refresh()
 
-    def advance(self):
-        if self.view.mode == 0:
-            self.results.setCurrentRow(
-                (self.results.currentRow() + 1) % self.results.count()
-            )
-        else:
-            self.change(1 if self.view.mode == 2 else 2)
-
-    def refresh(self):
-        v = self.view
+    def refresh(self, *_):
         level = self.threshold.value()
-        self.label.setText(f"MINIMUM MATCH SCORE      {level}%")
-        v.items = [
-            a
-            for a in (OBJECTS if v.mode else FACES)
-            if a[2] >= level
+        self.threshold_value.setText(f"{level}%")
+        mode_filter = self.kind.currentIndex()
+        self.view.items = [
+            item for item in FACES
+            if item[2] >= level
             and (
-                v.mode != 3
-                or not self.kind.currentIndex()
-                or a[1] == self.kind.currentText()
+                mode_filter == 0
+                or (mode_filter == 1 and item[3] == "ENROLLED")
+                or (mode_filter == 2 and item[3] == "UNENROLLED")
             )
         ]
+        self.subject_count.setText(f"{len(self.view.items):02d}")
         self.results.blockSignals(True)
         self.results.clear()
-        self.results.addItems(
-            [f"{k}      {name:12}   {score}%" for k, name, score, *_ in v.items]
+        for face_id, name, score, enrollment, state in self.view.items:
+            item = QListWidgetItem(
+                f"{face_id}     {name}\\n{enrollment}  /  {score:02d}%  /  {state}"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, face_id)
+            self.results.addItem(item)
+        row = next(
+            (i for i, item in enumerate(self.view.items)
+             if self.view.active and item[0] == self.view.active[0]),
+            0 if self.view.items else -1,
         )
-        row = v.items.index(v.active) if v.active in v.items else (0 if v.items else -1)
         self.results.setCurrentRow(row)
         self.results.blockSignals(False)
         self.select(row)
 
-    def pick(self, key):
-        for i, a in enumerate(self.view.items):
-            if a[0] == key:
-                self.results.setCurrentRow(i)
-
     def select(self, row):
-        v = self.view
-        v.active = v.items[row] if row >= 0 else None
-        v.path.clear()
-        self.action.setEnabled(
-            len(v.items) > 1 if not v.mode else bool(v.items) or v.mode == 2
-        )
-        self.display()
-
-    def display(self):
-        v = self.view
-        info = "NO MATCH\nAdjust filters"
-        if v.active:
-            key, name, score, *_ = v.active
-            pt = position(v.active, v.t)
-            data = (
-                f"X {pt.x():05.1f}    Y {pt.y():05.1f}" if v.mode else "SYNTHETIC FACE"
+        if row < 0 or row >= len(self.view.items):
+            self.view.active = None
+            self.action.setEnabled(False)
+            self.identity_name.setText("NO SUBJECT SELECTED")
+            self.identity_id.setText("TRACK ID  /  --")
+            self.identity_status.setText("NO MATCH")
+            self.identity_status.setStyleSheet(
+                "color:#ffbf69;background:#332817;border:1px solid #88612f;"
+                "border-radius:3px;padding:4px 8px;font-size:8px;font-weight:900;"
             )
-            info = f"{key}   {name}   {score}%\n{data}"
-        self.detail.setText(info)
-        v.update()
+            self.match_bar.set_value(0)
+            self.face_bar.set_value(0)
+            self.pose_bar.set_value(0)
+            self.detail.setText("TRACK ID     --\\nSTATE        SEARCHING\\nPOSITION     --\\nLAST SEEN    --")
+            self.view.active = None
+            self.view.update()
+            return
+
+        self.view.active = self.view.items[row]
+        face_id, name, score, enrollment, state = self.view.active
+        self.view.set_subject(face_id, name, score)
+        self.identity_name.setText(name)
+        self.identity_id.setText(f"TRACK ID  /  {face_id}")
+        self.identity_status.setText(enrollment)
+        self.identity_status.setStyleSheet(
+            "color:%s;background:#102d2b;border:1px solid %s;border-radius:3px;"
+            "padding:4px 8px;font-size:8px;font-weight:900;"
+            % (MINT if enrollment == "ENROLLED" else AMBER,
+               "#398c78" if enrollment == "ENROLLED" else "#9a7137")
+        )
+        self.match_bar.set_value(score)
+        self.face_bar.set_value(min(99, score + 1))
+        self.pose_bar.set_value(max(60, score - 2))
+        self.detail.setText(
+            f"TRACK ID     {face_id}\\nSTATE        {state}\\n"
+            f"POSITION     CENTER\\nLAST SEEN    {self.view.t:05.1f} SEC"
+        )
+        self.metric_track.set_value(face_id, "LOCK ACQUIRED")
+        self.metric_match.set_value(f"{score:.1f}", "CONFIDENCE %")
+        self.action.setEnabled(True)
+        self.view.update()
+
+    def pick(self, key):
+        for index, item in enumerate(self.view.items):
+            if item[0] == key:
+                self.results.setCurrentRow(index)
+                break
+
+    def advance(self):
+        if not self.view.items:
+            return
+        if self.view.mode == 0:
+            next_row = (self.results.currentRow() + 1) % self.results.count()
+            self.results.setCurrentRow(next_row)
+        elif self.view.mode == 1:
+            self.event_text.setText(
+                f"IDENTITY CANDIDATE REVIEWED  /  {self.view.active[0]}  •  DEMO RESULT ONLY"
+            )
+        else:
+            self.view.track_state = "TRACKING"
+            self.view.path.clear()
+            self.event_text.setText(
+                f"TRACK ACQUIRED  /  {self.view.active[0]}  •  TEMPORAL TRACKING ACTIVE"
+            )
+            self.view.update()
 
     def tick(self):
-        v = self.view
-        v.t += 0.04
-        if v.mode == 2 and v.active:
-            v.path.append(position(v.active, v.t))
-            v.path = v.path[-125:]
-        self.display()
+        self.view.t += 0.033
+        if self.view.mode == 2 and self.view.active:
+            self.view.path.append(QPointF(
+                0.5 + 0.025 * sin(self.view.t * 0.7), 0.5
+            ))
+            self.view.path = self.view.path[-120:]
+        if self.view.active:
+            self.detail.setText(
+                f"TRACK ID     {self.view.active[0]}\\n"
+                f"STATE        {self.view.track_state}\\n"
+                "POSITION     CENTER\\n"
+                f"LAST SEEN    {self.view.t:05.1f} SEC"
+            )
+        self.view.update()
 
     def toggle(self, paused):
-        self.pause.setText("▶   RESUME" if paused else "Ⅱ   PAUSE")
+        self.pause.setText("▶  RESUME" if paused else "Ⅱ  PAUSE")
         if paused or not self.isVisible():
             self.timer.stop()
         else:
             self.timer.start()
+
+    def _toggle_scan(self, enabled):
+        self.view.show_scan = enabled
+        self.scan_toggle.setText("SCAN OVERLAY  /  " + ("ON" if enabled else "OFF"))
+        self.view.update()
+
+    def _toggle_mesh(self, enabled):
+        self.view.mesh_enabled = enabled
+        self.mesh_toggle.setText("FACIAL MESH  /  " + ("ON" if enabled else "OFF"))
+        self.view.update()
+
+    def _toggle_landmarks(self, enabled):
+        self.view.landmarks_enabled = enabled
+        self.landmark_toggle.setText("LANDMARKS  /  " + ("ON" if enabled else "OFF"))
+        self.view.update()
 
     def showEvent(self, event):
         super().showEvent(event)
