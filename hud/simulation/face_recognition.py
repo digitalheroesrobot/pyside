@@ -173,6 +173,10 @@ class OpenCVFaceEngine:
                 {
                     "bbox": (x0, y0, x1 - x0, y1 - y0),
                     "detection": float(face[-1]),
+                    "landmarks": [
+                        (float(face[4 + index * 2]), float(face[5 + index * 2]))
+                        for index in range(5)
+                    ],
                     "embedding": embedding,
                 }
             )
