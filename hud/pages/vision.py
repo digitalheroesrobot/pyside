@@ -3,7 +3,7 @@
 from datetime import datetime
 import time
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -29,7 +29,8 @@ from hud.simulation.face_recognition import (
     FaceIdentityStore,
     match_embedding,
 )
-from hud.widgets.face_camera_view import CameraWorker, FaceCameraView
+from hud.widgets.face_camera_view import CameraWorker
+from hud.widgets.face_hologram_view import FaceHologramView
 
 
 class EnrollmentDialog(QDialog):
@@ -106,6 +107,7 @@ class VisionPage(QWidget):
         self.last_enrollment_sample_at = 0.0
         self.last_event = "SYSTEM INITIALIZED"
         self.latest_observations = []
+        self._auto_camera_started = False
         self.setStyleSheet("""
             QWidget#VisionPage { background:#06111b; color:#dceef4; }
             QFrame#Panel { background:#0a1924; border:1px solid #1b3544; border-radius:5px; }
@@ -255,7 +257,7 @@ class VisionPage(QWidget):
         self.view_state.setObjectName("Mono")
         view_header.addWidget(self.view_state)
         center.addLayout(view_header)
-        self.view = FaceCameraView()
+        self.view = FaceHologramView()
         center.addWidget(self.view, 1)
         view_tools = QHBoxLayout()
         self.scan_toggle = QPushButton("SCAN LINE  /  ON")
@@ -621,12 +623,12 @@ class VisionPage(QWidget):
         self.threshold_label.setText(f"{value / 100.0:.2f}")
 
     def toggle_scan(self, enabled):
-        self.view.scan_enabled = enabled
+        self.view.camera_view.scan_enabled = enabled
         self.scan_toggle.setText("SCAN LINE  /  " + ("ON" if enabled else "OFF"))
         self.view.update()
 
     def toggle_landmarks(self, enabled):
-        self.view.landmarks_enabled = enabled
+        self.view.camera_view.landmarks_enabled = enabled
         self.landmark_toggle.setText(
             "5-POINT LANDMARKS  /  " + ("ON" if enabled else "OFF")
         )
@@ -635,6 +637,12 @@ class VisionPage(QWidget):
     def _event(self, message):
         self.last_event = str(message)
         self.event_label.setText(f"{datetime.now():%H:%M:%S}  /  {self.last_event}")
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self._auto_camera_started:
+            self._auto_camera_started = True
+            QTimer.singleShot(450, self.start_camera)
 
     def closeEvent(self, event):
         self.stop_camera()
