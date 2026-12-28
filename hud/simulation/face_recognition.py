@@ -50,6 +50,8 @@ class FaceIdentityStore:
                     display_name TEXT NOT NULL UNIQUE COLLATE NOCASE,
                     embedding_json TEXT NOT NULL,
                     consented_at REAL NOT NULL,
+                    consent_version TEXT NOT NULL DEFAULT '1.0',
+                    consent_statement TEXT NOT NULL DEFAULT '',
                     updated_at REAL NOT NULL
                 )
                 """
@@ -77,10 +79,15 @@ class FaceIdentityStore:
             for row in rows
         ]
 
-    def enroll(self, display_name, embedding, consented):
+    def enroll(self, display_name, embedding, consent_record):
         name = " ".join(display_name.split())
-        if not consented:
-            raise ValueError("Explicit enrollment consent is required.")
+        if not isinstance(consent_record, dict) or consent_record.get("granted") is not True:
+            raise ValueError("The enrolled person must explicitly grant consent.")
+        consented_at = float(consent_record.get("consented_at", 0))
+        consent_version = str(consent_record.get("consent_version", "")).strip()
+        consent_statement = str(consent_record.get("statement", "")).strip()
+        if consented_at <= 0 or not consent_version or not consent_statement:
+            raise ValueError("The consent record is incomplete.")
         if not name:
             raise ValueError("Enter a name for this enrollment.")
         vector = normalize_embedding(embedding)
@@ -88,14 +95,26 @@ class FaceIdentityStore:
         with self._connect() as db:
             db.execute(
                 """
-                INSERT INTO identities(display_name, embedding_json, consented_at, updated_at)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO identities(
+                    display_name, embedding_json, consented_at,
+                    consent_version, consent_statement, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(display_name) DO UPDATE SET
                     embedding_json=excluded.embedding_json,
                     consented_at=excluded.consented_at,
+                    consent_version=excluded.consent_version,
+                    consent_statement=excluded.consent_statement,
                     updated_at=excluded.updated_at
                 """,
-                (name, json.dumps(vector), now, now),
+                (
+                    name,
+                    json.dumps(vector),
+                    consented_at,
+                    consent_version,
+                    consent_statement,
+                    now,
+                ),
             )
 
     def delete(self, identity_id):
