@@ -116,20 +116,24 @@ class FaceIdentityStore:
 
 
 def normalize_embedding(embedding):
-    np = _numpy()
-    vector = np.asarray(embedding, dtype=np.float32).reshape(-1)
-    norm = float(np.linalg.norm(vector))
-    if not np.isfinite(norm) or norm < 1e-8:
+    if hasattr(embedding, "reshape"):
+        values = embedding.reshape(-1).tolist()
+    else:
+        values = list(embedding)
+    vector = [float(value) for value in values]
+    norm = sum(value * value for value in vector) ** 0.5
+    if not vector or norm != norm or norm == float("inf") or norm < 1e-8:
         raise ValueError("Invalid face embedding.")
-    return vector / norm
-
+    return [value / norm for value in vector]
 
 def match_embedding(embedding, templates, threshold=COSINE_THRESHOLD):
     probe = normalize_embedding(embedding)
     best = None
     for identity_id, name, template in templates:
         candidate = normalize_embedding(template)
-        similarity = float(np.dot(probe, candidate))
+        if len(probe) != len(candidate):
+            continue
+        similarity = sum(a * b for a, b in zip(probe, candidate))
         if best is None or similarity > best[2]:
             best = (identity_id, name, similarity)
     if best is None or best[2] < float(threshold):
