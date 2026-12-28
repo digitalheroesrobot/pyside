@@ -23,6 +23,8 @@ from PySide6.QtWidgets import (
 
 from hud.simulation.face_recognition import (
     COSINE_THRESHOLD,
+    DETECTOR_MODEL,
+    RECOGNIZER_MODEL,
     FaceIdentityStore,
     match_embedding,
 )
@@ -85,10 +87,10 @@ class EnrollmentDialog(QDialog):
 class VisionPage(QWidget):
     """Modern biometric vision console backed by the actual system camera."""
 
-    def __init__(self):
+    def __init__(self, store=None):
         super().__init__()
         self.setObjectName("VisionPage")
-        self.store = FaceIdentityStore()
+        self.store = store or FaceIdentityStore()
         self.templates = self.store.templates()
         self.worker = None
         self.enrollment_name = None
@@ -299,8 +301,11 @@ class VisionPage(QWidget):
         root.addWidget(event_panel)
 
         self.refresh_subjects()
-        self.model_pill.setText("YU NET + S FACE")
-        self.model_pill.setStyleSheet(self._pill_style("#55dfc6"))
+        models_ready = DETECTOR_MODEL.is_file() and RECOGNIZER_MODEL.is_file()
+        self.model_pill.setText("AI MODELS READY" if models_ready else "AI MODELS MISSING")
+        self.model_pill.setStyleSheet(
+            self._pill_style("#55dfc6" if models_ready else "#ffbf69")
+        )
 
     @staticmethod
     def _panel():
