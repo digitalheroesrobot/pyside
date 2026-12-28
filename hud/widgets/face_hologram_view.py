@@ -52,7 +52,7 @@ class FaceHologramView(QWidget):
             QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
         )
         settings.setAttribute(
-            QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False
+            QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True
         )
         scene_file = (
             Path(__file__).resolve().parents[1] / "three" / "face_hologram.html"
