@@ -60,9 +60,7 @@ class VisionPageTest(unittest.TestCase):
             self.assertFalse(page.enroll_button.isEnabled())
             self.assertTrue(page.start_button.isEnabled())
             self.assertEqual(page.view.status, "WAITING FOR CAMERA")
-            self.assertIn("MISSING", page.model_pill.text()) or self.assertIn(
-                "READY", page.model_pill.text()
-            )
+            self.assertIn(page.model_pill.text(), ("AI MODELS MISSING", "AI MODELS READY"))
 
 
 if __name__ == "__main__":
