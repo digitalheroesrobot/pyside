@@ -18,6 +18,7 @@ class FaceHologramView(QWidget):
         self.setStyleSheet("background:#04121b;border:1px solid #1a5260;")
         self.web = QWebEngineView(self)
         self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.web.setAttribute(Qt.WidgetAttribute.WA_AlwaysStackOnTop, True)
         self.web.setStyleSheet("background:#04121b;border:0;")
         self.camera_view = FaceCameraView(self)
         self.camera_view.setMinimumSize(280, 170)
