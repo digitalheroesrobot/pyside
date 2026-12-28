@@ -1,6 +1,7 @@
 """Real-camera face detection, opt-in enrollment and local identification HUD."""
 
 from datetime import datetime
+import time
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -101,7 +102,8 @@ class VisionPage(QWidget):
         self.worker = None
         self.enrollment_name = None
         self.enrollment_samples = []
-        self.enrollment_target = 18
+        self.enrollment_target = 24
+        self.last_enrollment_sample_at = 0.0
         self.last_event = "SYSTEM INITIALIZED"
         self.latest_observations = []
         self.setStyleSheet("""
@@ -261,6 +263,11 @@ class VisionPage(QWidget):
         self.scan_toggle.setChecked(True)
         self.scan_toggle.toggled.connect(self.toggle_scan)
         view_tools.addWidget(self.scan_toggle)
+        self.landmark_toggle = QPushButton("5-POINT LANDMARKS  /  ON")
+        self.landmark_toggle.setCheckable(True)
+        self.landmark_toggle.setChecked(True)
+        self.landmark_toggle.toggled.connect(self.toggle_landmarks)
+        view_tools.addWidget(self.landmark_toggle)
         self.clear_event = QLabel("CAMERA FEED IS NOT RECORDED")
         self.clear_event.setObjectName("Muted")
         view_tools.addWidget(self.clear_event)
@@ -549,6 +556,7 @@ class VisionPage(QWidget):
             return
         self.enrollment_name = name
         self.enrollment_samples = []
+        self.last_enrollment_sample_at = 0.0
         self.enrollment_status.setText(
             f"ALIGN {name.upper()} WITH CAMERA  /  CAPTURING {self.enrollment_target} FRAMES"
         )
@@ -602,6 +610,13 @@ class VisionPage(QWidget):
     def toggle_scan(self, enabled):
         self.view.scan_enabled = enabled
         self.scan_toggle.setText("SCAN LINE  /  " + ("ON" if enabled else "OFF"))
+        self.view.update()
+
+    def toggle_landmarks(self, enabled):
+        self.view.landmarks_enabled = enabled
+        self.landmark_toggle.setText(
+            "5-POINT LANDMARKS  /  " + ("ON" if enabled else "OFF")
+        )
         self.view.update()
 
     def _event(self, message):
