@@ -1,5 +1,7 @@
 """AEROS HUD-styled consent dialog for local face enrollment."""
 
+import time
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -137,8 +139,8 @@ class FaceEnrollmentDialog(QDialog):
         panel.addWidget(title)
 
         intro = QLabel(
-            "Enter a subject label, confirm permission, then align one face with "
-            "the live camera. The system collects multiple quality-checked samples."
+            "The person being enrolled must read this notice and personally provide "
+            "consent before any face samples are collected."
         )
         intro.setObjectName("Body")
         intro.setWordWrap(True)
@@ -152,7 +154,8 @@ class FaceEnrollmentDialog(QDialog):
 
         consent_row = QHBoxLayout()
         self.consent = QCheckBox(
-            "I confirm that this person has explicitly agreed to face enrollment."
+            "I am the person being enrolled. I understand this notice and voluntarily "
+            "agree to create and store my face template on this device."
         )
         self.consent.setChecked(False)
         self.consent.stateChanged.connect(self._update_begin_state)
@@ -160,16 +163,18 @@ class FaceEnrollmentDialog(QDialog):
         panel.addLayout(consent_row)
 
         privacy = QLabel(
-            "PRIVACY PROTOCOL  /  Processing remains on this computer. Raw camera "
-            "frames are not saved. Only a numerical face template and the entered "
-            "label are stored in the local identity database. Register only with "
-            "the person's knowledge and permission."
+            "CONSENT NOTICE  /  Face detection and template matching run locally. "
+            "Raw camera frames are not saved. A numerical face template and the "
+            "entered label are stored in this computer's local database for "
+            "recognition. Enrollment is optional. You may cancel now or ask the "
+            "operator to delete your template later. Do not continue unless you "
+            "understand and freely agree."
         )
         privacy.setObjectName("Privacy")
         privacy.setWordWrap(True)
         panel.addWidget(privacy)
 
-        status = QLabel("READY  /  CONSENT REQUIRED  /  CAMERA MUST BE ONLINE")
+        status = QLabel("CONSENT VERSION 1.0  /  NO SAMPLES BEFORE CONSENT")
         status.setObjectName("Status")
         panel.addWidget(status)
 
@@ -207,4 +212,15 @@ class FaceEnrollmentDialog(QDialog):
             self.accept()
 
     def values(self):
-        return self.name.text().strip(), self.consent.isChecked()
+        if not self.begin_button.isEnabled():
+            return self.name.text().strip(), None
+        return self.name.text().strip(), {
+            "granted": True,
+            "consented_at": time.time(),
+            "consent_version": "1.0",
+            "statement": (
+                "I am the person being enrolled. I understand that a numerical "
+                "face template and entered label will be stored locally for "
+                "recognition, and I voluntarily agree."
+            ),
+        }
