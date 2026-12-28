@@ -1,0 +1,182 @@
+"""Live camera capture worker and face-tracking video HUD viewport."""
+
+import time
+
+import cv2
+from PySide6.QtCore import QThread, Signal, Qt, QRectF, QPointF
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
+from PySide6.QtWidgets import QSizePolicy, QWidget
+
+from hud.simulation.face_recognition import IoUFaceTracker, OpenCVFaceEngine
+
+
+class CameraWorker(QThread):
+    frame_ready = Signal(QImage, object, float)
+    status_changed = Signal(str, str)
+    failed = Signal(str)
+
+    def __init__(self, camera_index=0, parent=None):
+        super().__init__(parent)
+        self.camera_index = int(camera_index)
+        self._running = False
+
+    def stop(self):
+        self._running = False
+        self.wait(2500)
+
+    def run(self):
+        self._running = True
+        capture = cv2.VideoCapture(self.camera_index, cv2.CAP_V4L2)
+        if not capture.isOpened():
+            capture.release()
+            capture = cv2.VideoCapture(self.camera_index)
+        if not capture.isOpened():
+            self.failed.emit(
+                f"Cannot open camera {self.camera_index}. Check camera permission and device index."
+            )
+            self._running = False
+            return
+
+        capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+        capture.set(cv2.CAP_PROP_FPS, 30)
+        try:
+            engine = OpenCVFaceEngine()
+        except Exception as exc:
+            capture.release()
+            self.failed.emit(str(exc))
+            self._running = False
+            return
+
+        tracker = IoUFaceTracker()
+        previous = time.perf_counter()
+        self.status_changed.emit("CAMERA ONLINE", "READY")
+        while self._running:
+            ok, frame = capture.read()
+            if not ok:
+                self.msleep(15)
+                continue
+            observations = tracker.update(engine.process(frame))
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            height, width, channels = rgb.shape
+            image = QImage(
+                rgb.data, width, height, channels * width, QImage.Format.Format_RGB888
+            ).copy()
+            now = time.perf_counter()
+            fps = 1.0 / max(1e-6, now - previous)
+            previous = now
+            self.frame_ready.emit(image, observations, fps)
+            self.msleep(1)
+
+        capture.release()
+        self.status_changed.emit("CAMERA OFFLINE", "STOPPED")
+
+
+class FaceCameraView(QWidget):
+    """Actual camera image with precise face boxes and identity tracking overlays."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumSize(520, 390)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.image = QImage()
+        self.observations = []
+        self.scan_enabled = True
+        self.show_landmarks = False
+        self.status = "WAITING FOR CAMERA"
+        self.fps = 0.0
+        self.scan_phase = 0
+
+    def set_frame(self, image, observations, fps):
+        self.image = image
+        self.observations = observations
+        self.fps = float(fps)
+        self.scan_phase = (self.scan_phase + 7) % max(1, self.height())
+        self.update()
+
+    def set_status(self, status):
+        self.status = status
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.fillRect(self.rect(), QColor("#040b12"))
+        outer = self.rect().adjusted(12, 12, -12, -12)
+        painter.setPen(QPen(QColor("#183746"), 1))
+        painter.drawRect(outer)
+
+        if self.image.isNull():
+            painter.setPen(QColor("#70e8e8"))
+            painter.setFont(QFont("DejaVu Sans Mono", 11, QFont.Weight.Bold))
+            painter.drawText(
+                self.rect(), Qt.AlignmentFlag.AlignCenter,
+                "CAMERA STANDBY\n\nCONNECT CAMERA TO BEGIN LIVE FACE ANALYSIS",
+            )
+            self._corners(painter, QRectF(18, 18, self.width()-36, self.height()-36))
+            painter.end()
+            return
+
+        target = QRectF(self.rect())
+        image_size = self.image.size()
+        scale = min(target.width() / image_size.width(), target.height() / image_size.height())
+        draw_w, draw_h = image_size.width() * scale, image_size.height() * scale
+        image_rect = QRectF(
+            (self.width() - draw_w) / 2, (self.height() - draw_h) / 2, draw_w, draw_h
+        )
+        painter.drawImage(image_rect, self.image)
+        self._corners(painter, image_rect.adjusted(5, 5, -5, -5))
+
+        for observation in self.observations:
+            x, y, w, h = observation["bbox"]
+            box = QRectF(
+                image_rect.left() + x * scale,
+                image_rect.top() + y * scale,
+                w * scale,
+                h * scale,
+            )
+            color = QColor("#58f0df") if observation.get("identity") else QColor("#ffbf69")
+            self._corners(painter, box, color, 17)
+            painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 105), 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(box.adjusted(5, 5, -5, -5), 3, 3)
+            label = observation.get("label", "UNKNOWN")
+            track = observation.get("track_id", 0)
+            score = observation.get("similarity")
+            score_text = f"  {score * 100:.1f}%" if score is not None else ""
+            text = f"TRK-{track:03d}  /  {label}{score_text}"
+            label_rect = QRectF(box.left(), max(8, box.top() - 25), max(150, min(box.width()+100, 330)), 21)
+            painter.fillRect(label_rect, QColor(3, 15, 23, 225))
+            painter.setPen(color)
+            painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
+            painter.drawText(label_rect.adjusted(7, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text)
+
+        if self.scan_enabled:
+            y = image_rect.top() + (self.scan_phase % max(1, int(image_rect.height())))
+            painter.fillRect(
+                QRectF(image_rect.left(), y - 1, image_rect.width(), 2),
+                QColor(85, 235, 223, 48),
+            )
+        hud = QRectF(20, 20, 220, 29)
+        painter.fillRect(hud, QColor(3, 14, 22, 210))
+        painter.setPen(QColor("#78f0e8"))
+        painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
+        painter.drawText(hud.adjusted(8, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter,
+                         f"LIVE OPTIC  /  {self.fps:04.1f} FPS")
+        footer = QRectF(20, self.height() - 48, self.width() - 40, 27)
+        painter.fillRect(footer, QColor(3, 14, 22, 215))
+        painter.setPen(QColor("#a8c3ce"))
+        count = len(self.observations)
+        painter.drawText(footer.adjusted(9, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter,
+                         f"{self.status}    •    FACES: {count:02d}    •    LOCAL PROCESSING")
+        painter.end()
+
+    @staticmethod
+    def _corners(painter, rect, color=None, length=22):
+        color = color or QColor("#54e9e7")
+        painter.setPen(QPen(color, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap))
+        for x, sx in ((rect.left(), 1), (rect.right(), -1)):
+            for y, sy in ((rect.top(), 1), (rect.bottom(), -1)):
+                painter.drawLine(QPointF(x, y), QPointF(x + sx * length, y))
+                painter.drawLine(QPointF(x, y), QPointF(x, y + sy * length))
