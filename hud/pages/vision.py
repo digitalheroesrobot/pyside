@@ -483,9 +483,7 @@ class VisionPage(QWidget):
                 candidate = observations[0]
                 _, _, width, height = candidate["bbox"]
                 quality_ok = (
-                    candidate["detection"] >= 0.85
-                    and width >= 100
-                    and height >= 100
+                    candidate["detection"] >= 0.85 and width >= 100 and height >= 100
                 )
                 now = time.monotonic()
                 if quality_ok and now - self.last_enrollment_sample_at >= 0.20:
