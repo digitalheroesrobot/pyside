@@ -2,7 +2,6 @@
 
 import time
 
-import cv2
 from PySide6.QtCore import QThread, Signal, Qt, QRectF, QPointF
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
@@ -25,6 +24,8 @@ class CameraWorker(QThread):
         self.wait(2500)
 
     def run(self):
+        import cv2
+
         self._running = True
         capture = cv2.VideoCapture(self.camera_index, cv2.CAP_V4L2)
         if not capture.isOpened():
