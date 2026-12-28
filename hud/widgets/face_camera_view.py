@@ -89,6 +89,7 @@ class FaceCameraView(QWidget):
         self.image = QImage()
         self.observations = []
         self.scan_enabled = True
+        self.landmarks_enabled = True
         self.show_landmarks = False
         self.status = "WAITING FOR CAMERA"
         self.fps = 0.0
@@ -161,7 +162,8 @@ class FaceCameraView(QWidget):
             track = observation.get("track_id", 0)
             score = observation.get("similarity")
             score_text = f"  {score * 100:.1f}%" if score is not None else ""
-            text = f"TRK-{track:03d}  /  {label}{score_text}"
+            detection_text = f"  DET {observation.get('detection', 0.0) * 100:.0f}%"
+            text = f"TRK-{track:03d}  /  {label}{score_text}{detection_text}"
             label_rect = QRectF(
                 box.left(),
                 max(8, box.top() - 25),
