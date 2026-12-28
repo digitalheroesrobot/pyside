@@ -305,8 +305,6 @@ class IndustrialTwinPage(QWidget):
         self._joint_values[index] = value
         self.joint_value_labels[index].setText(f"{value:+04d}°")
         if self.viewer:
-            import json
-
             self.viewer.page().runJavaScript(f"setJointValue({index}, {value});")
 
     def _update_demo(self):
