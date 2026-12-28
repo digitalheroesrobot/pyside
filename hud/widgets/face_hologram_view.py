@@ -57,7 +57,9 @@ class FaceHologramView(QWidget):
         settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
 
         # Use the exact same local-file loading path as DroneModelHudView.
-        scene_file = Path(__file__).resolve().parents[1] / "three" / "face_hologram.html"
+        scene_file = (
+            Path(__file__).resolve().parents[1] / "three" / "face_hologram.html"
+        )
         self.web.load(QUrl.fromLocalFile(str(scene_file)))
         self.tabs.addTab(self.web, "◇  3D HUMAN HOLOGRAM")
         self.tabs.setCurrentIndex(0)
