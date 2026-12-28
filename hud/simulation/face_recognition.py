@@ -56,6 +56,20 @@ class FaceIdentityStore:
                 )
                 """
             )
+            columns = {
+                row["name"]
+                for row in db.execute("PRAGMA table_info(identities)").fetchall()
+            }
+            if "consent_version" not in columns:
+                db.execute(
+                    "ALTER TABLE identities ADD COLUMN consent_version "
+                    "TEXT NOT NULL DEFAULT '1.0'"
+                )
+            if "consent_statement" not in columns:
+                db.execute(
+                    "ALTER TABLE identities ADD COLUMN consent_statement "
+                    "TEXT NOT NULL DEFAULT ''"
+                )
 
     def list_identities(self):
         with self._connect() as db:
