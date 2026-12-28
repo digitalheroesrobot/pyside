@@ -502,9 +502,7 @@ class VisionPage(QWidget):
                         buffer.close()
                     self.last_enrollment_sample_at = now
                 count = len(self.enrollment_samples)
-                self.enrollment_progress.setValue(
-                    min(count, self.enrollment_target)
-                )
+                self.enrollment_progress.setValue(min(count, self.enrollment_target))
                 if not quality_ok:
                     message = "MOVE CLOSER / CENTER FACE / IMPROVE LIGHTING"
                 else:
@@ -623,9 +621,7 @@ class VisionPage(QWidget):
             self.enrollment_consent = None
             self.enrollment_samples = []
             self.enrollment_photo = None
-            self.enroll_button.setEnabled(
-                bool(self.worker and self.worker.isRunning())
-            )
+            self.enroll_button.setEnabled(bool(self.worker and self.worker.isRunning()))
 
     def subject_selected(self, current, previous):
         self.delete_button.setEnabled(current is not None)
