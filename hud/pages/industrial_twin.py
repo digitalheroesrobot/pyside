@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QVBoxLayout,
     QHBoxLayout,
-    QGridLayout,
     QComboBox,
     QPushButton,
     QSlider,
@@ -282,8 +281,6 @@ class IndustrialTwinPage(QWidget):
             f"{name.upper()}  ·  PROCEDURAL PREVIEW; LOAD THE MATCHING GLB FOR THE EXACT MODEL"
         )
         if self.viewer:
-            import json
-
             self.viewer.page().runJavaScript(f"setRobotProfile({json.dumps(name)});")
 
     def _browse_model(self):
