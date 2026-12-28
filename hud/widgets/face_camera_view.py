@@ -40,18 +40,24 @@ class CameraWorker(QThread):
         backends.append(cv2.CAP_ANY)
 
         try:
-            for backend in backends:
-                candidate = cv2.VideoCapture(self.camera_index, backend)
-                if candidate.isOpened():
-                    capture = candidate
+            # Try the selected index first, then common Linux camera indices.
+            indices = list(dict.fromkeys([self.camera_index, *range(6)]))
+            for index in indices:
+                for backend in backends:
+                    candidate = cv2.VideoCapture(index, backend)
+                    if candidate.isOpened():
+                        capture = candidate
+                        self.camera_index = index
+                        break
+                    candidate.release()
+                if capture is not None:
                     break
-                candidate.release()
 
             if capture is None:
                 self.failed.emit(
-                    f"Cannot open camera {self.camera_index}. "
-                    "Check that the camera is connected, not busy in another app, "
-                    "and accessible to this user (for example /dev/video* permissions)."
+                    "No camera could be opened (device indices 0-5 checked). "
+                    "Check camera connection, Linux camera permissions, and whether "
+                    "another application is using the camera."
                 )
                 return
 
@@ -74,10 +80,12 @@ class CameraWorker(QThread):
 
             if engine is None:
                 self.status_changed.emit(
-                    "CAMERA ONLINE", "VIDEO ONLY / AI MODEL UNAVAILABLE"
+                    "CAMERA ONLINE", f"DEVICE {self.camera_index} / VIDEO ONLY - AI MODEL UNAVAILABLE"
                 )
             else:
-                self.status_changed.emit("CAMERA ONLINE", "LIVE FACE ANALYSIS")
+                self.status_changed.emit(
+                    "CAMERA ONLINE", f"DEVICE {self.camera_index} / LIVE FACE ANALYSIS"
+                )
 
             while self._running:
                 ok, frame = capture.read()
