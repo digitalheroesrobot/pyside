@@ -17,11 +17,6 @@ RECOGNIZER_MODEL = MODEL_DIR / "face_recognition_sface_2021dec.onnx"
 COSINE_THRESHOLD = 0.363
 
 
-def _numpy():
-    import numpy as np
-    return np
-
-
 class FaceModelUnavailable(RuntimeError):
     pass
 
@@ -78,7 +73,7 @@ class FaceIdentityStore:
             (
                 int(row["identity_id"]),
                 row["display_name"],
-                _numpy().asarray(json.loads(row["embedding_json"]), dtype=_numpy().float32),
+                json.loads(row["embedding_json"]),
             )
             for row in rows
         ]
@@ -101,7 +96,7 @@ class FaceIdentityStore:
                     consented_at=excluded.consented_at,
                     updated_at=excluded.updated_at
                 """,
-                (name, json.dumps(vector.tolist()), now, now),
+                (name, json.dumps(vector), now, now),
             )
 
     def delete(self, identity_id):
