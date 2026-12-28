@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QColor
 from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -46,7 +47,7 @@ class FaceHologramView(QWidget):
         self.web = QWebEngineView(self)
         self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.web.setStyleSheet("background:#04121b;border:0;")
-        self.web.page().setBackgroundColor(Qt.GlobalColor.transparent)
+        self.web.page().setBackgroundColor(QColor(0, 0, 0, 0))
         settings = self.web.settings()
         settings.setAttribute(
             QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
