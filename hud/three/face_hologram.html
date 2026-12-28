@@ -10,7 +10,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #state{position:absolute;right:22px;top:18px;color:#82b9c4;font:9px 'DejaVu Sans Mono',monospace;letter-spacing:1px;z-index:2}
 #readouts{position:absolute;right:22px;bottom:25px;color:#64d9df;font:9px 'DejaVu Sans Mono',monospace;line-height:2;text-align:right;z-index:2}
 #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#69eee9;font:800 11px 'DejaVu Sans Mono',monospace;letter-spacing:2px;background:#04121bcc;z-index:3;text-align:center;padding:24px}
-#corners{position:absolute;inset:12px;border:1px solid #1a5260;pointer-events:none;z-index:2}
+#diagnostic{position:absolute;left:22px;right:22px;bottom:18px;color:#ffd08a;font:9px monospace;line-height:1.5;white-space:pre-wrap;z-index:5;pointer-events:none;text-shadow:0 1px 4px #000}#corners{position:absolute;inset:12px;border:1px solid #1a5260;pointer-events:none;z-index:2}
 #corners:before,#corners:after{content:'';position:absolute;left:0;right:0;height:1px;background:#1a5260}
 #corners:before{top:33px}#corners:after{bottom:33px}
 </style>
@@ -20,7 +20,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="top">AEROS // BIOMETRIC HOLOGRAM</div>
 <div id="state">3D SUBJECT MODEL / INITIALIZING</div>
 <div id="readouts">SUBJECT MESH  /  LOADING<br>OPTICAL SCAN  /  STANDBY<br>IDENTITY LINK  /  LOCAL</div>
-<div id="loading">LOADING THREE.JS ENGINE…</div><div id="corners"></div>
+<div id="loading">LOADING THREE.JS ENGINE…</div><div id="diagnostic">PAGE STARTED / WAITING FOR MODULE ENGINE</div><div id="corners"></div>
 </div>
 <script type="module">
 import * as THREE from './three.module.min.js';
@@ -32,6 +32,7 @@ const readouts=document.getElementById('readouts');
 function fail(message,error){
   loading.style.display='flex';loading.style.background='#04121bf2';
   loading.style.color='#ffbd78';loading.textContent=message;
+  document.getElementById('diagnostic').textContent=String(error||message);
   state.textContent='3D RENDERER / ERROR';
   console.error('[AEROS hologram]',message,error||'');
 }
@@ -41,7 +42,7 @@ try{
   const stage=document.getElementById('stage');
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(36,1,.01,100);
-  camera.position.set(0,.12,5.2);camera.lookAt(0,-.03,0);
+  camera.position.set(0,.1,5);camera.lookAt(0,0,0);
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   renderer.setSize(stage.clientWidth,stage.clientHeight);
@@ -63,6 +64,7 @@ try{
   const scan=new THREE.Mesh(new THREE.PlaneGeometry(2.3,.012),new THREE.MeshBasicMaterial({color:0x79ffff,transparent:true,opacity:.7,side:THREE.DoubleSide}));
   scan.position.set(0,-1.15,0);subject.add(scan);
   const modelUrl=new URL('../../models/human/male-base-mesh-t-pose.glb',window.location.href).href;
+  document.getElementById('diagnostic').textContent='ENGINE READY\\nMODEL URL: '+modelUrl;
   const loader=new GLTFLoader();
   let human=null,baseHumanY=0;
   loader.load(modelUrl,gltf=>{
@@ -71,8 +73,11 @@ try{
     const box=new THREE.Box3().setFromObject(human);
     const size=box.getSize(new THREE.Vector3());
     const center=box.getCenter(new THREE.Vector3());
+    const meshStats={meshes:0,skinned:0};
+    human.traverse(o=>{if(o.isMesh){meshStats.meshes++;if(o.isSkinnedMesh)meshStats.skinned++;}});
+    if(meshStats.meshes===0){fail('GLB LOADED BUT CONTAINS NO MESH',new Error(JSON.stringify(meshStats)));return;}
     const maxDimension=Math.max(size.x,size.y,size.z,.01);
-    const scale=2.42/maxDimension;
+    const scale=2.7/maxDimension;
     human.scale.setScalar(scale);
     human.position.set(-center.x*scale,-center.y*scale,-center.z*scale);
     const cyan=new THREE.MeshBasicMaterial({color:0x31e9f3,wireframe:true,transparent:true,opacity:.86,depthWrite:false,side:THREE.DoubleSide});
@@ -87,14 +92,18 @@ try{
     const fitted=new THREE.Box3().setFromObject(human);
     baseHumanY=-1.20-fitted.min.y;
     human.position.y=baseHumanY;
+    const fitDistance=(2.7/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))))*1.35;
+    camera.position.set(fitDistance*.12,fitDistance*.10,fitDistance);
+    camera.lookAt(0,0,0);
     document.getElementById('loading').style.display='none';
     state.textContent='3D HUMAN MODEL / LOADED';
     readouts.innerHTML='SUBJECT MESH  /  ONLINE<br>OPTICAL SCAN  /  ACTIVE<br>IDENTITY LINK  /  LOCAL';
-    console.info('[AEROS hologram] Model loaded',modelUrl,'dimensions',size);
+    document.getElementById('diagnostic').textContent='GLB LOAD SUCCESS\\nMeshes: '+meshStats.meshes+' / Skinned: '+meshStats.skinned+'\\nBounds: '+size.x.toFixed(3)+' × '+size.y.toFixed(3)+' × '+size.z.toFixed(3)+'\\nURL: '+modelUrl;
+    console.info('[AEROS hologram] Model loaded',modelUrl,'dimensions',size,'meshStats',meshStats);
   },event=>{
     if(event.total>0)loading.textContent='LOADING HUMAN MODEL  /  '+Math.round(event.loaded/event.total*100)+'%';
   },error=>{
-    fail('3D MODEL LOAD FAILED<br>'+modelUrl+'<br>Open the application log for details.',error);
+    fail('3D MODEL LOAD FAILED',new Error('URL: '+modelUrl+' / '+String(error)));
   });
   function resize(){
     const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
@@ -111,6 +120,6 @@ try{
     renderer.render(scene,camera);
   }
   resize();frame();
-}catch(error){fail('3D ENGINE INITIALIZATION FAILED<br>'+String(error),error);}
+}catch(error){fail('3D ENGINE INITIALIZATION FAILED',error);}
 </script>
 </body></html>
