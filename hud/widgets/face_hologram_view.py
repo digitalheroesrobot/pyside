@@ -1,6 +1,9 @@
 """Tabbed live camera and 3D biometric hologram viewport."""
 
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtWebEngineCore import QWebEngineSettings
@@ -8,6 +11,13 @@ from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from hud.widgets.face_camera_view import FaceCameraView
+
+
+class _QuietLocalHandler(SimpleHTTPRequestHandler):
+    """Serve local 3D assets without noisy per-request console output."""
+
+    def log_message(self, format, *args):
+        pass
 
 
 class FaceHologramView(QWidget):
@@ -48,16 +58,28 @@ class FaceHologramView(QWidget):
         self.web.setStyleSheet("background:#04121b;border:0;")
         settings = self.web.settings()
         settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
-        settings.setAttribute(
-            QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
+
+        # Chromium can reject ES modules loaded from file:// URLs. Serve the
+        # project assets over an ephemeral loopback-only HTTP endpoint instead.
+        self._project_root = Path(__file__).resolve().parents[2]
+        handler = partial(
+            _QuietLocalHandler,
+            directory=str(self._project_root),
         )
-        settings.setAttribute(
-            QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True
+        self._asset_server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self._asset_server.daemon_threads = True
+        self._asset_thread = Thread(
+            target=self._asset_server.serve_forever,
+            name="aeros-hologram-assets",
+            daemon=True,
         )
-        scene_file = (
-            Path(__file__).resolve().parents[1] / "three" / "face_hologram.html"
+        self._asset_thread.start()
+
+        scene_url = (
+            f"http://127.0.0.1:{self._asset_server.server_port}"
+            "/hud/three/face_hologram.html"
         )
-        self.web.load(QUrl.fromLocalFile(str(scene_file)))
+        self.web.load(QUrl(scene_url))
         self.tabs.addTab(self.web, "◇  3D HUMAN HOLOGRAM")
         self.tabs.setCurrentIndex(0)
 
@@ -66,3 +88,9 @@ class FaceHologramView(QWidget):
 
     def set_frame(self, image, observations, fps):
         self.camera_view.set_frame(image, observations, fps)
+
+    def closeEvent(self, event):
+        if hasattr(self, "_asset_server"):
+            self._asset_server.shutdown()
+            self._asset_server.server_close()
+        super().closeEvent(event)
