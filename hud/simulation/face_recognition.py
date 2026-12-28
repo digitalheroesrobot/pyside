@@ -9,14 +9,17 @@ import sqlite3
 import time
 from pathlib import Path
 
-import cv2
-import numpy as np
 
 
 MODEL_DIR = Path(__file__).resolve().parents[2] / "models" / "face"
 DETECTOR_MODEL = MODEL_DIR / "face_detection_yunet_2023mar.onnx"
 RECOGNIZER_MODEL = MODEL_DIR / "face_recognition_sface_2021dec.onnx"
 COSINE_THRESHOLD = 0.363
+
+
+def _numpy():
+    import numpy as np
+    return np
 
 
 class FaceModelUnavailable(RuntimeError):
@@ -75,7 +78,7 @@ class FaceIdentityStore:
             (
                 int(row["identity_id"]),
                 row["display_name"],
-                np.asarray(json.loads(row["embedding_json"]), dtype=np.float32),
+                _numpy().asarray(json.loads(row["embedding_json"]), dtype=_numpy().float32),
             )
             for row in rows
         ]
@@ -113,6 +116,7 @@ class FaceIdentityStore:
 
 
 def normalize_embedding(embedding):
+    np = _numpy()
     vector = np.asarray(embedding, dtype=np.float32).reshape(-1)
     norm = float(np.linalg.norm(vector))
     if not np.isfinite(norm) or norm < 1e-8:
@@ -135,14 +139,16 @@ def match_embedding(embedding, templates, threshold=COSINE_THRESHOLD):
 
 class OpenCVFaceEngine:
     def __init__(self):
+        import cv2
+        self.cv2 = cv2
         if not DETECTOR_MODEL.is_file() or not RECOGNIZER_MODEL.is_file():
             raise FaceModelUnavailable(
                 "Face AI models are missing. Run: python3 scripts/download_face_models.py"
             )
-        self.detector = cv2.FaceDetectorYN.create(
+        self.detector = self.cv2.FaceDetectorYN.create(
             str(DETECTOR_MODEL), "", (320, 320), 0.82, 0.3, 5000
         )
-        self.recognizer = cv2.FaceRecognizerSF.create(str(RECOGNIZER_MODEL), "")
+        self.recognizer = self.cv2.FaceRecognizerSF.create(str(RECOGNIZER_MODEL), "")
 
     def process(self, frame):
         height, width = frame.shape[:2]
@@ -161,7 +167,7 @@ class OpenCVFaceEngine:
                 aligned = self.recognizer.alignCrop(frame, face)
                 feature = self.recognizer.feature(aligned).reshape(-1)
                 embedding = normalize_embedding(feature)
-            except cv2.error:
+            except self.cv2.error:
                 continue
             observations.append(
                 {
