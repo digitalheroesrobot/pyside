@@ -34,7 +34,6 @@ class CameraWorker(QThread):
 
         self._running = True
         capture = None
-        backend_errors = []
         backends = []
         if hasattr(cv2, "CAP_V4L2"):
             backends.append(cv2.CAP_V4L2)
@@ -47,7 +46,6 @@ class CameraWorker(QThread):
                     capture = candidate
                     break
                 candidate.release()
-                backend_errors.append(str(backend))
 
             if capture is None:
                 self.failed.emit(
@@ -64,11 +62,9 @@ class CameraWorker(QThread):
             capture.set(cv2.CAP_PROP_FPS, 30)
 
             engine = None
-            engine_error = None
             try:
                 engine = OpenCVFaceEngine()
             except Exception as exc:
-                engine_error = str(exc)
 
             tracker = IoUFaceTracker()
             previous = time.perf_counter()
@@ -132,7 +128,6 @@ class CameraWorker(QThread):
             if capture is not None:
                 capture.release()
             self._running = False
-            self.status_changed.emit("CAMERA OFFLINE", "STOPPED")
 
 class FaceCameraView(QWidget):
     """Actual camera image with precise face boxes and identity tracking overlays."""
