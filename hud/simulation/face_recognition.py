@@ -29,7 +29,11 @@ class FaceIdentityStore:
     def __init__(self, database_path=None):
         if database_path is None:
             database_path = (
-                Path.home() / ".local" / "share" / "aeros_hud" / "face_identities.sqlite3"
+                Path.home()
+                / ".local"
+                / "share"
+                / "aeros_hud"
+                / "face_identities.sqlite3"
             )
         self.path = Path(database_path).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -99,7 +103,9 @@ class FaceIdentityStore:
 
     def delete(self, identity_id):
         with self._connect() as db:
-            db.execute("DELETE FROM identities WHERE identity_id = ?", (int(identity_id),))
+            db.execute(
+                "DELETE FROM identities WHERE identity_id = ?", (int(identity_id),)
+            )
 
     def clear(self):
         with self._connect() as db:
@@ -206,7 +212,8 @@ class IoUFaceTracker:
                 self.tracks[best_id] = {"bbox": box, "missing": 0}
             observation["track_id"] = best_id
         self.tracks = {
-            key: value for key, value in self.tracks.items()
+            key: value
+            for key, value in self.tracks.items()
             if value["missing"] <= self.max_missing
         }
         return observations

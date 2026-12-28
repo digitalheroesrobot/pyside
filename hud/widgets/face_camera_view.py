@@ -111,16 +111,21 @@ class FaceCameraView(QWidget):
             painter.setPen(QColor("#70e8e8"))
             painter.setFont(QFont("DejaVu Sans Mono", 11, QFont.Weight.Bold))
             painter.drawText(
-                self.rect(), Qt.AlignmentFlag.AlignCenter,
+                self.rect(),
+                Qt.AlignmentFlag.AlignCenter,
                 "CAMERA STANDBY\n\nCONNECT CAMERA TO BEGIN LIVE FACE ANALYSIS",
             )
-            self._corners(painter, QRectF(18, 18, self.width()-36, self.height()-36))
+            self._corners(
+                painter, QRectF(18, 18, self.width() - 36, self.height() - 36)
+            )
             painter.end()
             return
 
         target = QRectF(self.rect())
         image_size = self.image.size()
-        scale = min(target.width() / image_size.width(), target.height() / image_size.height())
+        scale = min(
+            target.width() / image_size.width(), target.height() / image_size.height()
+        )
         draw_w, draw_h = image_size.width() * scale, image_size.height() * scale
         image_rect = QRectF(
             (self.width() - draw_w) / 2, (self.height() - draw_h) / 2, draw_w, draw_h
@@ -136,9 +141,13 @@ class FaceCameraView(QWidget):
                 w * scale,
                 h * scale,
             )
-            color = QColor("#58f0df") if observation.get("identity") else QColor("#ffbf69")
+            color = (
+                QColor("#58f0df") if observation.get("identity") else QColor("#ffbf69")
+            )
             self._corners(painter, box, color, 17)
-            painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 105), 1))
+            painter.setPen(
+                QPen(QColor(color.red(), color.green(), color.blue(), 105), 1)
+            )
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(box.adjusted(5, 5, -5, -5), 3, 3)
             label = observation.get("label", "UNKNOWN")
@@ -146,11 +155,18 @@ class FaceCameraView(QWidget):
             score = observation.get("similarity")
             score_text = f"  {score * 100:.1f}%" if score is not None else ""
             text = f"TRK-{track:03d}  /  {label}{score_text}"
-            label_rect = QRectF(box.left(), max(8, box.top() - 25), max(150, min(box.width()+100, 330)), 21)
+            label_rect = QRectF(
+                box.left(),
+                max(8, box.top() - 25),
+                max(150, min(box.width() + 100, 330)),
+                21,
+            )
             painter.fillRect(label_rect, QColor(3, 15, 23, 225))
             painter.setPen(color)
             painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
-            painter.drawText(label_rect.adjusted(7, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text)
+            painter.drawText(
+                label_rect.adjusted(7, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text
+            )
 
         if self.scan_enabled:
             y = image_rect.top() + (self.scan_phase % max(1, int(image_rect.height())))
@@ -162,20 +178,28 @@ class FaceCameraView(QWidget):
         painter.fillRect(hud, QColor(3, 14, 22, 210))
         painter.setPen(QColor("#78f0e8"))
         painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
-        painter.drawText(hud.adjusted(8, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter,
-                         f"LIVE OPTIC  /  {self.fps:04.1f} FPS")
+        painter.drawText(
+            hud.adjusted(8, 0, -4, 0),
+            Qt.AlignmentFlag.AlignVCenter,
+            f"LIVE OPTIC  /  {self.fps:04.1f} FPS",
+        )
         footer = QRectF(20, self.height() - 48, self.width() - 40, 27)
         painter.fillRect(footer, QColor(3, 14, 22, 215))
         painter.setPen(QColor("#a8c3ce"))
         count = len(self.observations)
-        painter.drawText(footer.adjusted(9, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter,
-                         f"{self.status}    •    FACES: {count:02d}    •    LOCAL PROCESSING")
+        painter.drawText(
+            footer.adjusted(9, 0, -4, 0),
+            Qt.AlignmentFlag.AlignVCenter,
+            f"{self.status}    •    FACES: {count:02d}    •    LOCAL PROCESSING",
+        )
         painter.end()
 
     @staticmethod
     def _corners(painter, rect, color=None, length=22):
         color = color or QColor("#54e9e7")
-        painter.setPen(QPen(color, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap))
+        painter.setPen(
+            QPen(color, 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap)
+        )
         for x, sx in ((rect.left(), 1), (rect.right(), -1)):
             for y, sy in ((rect.top(), 1), (rect.bottom(), -1)):
                 painter.drawLine(QPointF(x, y), QPointF(x + sx * length, y))
