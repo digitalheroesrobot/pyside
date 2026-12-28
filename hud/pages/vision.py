@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
+    QProgressBar,
     QSlider,
     QVBoxLayout,
     QWidget,
@@ -260,6 +261,31 @@ class VisionPage(QWidget):
         self.telemetry.setMinimumHeight(105)
         right_layout.addWidget(self.telemetry)
         right_layout.addStretch()
+        right_layout.addWidget(self._eyebrow("ENROLLMENT PROGRESS"))
+        self.enrollment_progress = QProgressBar()
+        self.enrollment_progress.setRange(0, self.enrollment_target)
+        self.enrollment_progress.setValue(0)
+        self.enrollment_progress.setFormat("%p%  /  %v OF %m")
+        self.enrollment_progress.setTextVisible(True)
+        self.enrollment_progress.setFixedHeight(18)
+        self.enrollment_progress.setStyleSheet("""
+            QProgressBar {
+                color:#dfffff;
+                background:#04131c;
+                border:1px solid #28515d;
+                border-radius:2px;
+                text-align:center;
+                font-family:'DejaVu Sans Mono';
+                font-size:8px;
+                font-weight:900;
+            }
+            QProgressBar::chunk {
+                background:qlineargradient(x1:0,y1:0,x2:1,y2:0,
+                    stop:0 #168f9b, stop:0.55 #42d9d0, stop:1 #a0fff2);
+                border-radius:1px;
+            }
+        """)
+        right_layout.addWidget(self.enrollment_progress)
         self.enrollment_status = QLabel("ENROLLMENT IDLE")
         self.enrollment_status.setWordWrap(True)
         self.enrollment_status.setStyleSheet(
@@ -476,6 +502,9 @@ class VisionPage(QWidget):
                         buffer.close()
                     self.last_enrollment_sample_at = now
                 count = len(self.enrollment_samples)
+                self.enrollment_progress.setValue(
+                    min(count, self.enrollment_target)
+                )
                 if not quality_ok:
                     message = "MOVE CLOSER / CENTER FACE / IMPROVE LIGHTING"
                 else:
@@ -558,6 +587,8 @@ class VisionPage(QWidget):
         self.enrollment_samples = []
         self.enrollment_photo = None
         self.last_enrollment_sample_at = 0.0
+        self.enrollment_progress.setValue(0)
+        self.enroll_button.setEnabled(False)
         self.enrollment_status.setText(
             f"ALIGN {name.upper()} WITH CAMERA  /  CAPTURING {self.enrollment_target} FRAMES"
         )
@@ -580,16 +611,21 @@ class VisionPage(QWidget):
             enrolled_name = self.enrollment_name
             self.templates = self.store.templates()
             self.refresh_subjects()
+            self.enrollment_progress.setValue(self.enrollment_target)
             self.enrollment_status.setText(f"ENROLLMENT COMPLETE  /  {enrolled_name}")
             self._event(f"LOCAL FACE TEMPLATE ENROLLED: {enrolled_name}")
         except Exception as exc:
             QMessageBox.warning(self, "Enrollment failed", str(exc))
             self.enrollment_status.setText("ENROLLMENT FAILED")
+            self.enrollment_progress.setValue(0)
         finally:
             self.enrollment_name = None
             self.enrollment_consent = None
             self.enrollment_samples = []
             self.enrollment_photo = None
+            self.enroll_button.setEnabled(
+                bool(self.worker and self.worker.isRunning())
+            )
 
     def subject_selected(self, current, previous):
         self.delete_button.setEnabled(current is not None)
