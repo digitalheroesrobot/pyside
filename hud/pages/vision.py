@@ -31,65 +31,7 @@ from hud.simulation.face_recognition import (
 )
 from hud.widgets.face_camera_view import CameraWorker
 from hud.widgets.face_hologram_view import FaceHologramView
-
-
-class EnrollmentDialog(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Enroll a face")
-        self.setModal(True)
-        self.setMinimumWidth(440)
-        self.setStyleSheet("""
-            QDialog { background:#0a1823; color:#dff5fb; }
-            QLabel { color:#c1d5df; font-size:10px; }
-            QLineEdit {
-                background:#07131d; border:1px solid #315363; border-radius:3px;
-                padding:9px; color:#effcff; font-size:12px;
-            }
-            QCheckBox { color:#91c3cd; font-size:10px; spacing:8px; }
-            QPushButton {
-                background:#102b38; border:1px solid #3a6875; border-radius:3px;
-                color:#d8faff; padding:8px 14px; font-weight:800;
-            }
-        """)
-        layout = QVBoxLayout(self)
-        layout.setSpacing(12)
-        title = QLabel("NEW LOCAL FACE ENROLLMENT")
-        title.setStyleSheet(
-            "color:#65e9e3;font-size:13px;font-weight:900;letter-spacing:1px;"
-        )
-        layout.addWidget(title)
-        layout.addWidget(
-            QLabel(
-                "Enter the person's name. Enrollment captures face features from the live camera."
-            )
-        )
-        self.name = QLineEdit()
-        self.name.setPlaceholderText("Full name / subject label")
-        layout.addWidget(self.name)
-        self.consent = QCheckBox(
-            "I confirm this person has explicitly agreed to local face enrollment."
-        )
-        self.consent.setWordWrap(True)
-        layout.addWidget(self.consent)
-        privacy = QLabel(
-            "Privacy: processing stays on this computer. Raw camera frames are not saved. "
-            "Only a numerical face template and the entered label are stored locally. "
-            "Use only with the person's knowledge and permission."
-        )
-        privacy.setWordWrap(True)
-        privacy.setStyleSheet("color:#829eac;font-size:9px;")
-        layout.addWidget(privacy)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
-        )
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("BEGIN ENROLLMENT")
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-
-    def values(self):
-        return self.name.text().strip(), self.consent.isChecked()
+from hud.widgets.face_enrollment_dialog import FaceEnrollmentDialog
 
 
 class VisionPage(QWidget):
@@ -558,7 +500,7 @@ class VisionPage(QWidget):
     def begin_enrollment(self):
         if not self.worker or not self.worker.isRunning():
             return
-        dialog = EnrollmentDialog(self)
+        dialog = FaceEnrollmentDialog(self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         name, consented = dialog.values()
