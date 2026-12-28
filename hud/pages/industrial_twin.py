@@ -4,6 +4,7 @@ Robot motion, PLC values and production telemetry are demonstration data until
 a hardware or simulator adapter is connected.
 """
 
+import json
 import math
 from pathlib import Path
 
@@ -293,8 +294,6 @@ class IndustrialTwinPage(QWidget):
         if not path:
             return
         if self.viewer:
-            import json
-
             self.viewer.page().runJavaScript(
                 f"loadRobotModel({json.dumps(QUrl.fromLocalFile(path).toString())});"
             )
