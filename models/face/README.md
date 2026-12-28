@@ -49,7 +49,7 @@ enrollment conditions. A threshold is not a calibrated probability.
 - YuNet face detection + SFace feature extraction and cosine matching.
 - Multiple faces per frame and lightweight IoU-based temporal track IDs.
 - Local SQLite enrollment store; no cloud service and no raw image archive.
-- Enrollment uses 18 frames from one live session and averages the embeddings.
+- Enrollment collects 24 quality-gated frames over several seconds from one live session and averages the embeddings.
 - No liveness / anti-spoofing, demographic fairness validation, access-control
   decision logic, or production biometric security hardening is implemented.
 - Similarity scores are not proof of identity. Use only for consented testing
