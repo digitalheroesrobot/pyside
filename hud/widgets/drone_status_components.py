@@ -102,7 +102,6 @@ class DroneWireframeView(QWidget):
             ("body_front", "camera"),
             ("body_back", "tail"),
         ]
-        cyan = QColor("#56dfff")
         # Soft glow under-stroke followed by crisp technical linework.
         for a, b in edges:
             pa, pb = project(a), project(b)
