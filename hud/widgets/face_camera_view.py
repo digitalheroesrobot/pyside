@@ -24,7 +24,13 @@ class CameraWorker(QThread):
         self.wait(2500)
 
     def run(self):
-        import cv2
+        try:
+            import cv2
+        except ImportError:
+            self.failed.emit(
+                "OpenCV is not installed. Run: python3 -m pip install -r requirements-vision.txt"
+            )
+            return
 
         self._running = True
         capture = cv2.VideoCapture(self.camera_index, cv2.CAP_V4L2)
