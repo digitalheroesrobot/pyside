@@ -39,7 +39,7 @@ window.addEventListener('error',e=>console.error('[AEROS hologram window error]'
 window.addEventListener('unhandledrejection',e=>console.error('[AEROS hologram promise error]',e.reason));
 try{
   const THREE=await import('three');
-  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+  const {GLTFLoader}=await import('three/addons/GLTFLoader.js');
   const stage=document.getElementById('stage');
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(36,1,.01,100);
