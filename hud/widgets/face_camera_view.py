@@ -287,42 +287,34 @@ class FaceCameraView(QWidget):
             painter.drawEllipse(line_end, 2.2, 2.2)
 
             field = QRectF(rail_x, rail_y, rail_width, rail_height)
-            # Cut-corner silhouette inspired by airborne electro-optical targeting displays.
-            panel = QPainterPath()
-            cut = min(9.0, max(4.0, rail_width * 0.045))
-            panel.moveTo(field.left() + cut, field.top())
-            panel.lineTo(field.right() - cut, field.top())
-            panel.lineTo(field.right(), field.top() + cut)
-            panel.lineTo(field.right(), field.bottom() - cut)
-            panel.lineTo(field.right() - cut, field.bottom())
-            panel.lineTo(field.left() + cut, field.bottom())
-            panel.lineTo(field.left(), field.bottom() - cut)
-            panel.lineTo(field.left(), field.top() + cut)
-            panel.closeSubpath()
-
-            glass = QLinearGradient(field.topLeft(), field.bottomLeft())
-            glass.setColorAt(0.0, QColor(5, 24, 34, 226))
-            glass.setColorAt(0.52, QColor(7, 35, 45, 204))
-            glass.setColorAt(1.0, QColor(3, 15, 25, 224))
-            painter.fillPath(panel, glass)
+            # Transparent HUD overlay: no filled panel, only interrupted targeting strokes.
+            cut = min(10.0, max(4.0, rail_width * 0.045))
+            stroke = QColor(color.red(), color.green(), color.blue(), 220)
+            dim_stroke = QColor(color.red(), color.green(), color.blue(), 105)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(
-                QPen(QColor(color.red(), color.green(), color.blue(), 205), 1.15)
-            )
-            painter.drawPath(panel)
+            painter.setPen(QPen(stroke, 1.35, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap))
 
-            # Short luminous indexing bars and a restrained inner highlight.
-            painter.setPen(
-                QPen(QColor(color.red(), color.green(), color.blue(), 235), 2.2)
+            # Four separated corner brackets replace the former angular enclosure.
+            bracket = min(13.0, max(6.0, rail_width * 0.075))
+            for x, sx in ((field.left(), 1), (field.right(), -1)):
+                for y, sy in ((field.top(), 1), (field.bottom(), -1)):
+                    painter.drawLine(QPointF(x, y), QPointF(x + sx * bracket, y))
+                    painter.drawLine(QPointF(x, y), QPointF(x, y + sy * 5.0))
+
+            # Broken indexing strokes keep the HUD technical without boxing the text in.
+            painter.setPen(QPen(stroke, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap))
+            painter.drawLine(
+                QPointF(field.left() + bracket + 3, field.top()),
+                QPointF(field.left() + bracket + 19, field.top()),
+            )
+            painter.setPen(QPen(dim_stroke, 1.0))
+            painter.drawLine(
+                QPointF(field.left() + 5, field.bottom() + 3),
+                QPointF(field.left() + min(rail_width * 0.42, 58.0), field.bottom() + 3),
             )
             painter.drawLine(
-                QPointF(field.left() + cut + 2, field.top() + 3),
-                QPointF(field.left() + cut + 19, field.top() + 3),
-            )
-            painter.setPen(QPen(QColor(195, 244, 248, 55), 1))
-            painter.drawLine(
-                QPointF(field.left() + 7, field.top() + 5),
-                QPointF(field.right() - 8, field.top() + 5),
+                QPointF(field.right() - min(rail_width * 0.24, 34.0), field.top() - 3),
+                QPointF(field.right() - 5, field.top() - 3),
             )
 
             if compact:
@@ -470,18 +462,6 @@ class FaceCameraView(QWidget):
                     gauge_rect.adjusted(0, 0, 0, 1),
                     Qt.AlignmentFlag.AlignCenter,
                     f"{metric * 100:.0f}",
-                )
-                painter.setFont(QFont("DejaVu Sans Mono", 5, QFont.Weight.Bold))
-                painter.setPen(QColor("#a9c7d0"))
-                painter.drawText(
-                    QRectF(
-                        gauge_rect.left() - 1,
-                        gauge_rect.bottom() - 11,
-                        gauge_rect.width() + 2,
-                        8,
-                    ),
-                    Qt.AlignmentFlag.AlignCenter,
-                    "CONFIDENCE",
                 )
 
             if self.landmarks_enabled:
