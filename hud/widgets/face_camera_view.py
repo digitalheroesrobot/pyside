@@ -362,7 +362,9 @@ class FaceCameraView(QWidget):
                     start_angle = (225 - segment * (270 / segment_count)) * 16
                     span_angle = -(270 / segment_count - 4.0) * 16
                     segment_pen = QPen(
-                        color if segment < active_segments else QColor(91, 119, 132, 75),
+                        color
+                        if segment < active_segments
+                        else QColor(91, 119, 132, 75),
                         2.5,
                         Qt.PenStyle.SolidLine,
                         Qt.PenCapStyle.FlatCap,
@@ -375,7 +377,9 @@ class FaceCameraView(QWidget):
                     )
 
                 # Fine outer index marks reinforce the optical-instrument aesthetic.
-                painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 125), 1))
+                painter.setPen(
+                    QPen(QColor(color.red(), color.green(), color.blue(), 125), 1)
+                )
                 for tick in range(7):
                     angle = (225 - tick * 45) * 3.141592653589793 / 180.0
                     inner_r, outer_r = 18.5, 21.0
