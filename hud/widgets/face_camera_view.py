@@ -247,7 +247,13 @@ class FaceCameraView(QWidget):
             track = int(observation.get("track_id", 0))
             score = observation.get("similarity")
             detection = float(observation.get("detection", 0.0) or 0.0)
-            state = "LOCKED" if is_selected else "IDENTIFIED" if is_registered else "UNVERIFIED"
+            state = (
+                "LOCKED"
+                if is_selected
+                else "IDENTIFIED"
+                if is_registered
+                else "UNVERIFIED"
+            )
             metric = float(score) if score is not None else detection
             metric_name = "MATCH" if score is not None else "DETECT"
             metric = max(0.0, min(1.0, metric))
@@ -266,14 +272,18 @@ class FaceCameraView(QWidget):
                 )
 
             # Fine leader line and endpoint tie the telemetry to this face.
-            anchor_x = min(max(box.center().x(), rail_x + 12.0), rail_x + rail_width - 12.0)
+            anchor_x = min(
+                max(box.center().x(), rail_x + 12.0), rail_x + rail_width - 12.0
+            )
             if rail_y < box.top():
                 line_start = QPointF(anchor_x, rail_y + rail_height)
                 line_end = QPointF(box.center().x(), box.top() - 3.0)
             else:
                 line_start = QPointF(anchor_x, rail_y)
                 line_end = QPointF(box.center().x(), box.bottom() + 3.0)
-            painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 155), 1))
+            painter.setPen(
+                QPen(QColor(color.red(), color.green(), color.blue(), 155), 1)
+            )
             painter.drawLine(line_start, line_end)
             painter.setBrush(color)
             painter.setPen(Qt.PenStyle.NoPen)
@@ -282,7 +292,9 @@ class FaceCameraView(QWidget):
             # Translucent lower field with an open top edge gives the data a HUD feel.
             field = QRectF(rail_x, rail_y, rail_width, rail_height)
             painter.fillRect(field, QColor(2, 12, 20, 188))
-            painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 175), 1))
+            painter.setPen(
+                QPen(QColor(color.red(), color.green(), color.blue(), 175), 1)
+            )
             painter.drawLine(
                 QPointF(rail_x, rail_y + rail_height),
                 QPointF(rail_x + rail_width, rail_y + rail_height),
