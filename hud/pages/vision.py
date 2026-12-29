@@ -686,8 +686,10 @@ class VisionPage(QWidget):
 
     def _display_observation(self, observation, selected=True):
         track_id = int(observation["track_id"])
-        self.identity_id.setText(f"TRACK ID  /  TRK-{track_id:03d}")
         if observation.get("identity"):
+            self.identity_id.setText(
+                f"SUBJECT ID  /  {int(observation['identity']):04d}  •  TRK-{track_id:03d}"
+            )
             self.identity_name.setText(observation["label"])
             self.identity_state.setText("REGISTERED  /  VERIFIED MATCH")
             self.identity_state.setStyleSheet(self._pill_style("#55dfc6"))
