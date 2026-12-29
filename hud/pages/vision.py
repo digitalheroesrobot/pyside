@@ -7,6 +7,7 @@ from PySide6.QtCore import QByteArray, QBuffer, QIODevice, Qt, QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
+    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -32,6 +33,71 @@ from hud.widgets.face_hologram_view import FaceHologramView
 from hud.widgets.face_enrollment_dialog import FaceEnrollmentDialog
 
 
+class EnrollmentProgressDialog(QDialog):
+    """Application-modal HUD shown while the selected face is being enrolled."""
+
+    def __init__(self, subject_name, track_id, target, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("AEROS // IDENTITY CAPTURE")
+        self.setModal(True)
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
+        self.setMinimumWidth(510)
+        self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
+        self.setStyleSheet("""
+            QDialog { background:#04111b; color:#e9ffff; border:1px solid #54e5d8; }
+            QLabel#Kicker { color:#64dcd8; font-size:9px; font-weight:900; letter-spacing:1.4px; }
+            QLabel#Subject { color:#f0ffff; font-size:19px; font-weight:900; }
+            QLabel#Detail { color:#9bb7c4; font-family:'DejaVu Sans Mono'; font-size:10px; }
+            QLabel#Percent { color:#75fff0; font-family:'DejaVu Sans Mono'; font-size:30px; font-weight:900; }
+            QProgressBar { background:#020b12; border:1px solid #285765; border-radius:4px; padding:2px; }
+            QProgressBar::chunk { background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #087f91,stop:0.5 #2bd5ca,stop:1 #b5fff5); border-radius:2px; }
+        """)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 22, 24, 22)
+        layout.setSpacing(14)
+        kicker = QLabel("AEROS  /  SECURE BIOMETRIC ENROLLMENT")
+        kicker.setObjectName("Kicker")
+        layout.addWidget(kicker)
+        heading = QLabel("CAPTURING SELECTED IDENTITY")
+        heading.setStyleSheet("color:#eaffff;font-size:15px;font-weight:900;letter-spacing:1px;")
+        layout.addWidget(heading)
+        self.subject_label = QLabel(subject_name)
+        self.subject_label.setObjectName("Subject")
+        layout.addWidget(self.subject_label)
+        self.track_label = QLabel(f"LOCKED TRACK  /  TRK-{track_id:03d}")
+        self.track_label.setObjectName("Detail")
+        layout.addWidget(self.track_label)
+        self.percent_label = QLabel("00%")
+        self.percent_label.setObjectName("Percent")
+        self.percent_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(self.percent_label)
+        self.progress = QProgressBar()
+        self.progress.setRange(0, target)
+        self.progress.setValue(0)
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(18)
+        layout.addWidget(self.progress)
+        self.count_label = QLabel(f"00  /  {target:02d} FACE SAMPLES")
+        self.count_label.setObjectName("Detail")
+        layout.addWidget(self.count_label)
+        self.status_label = QLabel("INITIALIZING TRACK-LOCKED CAPTURE...")
+        self.status_label.setObjectName("Kicker")
+        self.status_label.setWordWrap(True)
+        layout.addWidget(self.status_label)
+        note = QLabel("Keep the selected person inside the highlighted tracking frame.")
+        note.setObjectName("Detail")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+
+    def set_progress(self, value, target, status):
+        value = max(0, min(int(value), target))
+        percent = round(value * 100 / target)
+        self.progress.setValue(value)
+        self.percent_label.setText(f"{percent:02d}%")
+        self.count_label.setText(f"{value:02d}  /  {target:02d} FACE SAMPLES")
+        self.status_label.setText(status)
+
+
 class VisionPage(QWidget):
     """Modern biometric vision console backed by the actual system camera."""
 
@@ -46,6 +112,8 @@ class VisionPage(QWidget):
         self.enrollment_samples = []
         self.enrollment_photo = None
         self.enrollment_target = 24
+        self.selected_track_id = None
+        self.enrollment_dialog = None
         self.last_enrollment_sample_at = 0.0
         self.last_event = "SYSTEM INITIALIZED"
         self.latest_observations = []
@@ -200,6 +268,7 @@ class VisionPage(QWidget):
         view_header.addWidget(self.view_state)
         center.addLayout(view_header)
         self.view = FaceHologramView()
+        self.view.camera_view.track_selected.connect(self.on_track_selected)
         center.addWidget(self.view, 1)
         view_tools = QHBoxLayout()
         self.scan_toggle = QPushButton("SCAN LINE  /  ON")
@@ -464,8 +533,8 @@ class VisionPage(QWidget):
         self.worker.start()
         self.start_button.setEnabled(False)
         self.stop_button.setEnabled(True)
-        self.enroll_button.setEnabled(True)
-        self.view_state.setText("OPENING CAMERA DEVICE")
+        self.enroll_button.setEnabled(self.selected_track_id is not None)
+        self.view_state.setText("CLICK A FACE TRACKING BOX TO SELECT")
 
     def stop_camera(self):
         if self.worker:
@@ -474,6 +543,9 @@ class VisionPage(QWidget):
         self.start_button.setEnabled(True)
         self.stop_button.setEnabled(False)
         self.enroll_button.setEnabled(False)
+        self.selected_track_id = None
+        self.view.camera_view.selected_track_id = None
+        self.view.camera_view.update()
         self.view_state.setText("CAMERA STOPPED")
         self.view.set_status("CAMERA OFFLINE")
         self.camera_pill.setText("CAMERA STANDBY")
@@ -515,8 +587,17 @@ class VisionPage(QWidget):
             identified.append(observation)
 
         if self.enrollment_name:
-            if len(observations) == 1:
-                candidate = observations[0]
+            candidate = next(
+                (item for item in observations
+                 if item.get("track_id") == self.selected_track_id),
+                None,
+            )
+            if candidate is None:
+                message = (
+                    f"TRACK TRK-{self.selected_track_id:03d} NOT VISIBLE — "
+                    "HOLD POSITION TO RESUME"
+                )
+            else:
                 _, _, width, height = candidate["bbox"]
                 quality_ok = (
                     candidate["detection"] >= 0.85 and width >= 100 and height >= 100
@@ -535,22 +616,18 @@ class VisionPage(QWidget):
                     self.last_enrollment_sample_at = now
                 count = len(self.enrollment_samples)
                 self._set_enrollment_progress(count)
-                if not quality_ok:
-                    message = "MOVE CLOSER / CENTER FACE / IMPROVE LIGHTING"
-                else:
-                    message = (
-                        f"CAPTURING CONSENTED TEMPLATE  /  "
-                        f"{count:02d} OF {self.enrollment_target}"
-                    )
-                self.enrollment_status.setText(message)
-                if count >= self.enrollment_target:
-                    self._complete_enrollment()
-            elif len(observations) > 1:
-                self.enrollment_status.setText(
-                    "ENROLLMENT PAUSED — ONLY ONE FACE MAY BE IN FRAME"
+                message = (
+                    "MOVE CLOSER / CENTER FACE / IMPROVE LIGHTING"
+                    if not quality_ok
+                    else f"TRACK LOCKED  /  CAPTURING {count:02d} OF {self.enrollment_target}"
                 )
-            else:
-                self.enrollment_status.setText("ALIGN ONE FACE WITH THE CAMERA")
+            self.enrollment_status.setText(message)
+            if self.enrollment_dialog:
+                self.enrollment_dialog.set_progress(
+                    len(self.enrollment_samples), self.enrollment_target, message
+                )
+            if len(self.enrollment_samples) >= self.enrollment_target:
+                self._complete_enrollment()
 
         self.view.set_frame(image, identified, fps)
         self._set_metric(self.metric_faces, f"{len(observations):02d}")
@@ -598,9 +675,30 @@ class VisionPage(QWidget):
                 f"LAST UPDATE   {datetime.now():%H:%M:%S}"
             )
 
+    def on_track_selected(self, track_id):
+        self.selected_track_id = None if track_id < 0 else int(track_id)
+        self.view.camera_view.selected_track_id = self.selected_track_id
+        self.view.camera_view.update()
+        active = bool(self.worker and self.worker.isRunning())
+        self.enroll_button.setEnabled(active and self.selected_track_id is not None)
+        if self.selected_track_id is None:
+            self.view_state.setText("NO FACE TRACK SELECTED")
+            self.enrollment_status.setText("SELECT A FACE BOX BEFORE ENROLLMENT")
+        else:
+            self.view_state.setText(f"SELECTED TRACK  /  TRK-{self.selected_track_id:03d}")
+            self.enrollment_status.setText(
+                f"READY  /  SELECTED TRACK TRK-{self.selected_track_id:03d}"
+            )
+
     def begin_enrollment(self):
         if not self.worker or not self.worker.isRunning():
             return
+        if self.selected_track_id is None:
+            QMessageBox.information(
+                self, "Select a face", "Click the tracking rectangle around the person to enroll."
+            )
+            return
+        selected_track_id = self.selected_track_id
         dialog = FaceEnrollmentDialog(self)
         if dialog.exec() != 1:
             return
@@ -620,9 +718,21 @@ class VisionPage(QWidget):
         self._set_enrollment_progress(0)
         self.enroll_button.setEnabled(False)
         self.enrollment_status.setText(
-            f"ALIGN {name.upper()} WITH CAMERA  /  CAPTURING {self.enrollment_target} FRAMES"
+            f"LOCKED TO TRK-{selected_track_id:03d}  /  WAITING FOR FACE SAMPLES"
         )
-        self._event(f"CONSENTED ENROLLMENT STARTED: {name}")
+        self._event(f"CONSENTED ENROLLMENT STARTED: {name} / TRK-{selected_track_id:03d}")
+        self.enrollment_dialog = EnrollmentProgressDialog(
+            name, selected_track_id, self.enrollment_target, self
+        )
+        self.enrollment_dialog.exec()
+        self.enrollment_dialog = None
+        self.enrollment_name = None
+        self.enrollment_consent = None
+        self.enrollment_samples = []
+        self.enrollment_photo = None
+        self.enroll_button.setEnabled(
+            bool(self.worker and self.worker.isRunning() and self.selected_track_id is not None)
+        )
 
     def _complete_enrollment(self):
         try:
@@ -644,10 +754,18 @@ class VisionPage(QWidget):
             self._set_enrollment_progress(self.enrollment_target)
             self.enrollment_status.setText(f"ENROLLMENT COMPLETE  /  {enrolled_name}")
             self._event(f"LOCAL FACE TEMPLATE ENROLLED: {enrolled_name}")
+            if self.enrollment_dialog:
+                self.enrollment_dialog.set_progress(
+                    self.enrollment_target, self.enrollment_target,
+                    f"IDENTITY SAVED SUCCESSFULLY  /  {enrolled_name.upper()}",
+                )
+                self.enrollment_dialog.accept()
         except Exception as exc:
             QMessageBox.warning(self, "Enrollment failed", str(exc))
             self.enrollment_status.setText("ENROLLMENT FAILED")
             self._set_enrollment_progress(0)
+            if self.enrollment_dialog:
+                self.enrollment_dialog.reject()
         finally:
             self.enrollment_name = None
             self.enrollment_consent = None
@@ -659,6 +777,10 @@ class VisionPage(QWidget):
         value = max(0, min(int(value), self.enrollment_target))
         percent = round(value * 100 / self.enrollment_target)
         self.enrollment_progress.setValue(value)
+        if self.enrollment_dialog:
+            self.enrollment_dialog.set_progress(
+                value, self.enrollment_target, self.enrollment_status.text()
+            )
         self.enrollment_count_label.setText(
             f"{value:02d} / {self.enrollment_target:02d}"
         )
