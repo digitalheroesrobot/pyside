@@ -315,16 +315,28 @@ class FaceCameraView(QWidget):
                 # Compact boxes retain the essential ID, name, and plain-language state.
                 inset = field.adjusted(7, 5, -7, -4)
                 painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-                painter.setPen(QColor("#9bbbc5"))
                 reg_text = (
                     f"REG {int(observation.get('identity')):04d}"
                     if is_registered
                     else f"TRACK {int(observation.get('track_id', 0)):03d}"
                 )
+                header_width = inset.width() * 0.57
+                painter.setPen(QColor("#9bbbc5"))
                 painter.drawText(
-                    QRectF(inset.left(), inset.top(), inset.width(), 10),
+                    QRectF(inset.left(), inset.top(), header_width, 10),
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                     reg_text,
+                )
+                painter.setPen(QColor("#c5fff5") if is_registered else QColor("#ffe0ad"))
+                compact_state = "IDENTIFIED" if is_registered else "UNREGISTERED"
+                painter.drawText(
+                    QRectF(inset.left() + header_width, inset.top(),
+                           max(1.0, inset.width() - header_width), 10),
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                    painter.fontMetrics().elidedText(
+                        compact_state, Qt.TextElideMode.ElideRight,
+                        int(inset.width() - header_width)
+                    ),
                 )
                 painter.setFont(QFont("DejaVu Sans", 9, QFont.Weight.Bold))
                 painter.setPen(color)
