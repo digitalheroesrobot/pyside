@@ -376,9 +376,9 @@ class FaceCameraView(QWidget):
                 painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
                 painter.setPen(QColor("#91aeb9"))
                 reg_text = (
-                    f"IDENTITY / REG-{int(observation.get('identity')):04d}"
+                    f"REG-{int(observation.get('identity')):04d}"
                     if is_registered
-                    else f"ACQUISITION / TRK-{int(observation.get('track_id', 0)):03d}"
+                    else f"TRK-{int(observation.get('track_id', 0)):03d}"
                 )
                 painter.drawText(
                     QRectF(left, field.top() + 7, content_width, 10),
@@ -395,19 +395,6 @@ class FaceCameraView(QWidget):
                     painter.fontMetrics().elidedText(
                         label, Qt.TextElideMode.ElideRight, int(name_rect.width())
                     ),
-                )
-
-                # Explicit state label stays separate from the person's name.
-                state_text = "IDENTIFIED" if is_registered else "UNREGISTERED"
-                painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-                painter.setPen(
-                    QColor("#c5fff5") if is_registered else QColor("#ffe0ad")
-                )
-                state_rect = QRectF(left, field.top() + 43, content_width, 11)
-                painter.drawText(
-                    state_rect,
-                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    state_text,
                 )
 
                 # Prominent 270-degree segmented dial: restored and enlarged.
