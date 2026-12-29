@@ -244,7 +244,9 @@ class FaceCameraView(QWidget):
 
             # Keep the telemetry rail exactly aligned with the tracking frame width.
             # Fall back to identity + verification only when the face box is narrow.
-            label = str(observation.get("label", "UNKNOWN")).strip().upper() or "UNKNOWN"
+            label = (
+                str(observation.get("label", "UNKNOWN")).strip().upper() or "UNKNOWN"
+            )
             state = "VERIFIED" if is_registered else "UNVERIFIED"
             rail_width = max(1.0, box.width())
             compact = rail_width < 190.0
@@ -288,12 +290,16 @@ class FaceCameraView(QWidget):
                 inner = field.adjusted(4, 1, -4, -1)
                 status_width = min(66.0, max(42.0, inner.width() * 0.38))
                 name_rect = QRectF(
-                    inner.left(), inner.top(),
-                    max(1.0, inner.width() - status_width - 5.0), inner.height()
+                    inner.left(),
+                    inner.top(),
+                    max(1.0, inner.width() - status_width - 5.0),
+                    inner.height(),
                 )
                 status_rect = QRectF(
-                    inner.right() - status_width, inner.top(),
-                    status_width, inner.height()
+                    inner.right() - status_width,
+                    inner.top(),
+                    status_width,
+                    inner.height(),
                 )
                 small_font = QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold)
                 painter.setFont(small_font)
@@ -302,14 +308,18 @@ class FaceCameraView(QWidget):
                 painter.drawText(
                     name_rect,
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    name_metrics.elidedText(label, Qt.TextElideMode.ElideRight, int(name_rect.width())),
+                    name_metrics.elidedText(
+                        label, Qt.TextElideMode.ElideRight, int(name_rect.width())
+                    ),
                 )
                 painter.setPen(QColor("#c5d7dc"))
                 status_metrics = painter.fontMetrics()
                 painter.drawText(
                     status_rect,
                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                    status_metrics.elidedText(state, Qt.TextElideMode.ElideRight, int(status_rect.width())),
+                    status_metrics.elidedText(
+                        state, Qt.TextElideMode.ElideRight, int(status_rect.width())
+                    ),
                 )
             else:
                 # Wider faces get secondary telemetry without changing the rail width.
@@ -327,7 +337,9 @@ class FaceCameraView(QWidget):
                 painter.drawText(
                     identity_rect,
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    identity_metrics.elidedText(label, Qt.TextElideMode.ElideRight, int(identity_rect.width())),
+                    identity_metrics.elidedText(
+                        label, Qt.TextElideMode.ElideRight, int(identity_rect.width())
+                    ),
                 )
                 painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
                 painter.setPen(QColor("#c5d7dc"))
@@ -336,7 +348,9 @@ class FaceCameraView(QWidget):
                 painter.drawText(
                     status_rect,
                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                    status_metrics.elidedText(state, Qt.TextElideMode.ElideRight, int(status_rect.width())),
+                    status_metrics.elidedText(
+                        state, Qt.TextElideMode.ElideRight, int(status_rect.width())
+                    ),
                 )
 
             if self.landmarks_enabled:
