@@ -1,6 +1,5 @@
 """Live camera capture worker and face-tracking video HUD viewport."""
 
-import math
 import time
 
 from PySide6.QtCore import QThread, Signal, Qt, QRectF, QPointF
@@ -164,7 +163,6 @@ class FaceCameraView(QWidget):
         self.landmarks_enabled = True
         self.status = "WAITING FOR CAMERA"
         self.fps = 0.0
-        self.scan_phase = 0
         self.selected_track_id = None
         self._image_rect = QRectF()
         self._image_scale = 1.0
