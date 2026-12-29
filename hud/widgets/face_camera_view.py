@@ -173,7 +173,6 @@ class FaceCameraView(QWidget):
         self.image = image
         self.observations = observations
         self.fps = float(fps)
-        self.scan_phase = (self.scan_phase + 7) % max(1, self.height())
         self.update()
 
     def set_status(self, status):
@@ -303,24 +302,13 @@ class FaceCameraView(QWidget):
                     painter.drawLine(QPointF(x, y), QPointF(x + sx * bracket, y))
                     painter.drawLine(QPointF(x, y), QPointF(x, y + sy * 5.0))
 
-            # Broken indexing strokes keep the HUD technical without boxing the text in.
-            painter.setPen(
-                QPen(stroke, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap)
-            )
-            painter.drawLine(
-                QPointF(field.left() + bracket + 3, field.top()),
-                QPointF(field.left() + bracket + 19, field.top()),
-            )
+            # Keep only the lower indexing accent; remove extra strokes above the ID and dial.
             painter.setPen(QPen(dim_stroke, 1.0))
             painter.drawLine(
                 QPointF(field.left() + 5, field.bottom() + 3),
                 QPointF(
                     field.left() + min(rail_width * 0.42, 58.0), field.bottom() + 3
                 ),
-            )
-            painter.drawLine(
-                QPointF(field.right() - min(rail_width * 0.24, 34.0), field.top() - 3),
-                QPointF(field.right() - 5, field.top() - 3),
             )
 
             if compact:
@@ -406,9 +394,6 @@ class FaceCameraView(QWidget):
                 )
                 gauge_center = gauge_rect.center()
                 painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.setPen(QPen(QColor(112, 145, 158, 100), 3.0))
-                painter.drawArc(gauge_rect.adjusted(3, 3, -3, -3), 225 * 16, -270 * 16)
-
                 segment_count = 24
                 active_segments = int(round(metric * segment_count))
                 for segment in range(segment_count):
@@ -430,25 +415,6 @@ class FaceCameraView(QWidget):
                         int(span_angle),
                     )
 
-                # Outer calibration ticks and twin inner rings give the dial depth.
-                painter.setPen(
-                    QPen(QColor(color.red(), color.green(), color.blue(), 150), 1.1)
-                )
-                for tick in range(13):
-                    angle = (225 - tick * 22.5) * math.pi / 180.0
-                    inner_r, outer_r = 27.5, 30.5
-                    p1 = QPointF(
-                        gauge_center.x() + inner_r * math.cos(angle),
-                        gauge_center.y() - inner_r * math.sin(angle),
-                    )
-                    p2 = QPointF(
-                        gauge_center.x() + outer_r * math.cos(angle),
-                        gauge_center.y() - outer_r * math.sin(angle),
-                    )
-                    painter.drawLine(p1, p2)
-
-                painter.setPen(QPen(QColor(160, 220, 225, 65), 1))
-                painter.drawEllipse(gauge_rect.adjusted(10, 10, -10, -10))
                 painter.setFont(QFont("DejaVu Sans Mono", 10, QFont.Weight.Bold))
                 painter.setPen(color)
                 painter.drawText(
@@ -468,13 +434,6 @@ class FaceCameraView(QWidget):
                     painter.drawEllipse(landmark_point, 6.0, 6.0)
                     painter.setBrush(QColor("#75fff0"))
                     painter.drawEllipse(landmark_point, 2.7, 2.7)
-
-        if self.scan_enabled:
-            y = image_rect.top() + (self.scan_phase % max(1, int(image_rect.height())))
-            painter.fillRect(
-                QRectF(image_rect.left(), y - 1, image_rect.width(), 2),
-                QColor(85, 235, 223, 48),
-            )
 
         hud = QRectF(20, 20, 220, 29)
         painter.fillRect(hud, QColor(3, 14, 22, 210))
