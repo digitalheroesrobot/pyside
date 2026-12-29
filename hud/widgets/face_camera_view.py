@@ -326,15 +326,34 @@ class FaceCameraView(QWidget):
                         label, Qt.TextElideMode.ElideRight, int(name_rect.width())
                     ),
                 )
-                painter.setPen(QColor("#c5d7dc"))
-                status_metrics = painter.fontMetrics()
-                painter.drawText(
-                    status_rect,
-                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                    status_metrics.elidedText(
-                        state, Qt.TextElideMode.ElideRight, int(status_rect.width())
-                    ),
-                )
+                if is_registered:
+                    # VERIFIED is represented by a compact biometric check icon.
+                    center = status_rect.center()
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.setPen(QPen(QColor("#58f0df"), 1.4))
+                    painter.drawEllipse(center, 6.0, 6.0)
+                    painter.setPen(
+                        QPen(QColor("#8ffff0"), 1.8, Qt.PenStyle.SolidLine,
+                             Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+                    )
+                    painter.drawLine(
+                        QPointF(center.x() - 3.0, center.y()),
+                        QPointF(center.x() - 0.7, center.y() + 2.3),
+                    )
+                    painter.drawLine(
+                        QPointF(center.x() - 0.7, center.y() + 2.3),
+                        QPointF(center.x() + 3.5, center.y() - 2.7),
+                    )
+                else:
+                    painter.setPen(QColor("#c5d7dc"))
+                    status_metrics = painter.fontMetrics()
+                    painter.drawText(
+                        status_rect,
+                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                        status_metrics.elidedText(
+                            state, Qt.TextElideMode.ElideRight, int(status_rect.width())
+                        ),
+                    )
             else:
                 # Full telemetry: identity on the left, precision match reticle on the right.
                 painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
@@ -342,7 +361,11 @@ class FaceCameraView(QWidget):
                 painter.drawText(
                     QRectF(rail_x + 8, rail_y + 3, rail_width - 58, 11),
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    f"TRACK {int(observation.get('track_id', 0)):03d}",
+                    (
+                        f"REG {int(observation.get('identity')):04d}"
+                        if is_registered
+                        else f"TRACK {int(observation.get('track_id', 0)):03d}"
+                    ),
                 )
 
                 gauge_size = 36.0
@@ -388,8 +411,8 @@ class FaceCameraView(QWidget):
                         gauge_center.y() - inner_r * math.sin(angle),
                     )
                     p2 = QPointF(
-                        gauge_center.x() + outer_r * __import__("math").cos(angle),
-                        gauge_center.y() - outer_r * __import__("math").sin(angle),
+                        gauge_center.x() + outer_r * math.cos(angle),
+                        gauge_center.y() - outer_r * math.sin(angle),
                     )
                     painter.drawLine(p1, p2)
 
@@ -417,16 +440,34 @@ class FaceCameraView(QWidget):
                 status_rect = QRectF(
                     rail_x + 8, rail_y + 34, max(1.0, rail_width - 65), 10
                 )
-                painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-                painter.setPen(QColor("#c5d7dc"))
-                status_metrics = painter.fontMetrics()
-                painter.drawText(
-                    status_rect,
-                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    status_metrics.elidedText(
-                        state, Qt.TextElideMode.ElideRight, int(status_rect.width())
-                    ),
-                )
+                if is_registered:
+                    center = QPointF(status_rect.left() + 7.0, status_rect.center().y())
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.setPen(QPen(QColor("#58f0df"), 1.2))
+                    painter.drawEllipse(center, 4.5, 4.5)
+                    painter.setPen(
+                        QPen(QColor("#8ffff0"), 1.5, Qt.PenStyle.SolidLine,
+                             Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+                    )
+                    painter.drawLine(
+                        QPointF(center.x() - 2.2, center.y()),
+                        QPointF(center.x() - 0.5, center.y() + 1.7),
+                    )
+                    painter.drawLine(
+                        QPointF(center.x() - 0.5, center.y() + 1.7),
+                        QPointF(center.x() + 2.8, center.y() - 2.0),
+                    )
+                else:
+                    painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+                    painter.setPen(QColor("#c5d7dc"))
+                    status_metrics = painter.fontMetrics()
+                    painter.drawText(
+                        status_rect,
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                        status_metrics.elidedText(
+                            state, Qt.TextElideMode.ElideRight, int(status_rect.width())
+                        ),
+                    )
 
             if self.landmarks_enabled:
                 painter.setPen(Qt.PenStyle.NoPen)
