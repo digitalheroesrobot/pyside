@@ -4,7 +4,15 @@ import math
 import time
 
 from PySide6.QtCore import QThread, Signal, Qt, QRectF, QPointF
-from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QImage,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+)
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from hud.simulation.face_recognition import IoUFaceTracker, OpenCVFaceEngine
@@ -270,7 +278,9 @@ class FaceCameraView(QWidget):
             else:
                 line_start = QPointF(anchor_x, rail_y)
                 line_end = QPointF(anchor_x, box.bottom() + 2.0)
-            painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 155), 1))
+            painter.setPen(
+                QPen(QColor(color.red(), color.green(), color.blue(), 155), 1)
+            )
             painter.drawLine(line_start, line_end)
             painter.setBrush(color)
             painter.setPen(Qt.PenStyle.NoPen)
@@ -296,11 +306,15 @@ class FaceCameraView(QWidget):
             glass.setColorAt(1.0, QColor(3, 15, 25, 224))
             painter.fillPath(panel, glass)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 205), 1.15))
+            painter.setPen(
+                QPen(QColor(color.red(), color.green(), color.blue(), 205), 1.15)
+            )
             painter.drawPath(panel)
 
             # Short luminous indexing bars and a restrained inner highlight.
-            painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 235), 2.2))
+            painter.setPen(
+                QPen(QColor(color.red(), color.green(), color.blue(), 235), 2.2)
+            )
             painter.drawLine(
                 QPointF(field.left() + cut + 2, field.top() + 3),
                 QPointF(field.left() + cut + 19, field.top() + 3),
@@ -327,15 +341,22 @@ class FaceCameraView(QWidget):
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                     reg_text,
                 )
-                painter.setPen(QColor("#c5fff5") if is_registered else QColor("#ffe0ad"))
+                painter.setPen(
+                    QColor("#c5fff5") if is_registered else QColor("#ffe0ad")
+                )
                 compact_state = "IDENTIFIED" if is_registered else "UNREGISTERED"
                 painter.drawText(
-                    QRectF(inset.left() + header_width, inset.top(),
-                           max(1.0, inset.width() - header_width), 10),
+                    QRectF(
+                        inset.left() + header_width,
+                        inset.top(),
+                        max(1.0, inset.width() - header_width),
+                        10,
+                    ),
                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                     painter.fontMetrics().elidedText(
-                        compact_state, Qt.TextElideMode.ElideRight,
-                        int(inset.width() - header_width)
+                        compact_state,
+                        Qt.TextElideMode.ElideRight,
+                        int(inset.width() - header_width),
                     ),
                 )
                 painter.setFont(QFont("DejaVu Sans", 9, QFont.Weight.Bold))
@@ -408,7 +429,9 @@ class FaceCameraView(QWidget):
                 )
                 painter.drawPath(bay_path)
                 painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-                painter.setPen(QColor("#c5fff5") if is_registered else QColor("#ffe0ad"))
+                painter.setPen(
+                    QColor("#c5fff5") if is_registered else QColor("#ffe0ad")
+                )
                 state_text = "IDENTIFIED" if is_registered else "UNREGISTERED"
                 painter.drawText(
                     bay.adjusted(3, 1, -3, -1),
@@ -424,7 +447,9 @@ class FaceCameraView(QWidget):
                 scale_width = max(1.0, content_width)
                 segments = 24
                 gap = 2.0
-                segment_width = max(1.0, (scale_width - gap * (segments - 1)) / segments)
+                segment_width = max(
+                    1.0, (scale_width - gap * (segments - 1)) / segments
+                )
                 active = int(round(metric * segments))
                 painter.setPen(Qt.PenStyle.NoPen)
                 for segment in range(segments):
@@ -444,8 +469,12 @@ class FaceCameraView(QWidget):
                 painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
                 painter.setPen(QColor("#d7f8f5"))
                 painter.drawText(
-                    QRectF(field.right() - right_reserve, field.bottom() - 13,
-                           right_reserve - 7, 9),
+                    QRectF(
+                        field.right() - right_reserve,
+                        field.bottom() - 13,
+                        right_reserve - 7,
+                        9,
+                    ),
                     Qt.AlignmentFlag.AlignCenter,
                     f"CONF {metric * 100:02.0f}%",
                 )
