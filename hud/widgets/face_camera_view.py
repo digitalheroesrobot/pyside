@@ -256,7 +256,7 @@ class FaceCameraView(QWidget):
 
             rail_width = max(1.0, box.width())
             compact = rail_width < 190.0
-            rail_height = 25.0 if compact else 48.0
+            rail_height = 29.0 if compact else 54.0
             rail_x = box.left()
             rail_y = box.top() - rail_height - 9.0
             if rail_y < image_rect.top() + 4.0:
@@ -303,11 +303,11 @@ class FaceCameraView(QWidget):
             if compact:
                 # Minimal mode only: identity and verification state.
                 inner = field.adjusted(4, 1, -4, -1)
-                status_width = min(66.0, max(42.0, inner.width() * 0.38))
+                status_width = min(72.0, max(48.0, inner.width() * 0.42))
                 name_rect = QRectF(
                     inner.left(),
                     inner.top(),
-                    max(1.0, inner.width() - status_width - 5.0),
+                    max(1.0, inner.width() - status_width - 12.0),
                     inner.height(),
                 )
                 status_rect = QRectF(
@@ -330,24 +330,27 @@ class FaceCameraView(QWidget):
                     # VERIFIED is represented by a compact biometric check icon.
                     center = status_rect.center()
                     painter.setBrush(Qt.BrushStyle.NoBrush)
-                    painter.setPen(QPen(QColor("#58f0df"), 1.4))
-                    painter.drawEllipse(center, 6.0, 6.0)
+                    painter.setPen(QPen(QColor("#58f0df"), 2.0))
+                    painter.setBrush(QColor(30, 190, 174, 48))
+                    painter.drawEllipse(center, 9.0, 9.0)
+                    painter.setPen(QPen(QColor("#b7fff5"), 1.0))
+                    painter.drawEllipse(center, 6.8, 6.8)
                     painter.setPen(
                         QPen(
                             QColor("#8ffff0"),
-                            1.8,
+                            2.6,
                             Qt.PenStyle.SolidLine,
                             Qt.PenCapStyle.RoundCap,
                             Qt.PenJoinStyle.RoundJoin,
                         )
                     )
                     painter.drawLine(
-                        QPointF(center.x() - 3.0, center.y()),
-                        QPointF(center.x() - 0.7, center.y() + 2.3),
+                        QPointF(center.x() - 4.0, center.y()),
+                        QPointF(center.x() - 1.0, center.y() + 3.2),
                     )
                     painter.drawLine(
-                        QPointF(center.x() - 0.7, center.y() + 2.3),
-                        QPointF(center.x() + 3.5, center.y() - 2.7),
+                        QPointF(center.x() - 1.0, center.y() + 3.2),
+                        QPointF(center.x() + 4.8, center.y() - 3.8),
                     )
                 else:
                     painter.setPen(QColor("#c5d7dc"))
@@ -430,7 +433,7 @@ class FaceCameraView(QWidget):
                 )
 
                 identity_rect = QRectF(
-                    rail_x + 8, rail_y + 17, max(1.0, rail_width - 65), 17
+                    rail_x + 8, rail_y + 17, max(1.0, rail_width - 72), 17
                 )
                 painter.setFont(QFont("DejaVu Sans", 10, QFont.Weight.Bold))
                 painter.setPen(color)
@@ -443,29 +446,32 @@ class FaceCameraView(QWidget):
                     ),
                 )
                 status_rect = QRectF(
-                    rail_x + 8, rail_y + 34, max(1.0, rail_width - 65), 10
+                    rail_x + 8, rail_y + 36, max(1.0, rail_width - 72), 15
                 )
                 if is_registered:
-                    center = QPointF(status_rect.left() + 7.0, status_rect.center().y())
+                    center = QPointF(status_rect.left() + 10.0, status_rect.center().y())
                     painter.setBrush(Qt.BrushStyle.NoBrush)
-                    painter.setPen(QPen(QColor("#58f0df"), 1.2))
-                    painter.drawEllipse(center, 4.5, 4.5)
+                    painter.setPen(QPen(QColor("#58f0df"), 2.0))
+                    painter.setBrush(QColor(30, 190, 174, 48))
+                    painter.drawEllipse(center, 7.0, 7.0)
+                    painter.setPen(QPen(QColor("#b7fff5"), 1.0))
+                    painter.drawEllipse(center, 5.2, 5.2)
                     painter.setPen(
                         QPen(
                             QColor("#8ffff0"),
-                            1.5,
+                            2.2,
                             Qt.PenStyle.SolidLine,
                             Qt.PenCapStyle.RoundCap,
                             Qt.PenJoinStyle.RoundJoin,
                         )
                     )
                     painter.drawLine(
-                        QPointF(center.x() - 2.2, center.y()),
-                        QPointF(center.x() - 0.5, center.y() + 1.7),
+                        QPointF(center.x() - 3.0, center.y()),
+                        QPointF(center.x() - 0.7, center.y() + 2.5),
                     )
                     painter.drawLine(
-                        QPointF(center.x() - 0.5, center.y() + 1.7),
-                        QPointF(center.x() + 2.8, center.y() - 2.0),
+                        QPointF(center.x() - 0.7, center.y() + 2.5),
+                        QPointF(center.x() + 3.8, center.y() - 3.0),
                     )
                 else:
                     painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
