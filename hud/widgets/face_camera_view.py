@@ -218,14 +218,23 @@ class FaceCameraView(QWidget):
             )
             is_selected = observation.get("track_id") == self.selected_track_id
             color = (
-                QColor("#ffffff") if is_selected
-                else QColor("#58f0df") if observation.get("identity")
+                QColor("#ffffff")
+                if is_selected
+                else QColor("#58f0df")
+                if observation.get("identity")
                 else QColor("#ffbf69")
             )
             self._corners(painter, box, color, 25 if is_selected else 17)
             painter.setPen(
-                QPen(QColor(color.red(), color.green(), color.blue(),
-                             220 if is_selected else 105), 2 if is_selected else 1)
+                QPen(
+                    QColor(
+                        color.red(),
+                        color.green(),
+                        color.blue(),
+                        220 if is_selected else 105,
+                    ),
+                    2 if is_selected else 1,
+                )
             )
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(box.adjusted(5, 5, -5, -5), 3, 3)
