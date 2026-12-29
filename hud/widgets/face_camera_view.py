@@ -288,12 +288,15 @@ class FaceCameraView(QWidget):
                     painter.setBrush(QColor("#75fff0"))
                     painter.drawEllipse(landmark_point, 2.7, 2.7)
 
-                if self.scan_enabled:
-            y = image_rect.top() + (self.scan_phase % max(1, int(image_rect.height())))
+        if self.scan_enabled:
+            y = image_rect.top() + (
+                self.scan_phase % max(1, int(image_rect.height()))
+            )
             painter.fillRect(
                 QRectF(image_rect.left(), y - 1, image_rect.width(), 2),
                 QColor(85, 235, 223, 48),
             )
+
         hud = QRectF(20, 20, 220, 29)
         painter.fillRect(hud, QColor(3, 14, 22, 210))
         painter.setPen(QColor("#78f0e8"))
