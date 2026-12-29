@@ -402,7 +402,9 @@ class FaceCameraView(QWidget):
                 # Explicit state label stays separate from the person's name.
                 state_text = "IDENTIFIED" if is_registered else "UNREGISTERED"
                 painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-                painter.setPen(QColor("#c5fff5") if is_registered else QColor("#ffe0ad"))
+                painter.setPen(
+                    QColor("#c5fff5") if is_registered else QColor("#ffe0ad")
+                )
                 state_rect = QRectF(left, field.top() + 43, content_width, 11)
                 painter.drawText(
                     state_rect,
@@ -420,9 +422,7 @@ class FaceCameraView(QWidget):
                 gauge_center = gauge_rect.center()
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.setPen(QPen(QColor(112, 145, 158, 100), 3.0))
-                painter.drawArc(
-                    gauge_rect.adjusted(3, 3, -3, -3), 225 * 16, -270 * 16
-                )
+                painter.drawArc(gauge_rect.adjusted(3, 3, -3, -3), 225 * 16, -270 * 16)
 
                 segment_count = 24
                 active_segments = int(round(metric * segment_count))
@@ -431,7 +431,8 @@ class FaceCameraView(QWidget):
                     span_angle = -(270 / segment_count - 2.8) * 16
                     painter.setPen(
                         QPen(
-                            color if segment < active_segments
+                            color
+                            if segment < active_segments
                             else QColor(91, 119, 132, 82),
                             3.2,
                             Qt.PenStyle.SolidLine,
@@ -473,8 +474,12 @@ class FaceCameraView(QWidget):
                 painter.setFont(QFont("DejaVu Sans Mono", 5, QFont.Weight.Bold))
                 painter.setPen(QColor("#a9c7d0"))
                 painter.drawText(
-                    QRectF(gauge_rect.left() - 1, gauge_rect.bottom() - 11,
-                           gauge_rect.width() + 2, 8),
+                    QRectF(
+                        gauge_rect.left() - 1,
+                        gauge_rect.bottom() - 11,
+                        gauge_rect.width() + 2,
+                        8,
+                    ),
                     Qt.AlignmentFlag.AlignCenter,
                     "CONFIDENCE",
                 )
