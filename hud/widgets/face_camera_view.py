@@ -141,7 +141,9 @@ class CameraWorker(QThread):
 
 
 class FaceCameraView(QWidget):
-    """Actual camera image with precise face boxes and identity tracking overlays."""
+    """Actual camera image with clickable face-track selection overlays."""
+
+    track_selected = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -154,6 +156,9 @@ class FaceCameraView(QWidget):
         self.status = "WAITING FOR CAMERA"
         self.fps = 0.0
         self.scan_phase = 0
+        self.selected_track_id = None
+        self._image_rect = QRectF()
+        self._image_scale = 1.0
 
     def set_frame(self, image, observations, fps):
         self.image = image
@@ -198,6 +203,8 @@ class FaceCameraView(QWidget):
         image_rect = QRectF(
             (self.width() - draw_w) / 2, (self.height() - draw_h) / 2, draw_w, draw_h
         )
+        self._image_rect = image_rect
+        self._image_scale = scale
         painter.drawImage(image_rect, self.image)
         self._corners(painter, image_rect.adjusted(5, 5, -5, -5))
 
@@ -209,12 +216,16 @@ class FaceCameraView(QWidget):
                 w * scale,
                 h * scale,
             )
+            is_selected = observation.get("track_id") == self.selected_track_id
             color = (
-                QColor("#58f0df") if observation.get("identity") else QColor("#ffbf69")
+                QColor("#ffffff") if is_selected
+                else QColor("#58f0df") if observation.get("identity")
+                else QColor("#ffbf69")
             )
-            self._corners(painter, box, color, 17)
+            self._corners(painter, box, color, 25 if is_selected else 17)
             painter.setPen(
-                QPen(QColor(color.red(), color.green(), color.blue(), 105), 1)
+                QPen(QColor(color.red(), color.green(), color.blue(),
+                             220 if is_selected else 105), 2 if is_selected else 1)
             )
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(box.adjusted(5, 5, -5, -5), 3, 3)
@@ -223,7 +234,8 @@ class FaceCameraView(QWidget):
             score = observation.get("similarity")
             score_text = f"  {score * 100:.1f}%" if score is not None else ""
             detection_text = f"  DET {observation.get('detection', 0.0) * 100:.0f}%"
-            text = f"TRK-{track:03d}  /  {label}{score_text}{detection_text}"
+            selected_text = "  /  SELECTED" if is_selected else ""
+            text = f"TRK-{track:03d}  /  {label}{score_text}{detection_text}{selected_text}"
             label_rect = QRectF(
                 box.left(),
                 max(8, box.top() - 25),
@@ -274,6 +286,25 @@ class FaceCameraView(QWidget):
             f"{self.status}    •    FACES: {count:02d}    •    LOCAL PROCESSING",
         )
         painter.end()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and not self.image.isNull():
+            point = event.position()
+            if self._image_rect.contains(point) and self._image_scale > 0:
+                image_x = (point.x() - self._image_rect.left()) / self._image_scale
+                image_y = (point.y() - self._image_rect.top()) / self._image_scale
+                for observation in reversed(self.observations):
+                    x, y, width, height = observation["bbox"]
+                    if x <= image_x <= x + width and y <= image_y <= y + height:
+                        track_id = int(observation["track_id"])
+                        self.selected_track_id = track_id
+                        self.track_selected.emit(track_id)
+                        self.update()
+                        return
+                self.selected_track_id = None
+                self.track_selected.emit(-1)
+                self.update()
+        super().mousePressEvent(event)
 
     @staticmethod
     def _corners(painter, rect, color=None, length=22):
