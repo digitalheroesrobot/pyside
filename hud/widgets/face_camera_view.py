@@ -242,134 +242,101 @@ class FaceCameraView(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(box.adjusted(5, 5, -5, -5), 3, 3)
 
-            # Biometric telemetry overlay: a floating data rail, not a boxed caption.
-            label = str(observation.get("label", "UNKNOWN")).strip().upper()
-            track = int(observation.get("track_id", 0))
-            score = observation.get("similarity")
-            detection = float(observation.get("detection", 0.0) or 0.0)
-            state = (
-                "LOCKED"
-                if is_selected
-                else "IDENTIFIED"
-                if is_registered
-                else "UNVERIFIED"
-            )
-            metric = float(score) if score is not None else detection
-            metric_name = "MATCH" if score is not None else "DETECT"
-            metric = max(0.0, min(1.0, metric))
-
-            rail_width = min(310.0, max(190.0, image_rect.width() - 18.0))
-            rail_height = 43.0
-            rail_x = min(
-                max(image_rect.left() + 9.0, box.left() - 3.0),
-                image_rect.right() - rail_width - 9.0,
-            )
-            rail_y = box.top() - rail_height - 12.0
-            if rail_y < image_rect.top() + 8.0:
+            # Keep the telemetry rail exactly aligned with the tracking frame width.
+            # Fall back to identity + verification only when the face box is narrow.
+            label = str(observation.get("label", "UNKNOWN")).strip().upper() or "UNKNOWN"
+            state = "VERIFIED" if is_registered else "UNVERIFIED"
+            rail_width = max(1.0, box.width())
+            compact = rail_width < 190.0
+            rail_height = 25.0 if compact else 42.0
+            rail_x = box.left()
+            rail_y = box.top() - rail_height - 9.0
+            if rail_y < image_rect.top() + 4.0:
                 rail_y = min(
-                    image_rect.bottom() - rail_height - 8.0,
-                    box.bottom() + 10.0,
+                    image_rect.bottom() - rail_height - 4.0,
+                    box.bottom() + 8.0,
                 )
 
-            # Fine leader line and endpoint tie the telemetry to this face.
-            anchor_x = min(
-                max(box.center().x(), rail_x + 12.0), rail_x + rail_width - 12.0
-            )
+            # A short connector remains centered on the selected tracking frame.
+            anchor_x = box.center().x()
             if rail_y < box.top():
                 line_start = QPointF(anchor_x, rail_y + rail_height)
-                line_end = QPointF(box.center().x(), box.top() - 3.0)
+                line_end = QPointF(anchor_x, box.top() - 2.0)
             else:
                 line_start = QPointF(anchor_x, rail_y)
-                line_end = QPointF(box.center().x(), box.bottom() + 3.0)
+                line_end = QPointF(anchor_x, box.bottom() + 2.0)
             painter.setPen(
-                QPen(QColor(color.red(), color.green(), color.blue(), 155), 1)
+                QPen(QColor(color.red(), color.green(), color.blue(), 145), 1)
             )
             painter.drawLine(line_start, line_end)
             painter.setBrush(color)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawEllipse(line_end, 2.5, 2.5)
+            painter.drawEllipse(line_end, 2.0, 2.0)
 
-            # Translucent lower field with an open top edge gives the data a HUD feel.
             field = QRectF(rail_x, rail_y, rail_width, rail_height)
-            painter.fillRect(field, QColor(2, 12, 20, 188))
+            painter.fillRect(field, QColor(2, 12, 20, 192))
             painter.setPen(
-                QPen(QColor(color.red(), color.green(), color.blue(), 175), 1)
+                QPen(QColor(color.red(), color.green(), color.blue(), 185), 1)
             )
-            painter.drawLine(
-                QPointF(rail_x, rail_y + rail_height),
-                QPointF(rail_x + rail_width, rail_y + rail_height),
-            )
-            painter.drawLine(
-                QPointF(rail_x, rail_y + 5),
-                QPointF(rail_x, rail_y + rail_height),
-            )
-            painter.drawLine(
-                QPointF(rail_x + rail_width, rail_y + 5),
-                QPointF(rail_x + rail_width, rail_y + rail_height),
-            )
+            painter.drawLine(field.topLeft(), field.topRight())
+            painter.drawLine(field.bottomLeft(), field.bottomRight())
+            painter.drawLine(field.topLeft(), field.bottomLeft())
+            painter.drawLine(field.topRight(), field.bottomRight())
 
-            # Track identifier and identity occupy a clear hierarchy.
-            painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
-            painter.setPen(QColor("#91aeb9"))
-            painter.drawText(
-                QRectF(rail_x + 9, rail_y + 3, 70, 12),
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                f"TRACK {track:03d}",
-            )
-            painter.setFont(QFont("DejaVu Sans", 10, QFont.Weight.Bold))
-            painter.setPen(color)
-            identity_width = max(78.0, rail_width - 119.0)
-            painter.drawText(
-                QRectF(rail_x + 9, rail_y + 15, identity_width, 20),
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                label[:18],
-            )
-
-            # Status is a small independent state marker, not another text box.
-            state_x = rail_x + 9
-            state_y = rail_y + rail_height - 5
-            painter.setPen(QPen(color, 1.4))
-            painter.drawLine(
-                QPointF(state_x, state_y),
-                QPointF(state_x + 19, state_y),
-            )
-            painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-            painter.setPen(QColor("#c5d7dc"))
-            painter.drawText(
-                QRectF(state_x + 24, rail_y + 27, 105, 12),
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                state,
-            )
-
-            # Compact confidence meter and live percentage at the opposite end.
-            meter_x = rail_x + rail_width - 76
-            meter_y = rail_y + 9
-            painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-            painter.setPen(QColor("#8aa6b2"))
-            painter.drawText(
-                QRectF(meter_x, rail_y + 1, 66, 10),
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                metric_name,
-            )
-            painter.setFont(QFont("DejaVu Sans Mono", 10, QFont.Weight.Bold))
-            painter.setPen(color)
-            painter.drawText(
-                QRectF(meter_x, rail_y + 10, 66, 17),
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                f"{metric * 100:02.0f}%",
-            )
-            meter = QRectF(meter_x, meter_y + 27, 66, 3)
-            painter.fillRect(meter, QColor(105, 132, 145, 65))
-            painter.fillRect(
-                QRectF(meter.x(), meter.y(), meter.width() * metric, meter.height()),
-                color,
-            )
-            for tick in range(1, 5):
-                tick_x = meter.x() + meter.width() * tick / 5.0
-                painter.setPen(QPen(QColor("#06131b"), 1))
-                painter.drawLine(
-                    QPointF(tick_x, meter.y()),
-                    QPointF(tick_x, meter.bottom()),
+            if compact:
+                # Minimal mode: show only the person's name (or UNKNOWN) and status.
+                inner = field.adjusted(4, 1, -4, -1)
+                status_width = min(66.0, max(42.0, inner.width() * 0.38))
+                name_rect = QRectF(
+                    inner.left(), inner.top(),
+                    max(1.0, inner.width() - status_width - 5.0), inner.height()
+                )
+                status_rect = QRectF(
+                    inner.right() - status_width, inner.top(),
+                    status_width, inner.height()
+                )
+                small_font = QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold)
+                painter.setFont(small_font)
+                painter.setPen(color)
+                name_metrics = painter.fontMetrics()
+                painter.drawText(
+                    name_rect,
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                    name_metrics.elidedText(label, Qt.TextElideMode.ElideRight, int(name_rect.width())),
+                )
+                painter.setPen(QColor("#c5d7dc"))
+                status_metrics = painter.fontMetrics()
+                painter.drawText(
+                    status_rect,
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                    status_metrics.elidedText(state, Qt.TextElideMode.ElideRight, int(status_rect.width())),
+                )
+            else:
+                # Wider faces get secondary telemetry without changing the rail width.
+                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+                painter.setPen(QColor("#91aeb9"))
+                painter.drawText(
+                    QRectF(rail_x + 8, rail_y + 2, rail_width - 16, 11),
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                    f"TRACK {int(observation.get('track_id', 0)):03d}",
+                )
+                painter.setFont(QFont("DejaVu Sans", 10, QFont.Weight.Bold))
+                painter.setPen(color)
+                identity_rect = QRectF(rail_x + 8, rail_y + 14, rail_width - 92, 23)
+                identity_metrics = painter.fontMetrics()
+                painter.drawText(
+                    identity_rect,
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                    identity_metrics.elidedText(label, Qt.TextElideMode.ElideRight, int(identity_rect.width())),
+                )
+                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+                painter.setPen(QColor("#c5d7dc"))
+                status_rect = QRectF(rail_x + rail_width - 82, rail_y + 14, 74, 23)
+                status_metrics = painter.fontMetrics()
+                painter.drawText(
+                    status_rect,
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                    status_metrics.elidedText(state, Qt.TextElideMode.ElideRight, int(status_rect.width())),
                 )
 
             if self.landmarks_enabled:
