@@ -333,8 +333,13 @@ class FaceCameraView(QWidget):
                     painter.setPen(QPen(QColor("#58f0df"), 1.4))
                     painter.drawEllipse(center, 6.0, 6.0)
                     painter.setPen(
-                        QPen(QColor("#8ffff0"), 1.8, Qt.PenStyle.SolidLine,
-                             Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+                        QPen(
+                            QColor("#8ffff0"),
+                            1.8,
+                            Qt.PenStyle.SolidLine,
+                            Qt.PenCapStyle.RoundCap,
+                            Qt.PenJoinStyle.RoundJoin,
+                        )
                     )
                     painter.drawLine(
                         QPointF(center.x() - 3.0, center.y()),
@@ -446,8 +451,13 @@ class FaceCameraView(QWidget):
                     painter.setPen(QPen(QColor("#58f0df"), 1.2))
                     painter.drawEllipse(center, 4.5, 4.5)
                     painter.setPen(
-                        QPen(QColor("#8ffff0"), 1.5, Qt.PenStyle.SolidLine,
-                             Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+                        QPen(
+                            QColor("#8ffff0"),
+                            1.5,
+                            Qt.PenStyle.SolidLine,
+                            Qt.PenCapStyle.RoundCap,
+                            Qt.PenJoinStyle.RoundJoin,
+                        )
                     )
                     painter.drawLine(
                         QPointF(center.x() - 2.2, center.y()),
