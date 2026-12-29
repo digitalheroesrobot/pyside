@@ -643,14 +643,6 @@ class VisionPage(QWidget):
             if len(self.enrollment_samples) >= self.enrollment_target:
                 self._complete_enrollment()
 
-        self.view.set_frame(image, identified, fps)
-        self._set_metric(self.metric_faces, f"{len(observations):02d}")
-        self._set_metric(
-            self.metric_tracks,
-            f"{len({item['track_id'] for item in observations}):02d}",
-        )
-        self._set_metric(self.metric_fps, f"{fps:04.1f}")
-
         if identified:
             primary = next(
                 (item for item in identified if item.get("track_id") == self.selected_track_id),
@@ -777,6 +769,20 @@ class VisionPage(QWidget):
             )
             return
         selected_track_id = self.selected_track_id
+        selected_observation = next(
+            (
+                item for item in self.latest_observations
+                if int(item.get("track_id", -1)) == selected_track_id
+            ),
+            None,
+        )
+        if selected_observation and selected_observation.get("identity"):
+            self._display_observation(selected_observation, selected=True)
+            self.enrollment_status.setText(
+                f"ALREADY REGISTERED  /  {selected_observation['label']}"
+            )
+            self.enroll_button.setEnabled(False)
+            return
         dialog = FaceEnrollmentDialog(self)
         if dialog.exec() != 1:
             return
@@ -813,11 +819,17 @@ class VisionPage(QWidget):
         self.enrollment_consent = None
         self.enrollment_samples = []
         self.enrollment_photo = None
+        selected_observation = next(
+            (
+                item for item in self.latest_observations
+                if int(item.get("track_id", -1)) == self.selected_track_id
+            ),
+            None,
+        )
         self.enroll_button.setEnabled(
             bool(
-                self.worker
-                and self.worker.isRunning()
-                and self.selected_track_id is not None
+                self.worker and self.worker.isRunning() and selected_observation
+                and not selected_observation.get("identity")
             )
         )
 
