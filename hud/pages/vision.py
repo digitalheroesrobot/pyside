@@ -88,6 +88,17 @@ class EnrollmentProgressDialog(QDialog):
         note.setObjectName("Detail")
         note.setWordWrap(True)
         layout.addWidget(note)
+        controls = QHBoxLayout()
+        controls.addStretch()
+        cancel = QPushButton("CANCEL ENROLLMENT")
+        cancel.setStyleSheet(
+            "QPushButton { color:#ff9da5;background:#25151d;border:1px solid #82434d;"
+            "padding:9px 13px;font-size:9px;font-weight:900; }"
+            "QPushButton:hover { background:#3a1c27;border-color:#ff8995; }"
+        )
+        cancel.clicked.connect(self.reject)
+        controls.addWidget(cancel)
+        layout.addLayout(controls)
 
     def set_progress(self, value, target, status):
         value = max(0, min(int(value), target))
@@ -560,6 +571,8 @@ class VisionPage(QWidget):
         self._event(status)
 
     def on_camera_error(self, message):
+        if self.enrollment_dialog:
+            self.enrollment_dialog.reject()
         self.stop_camera()
         self.camera_pill.setText("CAMERA / MODEL ERROR")
         self.camera_pill.setStyleSheet(self._pill_style("#ff7583"))
@@ -724,7 +737,10 @@ class VisionPage(QWidget):
         self.enrollment_dialog = EnrollmentProgressDialog(
             name, selected_track_id, self.enrollment_target, self
         )
-        self.enrollment_dialog.exec()
+        enrollment_result = self.enrollment_dialog.exec()
+        if enrollment_result != QDialog.DialogCode.Accepted:
+            self.enrollment_status.setText("ENROLLMENT CANCELLED  /  NO RECORD SAVED")
+            self._event(f"ENROLLMENT CANCELLED: {name}")
         self.enrollment_dialog = None
         self.enrollment_name = None
         self.enrollment_consent = None
