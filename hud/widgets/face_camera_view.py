@@ -421,7 +421,7 @@ class FaceCameraView(QWidget):
 
                 painter.setPen(QPen(QColor(160, 220, 225, 65), 1))
                 painter.drawEllipse(gauge_rect.adjusted(10, 10, -10, -10))
-                
+
                 painter.setFont(QFont("DejaVu Sans Mono", 10, QFont.Weight.Bold))
                 painter.setPen(color)
                 painter.drawText(
