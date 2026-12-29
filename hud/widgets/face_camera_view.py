@@ -292,7 +292,9 @@ class FaceCameraView(QWidget):
             stroke = QColor(color.red(), color.green(), color.blue(), 220)
             dim_stroke = QColor(color.red(), color.green(), color.blue(), 105)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(stroke, 1.35, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap))
+            painter.setPen(
+                QPen(stroke, 1.35, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap)
+            )
 
             # Four separated corner brackets replace the former angular enclosure.
             bracket = min(13.0, max(6.0, rail_width * 0.075))
@@ -302,7 +304,9 @@ class FaceCameraView(QWidget):
                     painter.drawLine(QPointF(x, y), QPointF(x, y + sy * 5.0))
 
             # Broken indexing strokes keep the HUD technical without boxing the text in.
-            painter.setPen(QPen(stroke, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap))
+            painter.setPen(
+                QPen(stroke, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap)
+            )
             painter.drawLine(
                 QPointF(field.left() + bracket + 3, field.top()),
                 QPointF(field.left() + bracket + 19, field.top()),
@@ -310,7 +314,9 @@ class FaceCameraView(QWidget):
             painter.setPen(QPen(dim_stroke, 1.0))
             painter.drawLine(
                 QPointF(field.left() + 5, field.bottom() + 3),
-                QPointF(field.left() + min(rail_width * 0.42, 58.0), field.bottom() + 3),
+                QPointF(
+                    field.left() + min(rail_width * 0.42, 58.0), field.bottom() + 3
+                ),
             )
             painter.drawLine(
                 QPointF(field.right() - min(rail_width * 0.24, 34.0), field.top() - 3),
