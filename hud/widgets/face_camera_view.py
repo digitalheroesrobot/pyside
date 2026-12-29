@@ -449,7 +449,9 @@ class FaceCameraView(QWidget):
                     rail_x + 8, rail_y + 36, max(1.0, rail_width - 72), 15
                 )
                 if is_registered:
-                    center = QPointF(status_rect.left() + 10.0, status_rect.center().y())
+                    center = QPointF(
+                        status_rect.left() + 10.0, status_rect.center().y()
+                    )
                     painter.setBrush(Qt.BrushStyle.NoBrush)
                     painter.setPen(QPen(QColor("#58f0df"), 2.0))
                     painter.setBrush(QColor(30, 190, 174, 48))
