@@ -4,7 +4,7 @@ import math
 import time
 
 from PySide6.QtCore import QThread, Signal, Qt, QRectF, QPointF
-from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from hud.simulation.face_recognition import IoUFaceTracker, OpenCVFaceEngine
