@@ -262,7 +262,7 @@ class FaceCameraView(QWidget):
 
             rail_width = max(1.0, box.width())
             compact = rail_width < 190.0
-            rail_height = 36.0 if compact else 62.0
+            rail_height = 36.0 if compact else 70.0
             rail_x = box.left()
             rail_y = box.top() - rail_height - 9.0
             if rail_y < image_rect.top() + 4.0:
@@ -370,10 +370,11 @@ class FaceCameraView(QWidget):
                 )
             else:
                 left = field.left() + 10
-                right_reserve = min(86.0, max(70.0, rail_width * 0.31))
+                # Large optical confidence dial, integrated into the right side of the panel.
+                gauge_size = 54.0
+                right_reserve = gauge_size + 15.0
                 content_width = max(1.0, rail_width - right_reserve - 20.0)
 
-                # Technical header: registered identity number or live track number.
                 painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
                 painter.setPen(QColor("#91aeb9"))
                 reg_text = (
@@ -387,10 +388,9 @@ class FaceCameraView(QWidget):
                     reg_text,
                 )
 
-                # Strong subject name, with the state in its own right-hand bay.
-                painter.setFont(QFont("DejaVu Sans", 11, QFont.Weight.Bold))
+                painter.setFont(QFont("DejaVu Sans", 12, QFont.Weight.Bold))
                 painter.setPen(color)
-                name_rect = QRectF(left, field.top() + 19, content_width, 20)
+                name_rect = QRectF(left, field.top() + 19, content_width, 22)
                 painter.drawText(
                     name_rect,
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -399,84 +399,84 @@ class FaceCameraView(QWidget):
                     ),
                 )
 
-                bay = QRectF(
-                    field.right() - right_reserve,
-                    field.top() + 13,
-                    right_reserve - 7,
-                    32,
-                )
-                bay_path = QPainterPath()
-                bay_cut = 5.0
-                bay_path.moveTo(bay.left() + bay_cut, bay.top())
-                bay_path.lineTo(bay.right(), bay.top())
-                bay_path.lineTo(bay.right(), bay.bottom() - bay_cut)
-                bay_path.lineTo(bay.right() - bay_cut, bay.bottom())
-                bay_path.lineTo(bay.left(), bay.bottom())
-                bay_path.lineTo(bay.left(), bay.top() + bay_cut)
-                bay_path.closeSubpath()
-                bay_fill = QColor(
-                    18 if is_registered else 75,
-                    112 if is_registered else 75,
-                    104 if is_registered else 42,
-                    105,
-                )
-                painter.fillPath(bay_path, bay_fill)
-                painter.setPen(
-                    QPen(
-                        QColor(color.red(), color.green(), color.blue(), 180),
-                        1,
-                    )
-                )
-                painter.drawPath(bay_path)
-                painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-                painter.setPen(
-                    QColor("#c5fff5") if is_registered else QColor("#ffe0ad")
-                )
+                # Explicit state label stays separate from the person's name.
                 state_text = "IDENTIFIED" if is_registered else "UNREGISTERED"
-                painter.drawText(
-                    bay.adjusted(3, 1, -3, -1),
-                    Qt.AlignmentFlag.AlignCenter,
-                    painter.fontMetrics().elidedText(
-                        state_text, Qt.TextElideMode.ElideRight, int(bay.width() - 6)
-                    ),
-                )
-
-                # Segmented horizontal confidence scale replaces the decorative round icon.
-                scale_y = field.bottom() - 10
-                scale_x = left
-                scale_width = max(1.0, content_width)
-                segments = 24
-                gap = 2.0
-                segment_width = max(
-                    1.0, (scale_width - gap * (segments - 1)) / segments
-                )
-                active = int(round(metric * segments))
-                painter.setPen(Qt.PenStyle.NoPen)
-                for segment in range(segments):
-                    segment_rect = QRectF(
-                        scale_x + segment * (segment_width + gap),
-                        scale_y,
-                        segment_width,
-                        3.0,
-                    )
-                    painter.setBrush(
-                        QColor(color.red(), color.green(), color.blue(), 230)
-                        if segment < active
-                        else QColor(111, 145, 155, 72)
-                    )
-                    painter.drawRect(segment_rect)
-
                 painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-                painter.setPen(QColor("#d7f8f5"))
+                painter.setPen(QColor("#c5fff5") if is_registered else QColor("#ffe0ad"))
+                state_rect = QRectF(left, field.top() + 43, content_width, 11)
                 painter.drawText(
-                    QRectF(
-                        field.right() - right_reserve,
-                        field.bottom() - 13,
-                        right_reserve - 7,
-                        9,
-                    ),
+                    state_rect,
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                    state_text,
+                )
+
+                # Prominent 270-degree segmented dial: restored and enlarged.
+                gauge_rect = QRectF(
+                    field.right() - gauge_size - 9,
+                    field.top() + (rail_height - gauge_size) / 2,
+                    gauge_size,
+                    gauge_size,
+                )
+                gauge_center = gauge_rect.center()
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(QColor(112, 145, 158, 100), 3.0))
+                painter.drawArc(
+                    gauge_rect.adjusted(3, 3, -3, -3), 225 * 16, -270 * 16
+                )
+
+                segment_count = 24
+                active_segments = int(round(metric * segment_count))
+                for segment in range(segment_count):
+                    start_angle = (225 - segment * (270 / segment_count)) * 16
+                    span_angle = -(270 / segment_count - 2.8) * 16
+                    painter.setPen(
+                        QPen(
+                            color if segment < active_segments
+                            else QColor(91, 119, 132, 82),
+                            3.2,
+                            Qt.PenStyle.SolidLine,
+                            Qt.PenCapStyle.RoundCap,
+                        )
+                    )
+                    painter.drawArc(
+                        gauge_rect.adjusted(3, 3, -3, -3),
+                        int(start_angle),
+                        int(span_angle),
+                    )
+
+                # Outer calibration ticks and twin inner rings give the dial depth.
+                painter.setPen(
+                    QPen(QColor(color.red(), color.green(), color.blue(), 150), 1.1)
+                )
+                for tick in range(13):
+                    angle = (225 - tick * 22.5) * math.pi / 180.0
+                    inner_r, outer_r = 27.5, 30.5
+                    p1 = QPointF(
+                        gauge_center.x() + inner_r * math.cos(angle),
+                        gauge_center.y() - inner_r * math.sin(angle),
+                    )
+                    p2 = QPointF(
+                        gauge_center.x() + outer_r * math.cos(angle),
+                        gauge_center.y() - outer_r * math.sin(angle),
+                    )
+                    painter.drawLine(p1, p2)
+
+                painter.setPen(QPen(QColor(160, 220, 225, 65), 1))
+                painter.drawEllipse(gauge_rect.adjusted(10, 10, -10, -10))
+                painter.setFont(QFont("DejaVu Sans Mono", 10, QFont.Weight.Bold))
+                painter.setPen(color)
+                painter.drawText(
+                    gauge_rect.adjusted(0, 0, 0, 1),
                     Qt.AlignmentFlag.AlignCenter,
-                    f"CONF {metric * 100:02.0f}%",
+                    f"{metric * 100:.0f}",
+                )
+                painter.setFont(QFont("DejaVu Sans Mono", 5, QFont.Weight.Bold))
+                painter.setPen(QColor("#a9c7d0"))
+                painter.drawText(
+                    QRectF(gauge_rect.left() - 1, gauge_rect.bottom() - 11,
+                           gauge_rect.width() + 2, 8),
+                    Qt.AlignmentFlag.AlignCenter,
+                    "CONFIDENCE",
                 )
 
             if self.landmarks_enabled:
