@@ -243,12 +243,10 @@ class FaceCameraView(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(box.adjusted(5, 5, -5, -5), 3, 3)
 
-            # The telemetry rail always matches the tracking frame width.
-            # Only suppress MATCH telemetry when the face frame is genuinely too narrow.
+            # Angular EO/IR-style identity panel, aligned to the tracking frame.
             label = (
                 str(observation.get("label", "UNKNOWN")).strip().upper() or "UNKNOWN"
             )
-            state = "VERIFIED" if is_registered else "UNVERIFIED"
             score = observation.get("similarity")
             detection = float(observation.get("detection", 0.0) or 0.0)
             metric = float(score) if score is not None else detection
@@ -256,7 +254,7 @@ class FaceCameraView(QWidget):
 
             rail_width = max(1.0, box.width())
             compact = rail_width < 190.0
-            rail_height = 29.0 if compact else 54.0
+            rail_height = 36.0 if compact else 62.0
             rail_x = box.left()
             rail_y = box.top() - rail_height - 9.0
             if rail_y < image_rect.top() + 4.0:
@@ -265,7 +263,6 @@ class FaceCameraView(QWidget):
                     box.bottom() + 8.0,
                 )
 
-            # A short connector remains centered on the tracking frame.
             anchor_x = box.center().x()
             if rail_y < box.top():
                 line_start = QPointF(anchor_x, rail_y + rail_height)
@@ -273,219 +270,173 @@ class FaceCameraView(QWidget):
             else:
                 line_start = QPointF(anchor_x, rail_y)
                 line_end = QPointF(anchor_x, box.bottom() + 2.0)
-            painter.setPen(
-                QPen(QColor(color.red(), color.green(), color.blue(), 145), 1)
-            )
+            painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 155), 1))
             painter.drawLine(line_start, line_end)
             painter.setBrush(color)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawEllipse(line_end, 2.0, 2.0)
+            painter.drawEllipse(line_end, 2.2, 2.2)
 
             field = QRectF(rail_x, rail_y, rail_width, rail_height)
-            # Translucent HUD-glass panel: preserve the camera image beneath it.
+            # Cut-corner silhouette inspired by airborne electro-optical targeting displays.
+            panel = QPainterPath()
+            cut = min(9.0, max(4.0, rail_width * 0.045))
+            panel.moveTo(field.left() + cut, field.top())
+            panel.lineTo(field.right() - cut, field.top())
+            panel.lineTo(field.right(), field.top() + cut)
+            panel.lineTo(field.right(), field.bottom() - cut)
+            panel.lineTo(field.right() - cut, field.bottom())
+            panel.lineTo(field.left() + cut, field.bottom())
+            panel.lineTo(field.left(), field.bottom() - cut)
+            panel.lineTo(field.left(), field.top() + cut)
+            panel.closeSubpath()
+
             glass = QLinearGradient(field.topLeft(), field.bottomLeft())
-            glass.setColorAt(0.0, QColor(24, 66, 76, 92))
-            glass.setColorAt(0.55, QColor(10, 37, 48, 68))
-            glass.setColorAt(1.0, QColor(5, 23, 34, 54))
-            painter.fillRect(field, glass)
-            edge = QColor(color.red(), color.green(), color.blue(), 118)
-            painter.setPen(QPen(edge, 1))
-            painter.drawLine(field.topLeft(), field.topRight())
-            painter.drawLine(field.bottomLeft(), field.bottomRight())
-            painter.drawLine(field.topLeft(), field.bottomLeft())
-            painter.drawLine(field.topRight(), field.bottomRight())
-            painter.setPen(QPen(QColor(190, 245, 245, 42), 1))
+            glass.setColorAt(0.0, QColor(5, 24, 34, 226))
+            glass.setColorAt(0.52, QColor(7, 35, 45, 204))
+            glass.setColorAt(1.0, QColor(3, 15, 25, 224))
+            painter.fillPath(panel, glass)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 205), 1.15))
+            painter.drawPath(panel)
+
+            # Short luminous indexing bars and a restrained inner highlight.
+            painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 235), 2.2))
             painter.drawLine(
-                QPointF(field.left() + 3, field.top() + 2),
-                QPointF(field.right() - 3, field.top() + 2),
+                QPointF(field.left() + cut + 2, field.top() + 3),
+                QPointF(field.left() + cut + 19, field.top() + 3),
+            )
+            painter.setPen(QPen(QColor(195, 244, 248, 55), 1))
+            painter.drawLine(
+                QPointF(field.left() + 7, field.top() + 5),
+                QPointF(field.right() - 8, field.top() + 5),
             )
 
             if compact:
-                # Minimal mode only: identity and verification state.
-                inner = field.adjusted(4, 1, -4, -1)
-                status_width = min(72.0, max(48.0, inner.width() * 0.42))
-                name_rect = QRectF(
-                    inner.left(),
-                    inner.top(),
-                    max(1.0, inner.width() - status_width - 12.0),
-                    inner.height(),
+                # Compact boxes retain the essential ID, name, and plain-language state.
+                inset = field.adjusted(7, 5, -7, -4)
+                painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+                painter.setPen(QColor("#9bbbc5"))
+                reg_text = (
+                    f"REG {int(observation.get('identity')):04d}"
+                    if is_registered
+                    else f"TRACK {int(observation.get('track_id', 0)):03d}"
                 )
-                status_rect = QRectF(
-                    inner.right() - status_width,
-                    inner.top(),
-                    status_width,
-                    inner.height(),
+                painter.drawText(
+                    QRectF(inset.left(), inset.top(), inset.width(), 10),
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                    reg_text,
                 )
-                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+                painter.setFont(QFont("DejaVu Sans", 9, QFont.Weight.Bold))
                 painter.setPen(color)
-                name_metrics = painter.fontMetrics()
+                painter.drawText(
+                    QRectF(inset.left(), inset.top() + 11, inset.width(), 15),
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                    painter.fontMetrics().elidedText(
+                        label, Qt.TextElideMode.ElideRight, int(inset.width())
+                    ),
+                )
+            else:
+                left = field.left() + 10
+                right_reserve = min(86.0, max(70.0, rail_width * 0.31))
+                content_width = max(1.0, rail_width - right_reserve - 20.0)
+
+                # Technical header: registered identity number or live track number.
+                painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+                painter.setPen(QColor("#91aeb9"))
+                reg_text = (
+                    f"IDENTITY / REG-{int(observation.get('identity')):04d}"
+                    if is_registered
+                    else f"ACQUISITION / TRK-{int(observation.get('track_id', 0)):03d}"
+                )
+                painter.drawText(
+                    QRectF(left, field.top() + 7, content_width, 10),
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                    reg_text,
+                )
+
+                # Strong subject name, with the state in its own right-hand bay.
+                painter.setFont(QFont("DejaVu Sans", 11, QFont.Weight.Bold))
+                painter.setPen(color)
+                name_rect = QRectF(left, field.top() + 19, content_width, 20)
                 painter.drawText(
                     name_rect,
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    name_metrics.elidedText(
+                    painter.fontMetrics().elidedText(
                         label, Qt.TextElideMode.ElideRight, int(name_rect.width())
                     ),
                 )
-                if is_registered:
-                    # VERIFIED is represented by a compact biometric check icon.
-                    center = status_rect.center()
-                    painter.setBrush(Qt.BrushStyle.NoBrush)
-                    painter.setPen(QPen(QColor("#58f0df"), 2.0))
-                    painter.setBrush(QColor(30, 190, 174, 48))
-                    painter.drawEllipse(center, 9.0, 9.0)
-                    painter.setPen(QPen(QColor("#b7fff5"), 1.0))
-                    painter.drawEllipse(center, 6.8, 6.8)
-                    painter.setPen(
-                        QPen(
-                            QColor("#8ffff0"),
-                            2.6,
-                            Qt.PenStyle.SolidLine,
-                            Qt.PenCapStyle.RoundCap,
-                            Qt.PenJoinStyle.RoundJoin,
-                        )
-                    )
-                    painter.drawLine(
-                        QPointF(center.x() - 4.0, center.y()),
-                        QPointF(center.x() - 1.0, center.y() + 3.2),
-                    )
-                    painter.drawLine(
-                        QPointF(center.x() - 1.0, center.y() + 3.2),
-                        QPointF(center.x() + 4.8, center.y() - 3.8),
-                    )
-                else:
-                    painter.setPen(QColor("#c5d7dc"))
-                    status_metrics = painter.fontMetrics()
-                    painter.drawText(
-                        status_rect,
-                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                        status_metrics.elidedText(
-                            state, Qt.TextElideMode.ElideRight, int(status_rect.width())
-                        ),
-                    )
-            else:
-                # Full telemetry: identity on the left, precision match reticle on the right.
-                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
-                painter.setPen(QColor("#91aeb9"))
-                painter.drawText(
-                    QRectF(rail_x + 8, rail_y + 3, rail_width - 58, 11),
-                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    (
-                        f"REG {int(observation.get('identity')):04d}"
-                        if is_registered
-                        else f"TRACK {int(observation.get('track_id', 0)):03d}"
-                    ),
+
+                bay = QRectF(
+                    field.right() - right_reserve,
+                    field.top() + 13,
+                    right_reserve - 7,
+                    32,
                 )
-
-                gauge_size = 36.0
-                gauge_x = rail_x + rail_width - gauge_size - 7.0
-                gauge_y = rail_y + 6.0
-                gauge_rect = QRectF(gauge_x, gauge_y, gauge_size, gauge_size)
-                gauge_center = gauge_rect.center()
-
-                # Segmented 270-degree biometric confidence reticle.
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.setPen(QPen(QColor(112, 145, 158, 85), 2.2))
-                painter.drawArc(gauge_rect.adjusted(2, 2, -2, -2), 225 * 16, -270 * 16)
-
-                segment_count = 18
-                active_segments = int(round(metric * segment_count))
-                for segment in range(segment_count):
-                    start_angle = (225 - segment * (270 / segment_count)) * 16
-                    span_angle = -(270 / segment_count - 4.0) * 16
-                    segment_pen = QPen(
-                        color
-                        if segment < active_segments
-                        else QColor(91, 119, 132, 75),
-                        2.5,
-                        Qt.PenStyle.SolidLine,
-                        Qt.PenCapStyle.FlatCap,
-                    )
-                    painter.setPen(segment_pen)
-                    painter.drawArc(
-                        gauge_rect.adjusted(2, 2, -2, -2),
-                        int(start_angle),
-                        int(span_angle),
-                    )
-
-                # Fine outer index marks reinforce the optical-instrument aesthetic.
+                bay_path = QPainterPath()
+                bay_cut = 5.0
+                bay_path.moveTo(bay.left() + bay_cut, bay.top())
+                bay_path.lineTo(bay.right(), bay.top())
+                bay_path.lineTo(bay.right(), bay.bottom() - bay_cut)
+                bay_path.lineTo(bay.right() - bay_cut, bay.bottom())
+                bay_path.lineTo(bay.left(), bay.bottom())
+                bay_path.lineTo(bay.left(), bay.top() + bay_cut)
+                bay_path.closeSubpath()
+                bay_fill = QColor(
+                    18 if is_registered else 75,
+                    112 if is_registered else 75,
+                    104 if is_registered else 42,
+                    105,
+                )
+                painter.fillPath(bay_path, bay_fill)
                 painter.setPen(
-                    QPen(QColor(color.red(), color.green(), color.blue(), 125), 1)
+                    QPen(
+                        QColor(color.red(), color.green(), color.blue(), 180),
+                        1,
+                    )
                 )
-                for tick in range(7):
-                    angle = (225 - tick * 45) * 3.141592653589793 / 180.0
-                    inner_r, outer_r = 18.5, 21.0
-                    p1 = QPointF(
-                        gauge_center.x() + inner_r * math.cos(angle),
-                        gauge_center.y() - inner_r * math.sin(angle),
-                    )
-                    p2 = QPointF(
-                        gauge_center.x() + outer_r * math.cos(angle),
-                        gauge_center.y() - outer_r * math.sin(angle),
-                    )
-                    painter.drawLine(p1, p2)
-
-                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
-                painter.setPen(color)
+                painter.drawPath(bay_path)
+                painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+                painter.setPen(QColor("#c5fff5") if is_registered else QColor("#ffe0ad"))
+                state_text = "IDENTIFIED" if is_registered else "UNREGISTERED"
                 painter.drawText(
-                    gauge_rect.adjusted(-1, 0, 1, 0),
+                    bay.adjusted(3, 1, -3, -1),
                     Qt.AlignmentFlag.AlignCenter,
-                    f"{metric * 100:.0f}",
-                )
-
-                identity_rect = QRectF(
-                    rail_x + 8, rail_y + 17, max(1.0, rail_width - 72), 17
-                )
-                painter.setFont(QFont("DejaVu Sans", 10, QFont.Weight.Bold))
-                painter.setPen(color)
-                identity_metrics = painter.fontMetrics()
-                painter.drawText(
-                    identity_rect,
-                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    identity_metrics.elidedText(
-                        label, Qt.TextElideMode.ElideRight, int(identity_rect.width())
+                    painter.fontMetrics().elidedText(
+                        state_text, Qt.TextElideMode.ElideRight, int(bay.width() - 6)
                     ),
                 )
-                status_rect = QRectF(
-                    rail_x + 8, rail_y + 36, max(1.0, rail_width - 72), 15
+
+                # Segmented horizontal confidence scale replaces the decorative round icon.
+                scale_y = field.bottom() - 10
+                scale_x = left
+                scale_width = max(1.0, content_width)
+                segments = 24
+                gap = 2.0
+                segment_width = max(1.0, (scale_width - gap * (segments - 1)) / segments)
+                active = int(round(metric * segments))
+                painter.setPen(Qt.PenStyle.NoPen)
+                for segment in range(segments):
+                    segment_rect = QRectF(
+                        scale_x + segment * (segment_width + gap),
+                        scale_y,
+                        segment_width,
+                        3.0,
+                    )
+                    painter.setBrush(
+                        QColor(color.red(), color.green(), color.blue(), 230)
+                        if segment < active
+                        else QColor(111, 145, 155, 72)
+                    )
+                    painter.drawRect(segment_rect)
+
+                painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+                painter.setPen(QColor("#d7f8f5"))
+                painter.drawText(
+                    QRectF(field.right() - right_reserve, field.bottom() - 13,
+                           right_reserve - 7, 9),
+                    Qt.AlignmentFlag.AlignCenter,
+                    f"CONF {metric * 100:02.0f}%",
                 )
-                if is_registered:
-                    center = QPointF(
-                        status_rect.left() + 10.0, status_rect.center().y()
-                    )
-                    painter.setBrush(Qt.BrushStyle.NoBrush)
-                    painter.setPen(QPen(QColor("#58f0df"), 2.0))
-                    painter.setBrush(QColor(30, 190, 174, 48))
-                    painter.drawEllipse(center, 7.0, 7.0)
-                    painter.setPen(QPen(QColor("#b7fff5"), 1.0))
-                    painter.drawEllipse(center, 5.2, 5.2)
-                    painter.setPen(
-                        QPen(
-                            QColor("#8ffff0"),
-                            2.2,
-                            Qt.PenStyle.SolidLine,
-                            Qt.PenCapStyle.RoundCap,
-                            Qt.PenJoinStyle.RoundJoin,
-                        )
-                    )
-                    painter.drawLine(
-                        QPointF(center.x() - 3.0, center.y()),
-                        QPointF(center.x() - 0.7, center.y() + 2.5),
-                    )
-                    painter.drawLine(
-                        QPointF(center.x() - 0.7, center.y() + 2.5),
-                        QPointF(center.x() + 3.8, center.y() - 3.0),
-                    )
-                else:
-                    painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-                    painter.setPen(QColor("#c5d7dc"))
-                    status_metrics = painter.fontMetrics()
-                    painter.drawText(
-                        status_rect,
-                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                        status_metrics.elidedText(
-                            state, Qt.TextElideMode.ElideRight, int(status_rect.width())
-                        ),
-                    )
 
             if self.landmarks_enabled:
                 painter.setPen(Qt.PenStyle.NoPen)
