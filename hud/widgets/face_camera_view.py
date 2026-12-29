@@ -215,48 +215,71 @@ class FaceCameraView(QWidget):
                 image_rect.top() + y * scale,
                 w * scale,
                 h * scale,
-            )
+            ).adjusted(-3, -3, 3, 3)
             is_selected = observation.get("track_id") == self.selected_track_id
+            is_registered = bool(observation.get("identity"))
             color = (
-                QColor("#ffffff")
-                if is_selected
-                else QColor("#58f0df")
-                if observation.get("identity")
-                else QColor("#ffbf69")
+                QColor("#8ffff4") if is_selected
+                else QColor("#55e7d8") if is_registered
+                else QColor("#ffbd69")
             )
-            self._corners(painter, box, color, 25 if is_selected else 17)
-            painter.setPen(
-                QPen(
-                    QColor(
-                        color.red(),
-                        color.green(),
-                        color.blue(),
-                        220 if is_selected else 105,
-                    ),
-                    2 if is_selected else 1,
-                )
-            )
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(box.adjusted(5, 5, -5, -5), 3, 3)
+            track = int(observation.get("track_id", 0))
             label = observation.get("label", "UNKNOWN")
-            track = observation.get("track_id", 0)
+            status = "LOCKED" if is_selected else "ID" if is_registered else "UNREG"
+            corner_len = max(13, min(30, int(min(box.width(), box.height()) * 0.22)))
+
+            if is_selected:
+                # Layered target-lock glow, followed by a crisp luminous reticle.
+                self._corners(painter, box.adjusted(-3, -3, 3, 3),
+                              QColor(72, 255, 238, 45), corner_len + 5)
+                self._corners(painter, box, color, corner_len)
+                painter.setPen(QPen(QColor(100, 255, 244, 185), 1))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawRect(box)
+                cx, cy = box.center().x(), box.center().y()
+                painter.setPen(QPen(QColor(125, 255, 246, 190), 1))
+                painter.drawLine(QPointF(cx - 9, cy), QPointF(cx - 3, cy))
+                painter.drawLine(QPointF(cx + 3, cy), QPointF(cx + 9, cy))
+                painter.drawLine(QPointF(cx, cy - 9), QPointF(cx, cy - 3))
+                painter.drawLine(QPointF(cx, cy + 3), QPointF(cx, cy + 9))
+                painter.setBrush(QColor(125, 255, 246, 220))
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.drawEllipse(QPointF(cx, cy), 1.8, 1.8)
+            else:
+                self._corners(painter, box, color, corner_len)
+
             score = observation.get("similarity")
-            score_text = f"  {score * 100:.1f}%" if score is not None else ""
-            detection_text = f"  DET {observation.get('detection', 0.0) * 100:.0f}%"
-            selected_text = "  /  SELECTED" if is_selected else ""
-            text = f"TRK-{track:03d}  /  {label}{score_text}{detection_text}{selected_text}"
-            label_rect = QRectF(
-                box.left(),
-                max(8, box.top() - 25),
-                max(150, min(box.width() + 100, 330)),
-                21,
-            )
-            painter.fillRect(label_rect, QColor(3, 15, 23, 225))
-            painter.setPen(color)
-            painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
+            score_text = f"  {score * 100:.0f}%" if score is not None else ""
+            title = f"TRK-{track:03d}  /  {label}{score_text}"
+            tag_width = max(126, min(260, int(box.width() + 75)))
+            tag_height = 23 if is_selected else 19
+            tag_y = max(7, box.top() - tag_height - 5)
+            tag = QRectF(box.left(), tag_y, tag_width, tag_height)
+            painter.fillRect(tag, QColor(2, 12, 20, 232))
+            painter.setPen(QPen(color, 1))
+            painter.drawRect(tag)
+            painter.setFont(QFont("DejaVu Sans Mono", 8 if is_selected else 7,
+                                  QFont.Weight.Bold))
             painter.drawText(
-                label_rect.adjusted(7, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter, text
+                tag.adjusted(7, 0, -5, 0),
+                Qt.AlignmentFlag.AlignVCenter,
+                f"◈ {status}  /  {title}",
             )
+
+            if is_selected:
+                # Small range ticks make the selected frame read as a targeting HUD.
+                painter.setPen(QPen(QColor(113, 255, 245, 185), 1))
+                for fraction in (0.25, 0.5, 0.75):
+                    tx = box.left() + box.width() * fraction
+                    painter.drawLine(QPointF(tx, box.top() - 4),
+                                     QPointF(tx, box.top() + 2))
+                    painter.drawLine(QPointF(tx, box.bottom() - 2),
+                                     QPointF(tx, box.bottom() + 4))
+                painter.drawText(
+                    QRectF(box.left(), box.bottom() + 5, tag_width, 16),
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                    f"TRACK LOCK  /  DET {observation.get('detection', 0.0) * 100:.0f}%",
+                )
 
             if self.landmarks_enabled:
                 painter.setPen(Qt.PenStyle.NoPen)
@@ -266,9 +289,9 @@ class FaceCameraView(QWidget):
                         image_rect.top() + point_y * scale,
                     )
                     painter.setBrush(QColor(92, 240, 229, 65))
-                    painter.drawEllipse(landmark_point, 6.0, 6.0)
-                    painter.setBrush(QColor("#75fff0"))
-                    painter.drawEllipse(landmark_point, 2.7, 2.7)
+                    painter.drawEllipse(landmark_point, 5.0, 5.0)
+                    painter.setBrush(color)
+                    painter.drawEllipse(landmark_point, 2.2, 2.2)
 
         if self.scan_enabled:
             y = image_rect.top() + (self.scan_phase % max(1, int(image_rect.height())))
