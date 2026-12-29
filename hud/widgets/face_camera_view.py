@@ -1,5 +1,6 @@
 """Live camera capture worker and face-tracking video HUD viewport."""
 
+import math
 import time
 
 from PySide6.QtCore import QThread, Signal, Qt, QRectF, QPointF
@@ -371,8 +372,8 @@ class FaceCameraView(QWidget):
                     angle = (225 - tick * 45) * 3.141592653589793 / 180.0
                     inner_r, outer_r = 18.5, 21.0
                     p1 = QPointF(
-                        gauge_center.x() + inner_r * __import__("math").cos(angle),
-                        gauge_center.y() - inner_r * __import__("math").sin(angle),
+                        gauge_center.x() + inner_r * math.cos(angle),
+                        gauge_center.y() - inner_r * math.sin(angle),
                     )
                     p2 = QPointF(
                         gauge_center.x() + outer_r * __import__("math").cos(angle),
