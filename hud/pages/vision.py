@@ -59,7 +59,9 @@ class EnrollmentProgressDialog(QDialog):
         kicker.setObjectName("Kicker")
         layout.addWidget(kicker)
         heading = QLabel("CAPTURING SELECTED IDENTITY")
-        heading.setStyleSheet("color:#eaffff;font-size:15px;font-weight:900;letter-spacing:1px;")
+        heading.setStyleSheet(
+            "color:#eaffff;font-size:15px;font-weight:900;letter-spacing:1px;"
+        )
         layout.addWidget(heading)
         self.subject_label = QLabel(subject_name)
         self.subject_label.setObjectName("Subject")
@@ -601,8 +603,11 @@ class VisionPage(QWidget):
 
         if self.enrollment_name:
             candidate = next(
-                (item for item in observations
-                 if item.get("track_id") == self.selected_track_id),
+                (
+                    item
+                    for item in observations
+                    if item.get("track_id") == self.selected_track_id
+                ),
                 None,
             )
             if candidate is None:
@@ -698,7 +703,9 @@ class VisionPage(QWidget):
             self.view_state.setText("NO FACE TRACK SELECTED")
             self.enrollment_status.setText("SELECT A FACE BOX BEFORE ENROLLMENT")
         else:
-            self.view_state.setText(f"SELECTED TRACK  /  TRK-{self.selected_track_id:03d}")
+            self.view_state.setText(
+                f"SELECTED TRACK  /  TRK-{self.selected_track_id:03d}"
+            )
             self.enrollment_status.setText(
                 f"READY  /  SELECTED TRACK TRK-{self.selected_track_id:03d}"
             )
@@ -708,7 +715,9 @@ class VisionPage(QWidget):
             return
         if self.selected_track_id is None:
             QMessageBox.information(
-                self, "Select a face", "Click the tracking rectangle around the person to enroll."
+                self,
+                "Select a face",
+                "Click the tracking rectangle around the person to enroll.",
             )
             return
         selected_track_id = self.selected_track_id
@@ -733,7 +742,9 @@ class VisionPage(QWidget):
         self.enrollment_status.setText(
             f"LOCKED TO TRK-{selected_track_id:03d}  /  WAITING FOR FACE SAMPLES"
         )
-        self._event(f"CONSENTED ENROLLMENT STARTED: {name} / TRK-{selected_track_id:03d}")
+        self._event(
+            f"CONSENTED ENROLLMENT STARTED: {name} / TRK-{selected_track_id:03d}"
+        )
         self.enrollment_dialog = EnrollmentProgressDialog(
             name, selected_track_id, self.enrollment_target, self
         )
@@ -747,7 +758,11 @@ class VisionPage(QWidget):
         self.enrollment_samples = []
         self.enrollment_photo = None
         self.enroll_button.setEnabled(
-            bool(self.worker and self.worker.isRunning() and self.selected_track_id is not None)
+            bool(
+                self.worker
+                and self.worker.isRunning()
+                and self.selected_track_id is not None
+            )
         )
 
     def _complete_enrollment(self):
@@ -772,7 +787,8 @@ class VisionPage(QWidget):
             self._event(f"LOCAL FACE TEMPLATE ENROLLED: {enrolled_name}")
             if self.enrollment_dialog:
                 self.enrollment_dialog.set_progress(
-                    self.enrollment_target, self.enrollment_target,
+                    self.enrollment_target,
+                    self.enrollment_target,
                     f"IDENTITY SAVED SUCCESSFULLY  /  {enrolled_name.upper()}",
                 )
                 self.enrollment_dialog.accept()
