@@ -4,7 +4,7 @@ import math
 import time
 
 from PySide6.QtCore import QThread, Signal, Qt, QRectF, QPointF
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from hud.simulation.face_recognition import IoUFaceTracker, OpenCVFaceEngine
@@ -253,7 +253,6 @@ class FaceCameraView(QWidget):
             detection = float(observation.get("detection", 0.0) or 0.0)
             metric = float(score) if score is not None else detection
             metric = max(0.0, min(1.0, metric))
-            metric_name = "MATCH" if score is not None else "DETECT"
 
             rail_width = max(1.0, box.width())
             compact = rail_width < 190.0
@@ -283,14 +282,23 @@ class FaceCameraView(QWidget):
             painter.drawEllipse(line_end, 2.0, 2.0)
 
             field = QRectF(rail_x, rail_y, rail_width, rail_height)
-            painter.fillRect(field, QColor(2, 12, 20, 192))
-            painter.setPen(
-                QPen(QColor(color.red(), color.green(), color.blue(), 185), 1)
-            )
+            # Translucent HUD-glass panel: preserve the camera image beneath it.
+            glass = QLinearGradient(field.topLeft(), field.bottomLeft())
+            glass.setColorAt(0.0, QColor(24, 66, 76, 92))
+            glass.setColorAt(0.55, QColor(10, 37, 48, 68))
+            glass.setColorAt(1.0, QColor(5, 23, 34, 54))
+            painter.fillRect(field, glass)
+            edge = QColor(color.red(), color.green(), color.blue(), 118)
+            painter.setPen(QPen(edge, 1))
             painter.drawLine(field.topLeft(), field.topRight())
             painter.drawLine(field.bottomLeft(), field.bottomRight())
             painter.drawLine(field.topLeft(), field.bottomLeft())
             painter.drawLine(field.topRight(), field.bottomRight())
+            painter.setPen(QPen(QColor(190, 245, 245, 42), 1))
+            painter.drawLine(
+                QPointF(field.left() + 3, field.top() + 2),
+                QPointF(field.right() - 3, field.top() + 2),
+            )
 
             if compact:
                 # Minimal mode only: identity and verification state.
@@ -387,13 +395,6 @@ class FaceCameraView(QWidget):
                     gauge_rect.adjusted(-1, 0, 1, 0),
                     Qt.AlignmentFlag.AlignCenter,
                     f"{metric * 100:.0f}",
-                )
-                painter.setFont(QFont("DejaVu Sans Mono", 5, QFont.Weight.Bold))
-                painter.setPen(QColor("#9db5bf"))
-                painter.drawText(
-                    QRectF(gauge_x - 4, rail_y + 1, gauge_size + 8, 7),
-                    Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
-                    metric_name,
                 )
 
                 identity_rect = QRectF(
