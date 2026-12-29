@@ -1,5 +1,6 @@
 """Live camera capture worker and face-tracking video HUD viewport."""
 
+import math
 import time
 
 from PySide6.QtCore import QThread, Signal, Qt, QRectF, QPointF
@@ -268,21 +269,6 @@ class FaceCameraView(QWidget):
                     box.bottom() + 8.0,
                 )
 
-            anchor_x = box.center().x()
-            if rail_y < box.top():
-                line_start = QPointF(anchor_x, rail_y + rail_height)
-                line_end = QPointF(anchor_x, box.top() - 2.0)
-            else:
-                line_start = QPointF(anchor_x, rail_y)
-                line_end = QPointF(anchor_x, box.bottom() + 2.0)
-            painter.setPen(
-                QPen(QColor(color.red(), color.green(), color.blue(), 155), 1)
-            )
-            painter.drawLine(line_start, line_end)
-            painter.setBrush(color)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawEllipse(line_end, 2.2, 2.2)
-
             field = QRectF(rail_x, rail_y, rail_width, rail_height)
             # Transparent HUD overlay: no filled panel, only interrupted targeting strokes.
             cut = min(10.0, max(4.0, rail_width * 0.045))
@@ -392,6 +378,9 @@ class FaceCameraView(QWidget):
                 )
                 gauge_center = gauge_rect.center()
                 painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(QColor(112, 145, 158, 100), 3.0))
+                painter.drawArc(gauge_rect.adjusted(3, 3, -3, -3), 225 * 16, -270 * 16)
+
                 segment_count = 24
                 active_segments = int(round(metric * segment_count))
                 for segment in range(segment_count):
@@ -413,6 +402,26 @@ class FaceCameraView(QWidget):
                         int(span_angle),
                     )
 
+                # Restore the original outer calibration ticks and inner dial ring.
+                painter.setPen(
+                    QPen(QColor(color.red(), color.green(), color.blue(), 150), 1.1)
+                )
+                for tick in range(13):
+                    angle = (225 - tick * 22.5) * math.pi / 180.0
+                    inner_r, outer_r = 27.5, 30.5
+                    p1 = QPointF(
+                        gauge_center.x() + inner_r * math.cos(angle),
+                        gauge_center.y() - inner_r * math.sin(angle),
+                    )
+                    p2 = QPointF(
+                        gauge_center.x() + outer_r * math.cos(angle),
+                        gauge_center.y() - outer_r * math.sin(angle),
+                    )
+                    painter.drawLine(p1, p2)
+
+                painter.setPen(QPen(QColor(160, 220, 225, 65), 1))
+                painter.drawEllipse(gauge_rect.adjusted(10, 10, -10, -10))
+                
                 painter.setFont(QFont("DejaVu Sans Mono", 10, QFont.Weight.Bold))
                 painter.setPen(color)
                 painter.drawText(
