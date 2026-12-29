@@ -698,6 +698,7 @@ class VisionPage(QWidget):
             state = "REGISTERED"
             self._show_portrait(observation["identity"])
         else:
+            self.identity_id.setText(f"TRACK ID  /  TRK-{track_id:03d}")
             self.identity_name.setText("UNREGISTERED PERSON")
             self.identity_state.setText("NOT IN DATABASE")
             self.identity_state.setStyleSheet(self._pill_style("#ffbf69"))
