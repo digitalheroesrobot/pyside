@@ -645,7 +645,11 @@ class VisionPage(QWidget):
 
         if identified:
             primary = next(
-                (item for item in identified if item.get("track_id") == self.selected_track_id),
+                (
+                    item
+                    for item in identified
+                    if item.get("track_id") == self.selected_track_id
+                ),
                 None,
             )
             if primary is None:
@@ -670,7 +674,11 @@ class VisionPage(QWidget):
 
         if self.selected_track_id is not None:
             selected_observation = next(
-                (item for item in identified if item.get("track_id") == self.selected_track_id),
+                (
+                    item
+                    for item in identified
+                    if item.get("track_id") == self.selected_track_id
+                ),
                 None,
             )
             if selected_observation is not None and not self.enrollment_name:
@@ -727,14 +735,19 @@ class VisionPage(QWidget):
             self.identity_state.setStyleSheet(self._pill_style("#7f9baa"))
             self.match_value.setText("--")
             self.match_note.setText("SELECT A TRACKING FRAME")
-            self.telemetry.setText("DETECTION     --\nIDENTITY      --\nTRACK STATE   IDLE")
+            self.telemetry.setText(
+                "DETECTION     --\nIDENTITY      --\nTRACK STATE   IDLE"
+            )
             self._show_portrait(None)
             self.enroll_button.setEnabled(False)
             return
 
         selected = next(
-            (item for item in self.latest_observations
-             if int(item.get("track_id", -1)) == self.selected_track_id),
+            (
+                item
+                for item in self.latest_observations
+                if int(item.get("track_id", -1)) == self.selected_track_id
+            ),
             None,
         )
         self.view_state.setText(f"TARGET LOCK  /  TRK-{self.selected_track_id:03d}")
@@ -755,9 +768,13 @@ class VisionPage(QWidget):
             self.enroll_button.setEnabled(False)
             self._event(f"REGISTERED IDENTITY SELECTED: {selected['label']}")
         else:
-            self.enrollment_status.setText("UNREGISTERED PERSON  /  ENROLLMENT REQUIRED")
+            self.enrollment_status.setText(
+                "UNREGISTERED PERSON  /  ENROLLMENT REQUIRED"
+            )
             self.enroll_button.setEnabled(active)
-            self._event(f"UNREGISTERED TRACK SELECTED: TRK-{self.selected_track_id:03d}")
+            self._event(
+                f"UNREGISTERED TRACK SELECTED: TRK-{self.selected_track_id:03d}"
+            )
             if active:
                 QTimer.singleShot(0, self.begin_enrollment)
 
@@ -774,7 +791,8 @@ class VisionPage(QWidget):
         selected_track_id = self.selected_track_id
         selected_observation = next(
             (
-                item for item in self.latest_observations
+                item
+                for item in self.latest_observations
                 if int(item.get("track_id", -1)) == selected_track_id
             ),
             None,
@@ -824,14 +842,17 @@ class VisionPage(QWidget):
         self.enrollment_photo = None
         selected_observation = next(
             (
-                item for item in self.latest_observations
+                item
+                for item in self.latest_observations
                 if int(item.get("track_id", -1)) == self.selected_track_id
             ),
             None,
         )
         self.enroll_button.setEnabled(
             bool(
-                self.worker and self.worker.isRunning() and selected_observation
+                self.worker
+                and self.worker.isRunning()
+                and selected_observation
                 and not selected_observation.get("identity")
             )
         )

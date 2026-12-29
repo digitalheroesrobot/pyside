@@ -219,8 +219,10 @@ class FaceCameraView(QWidget):
             is_selected = observation.get("track_id") == self.selected_track_id
             is_registered = bool(observation.get("identity"))
             color = (
-                QColor("#8ffff4") if is_selected
-                else QColor("#55e7d8") if is_registered
+                QColor("#8ffff4")
+                if is_selected
+                else QColor("#55e7d8")
+                if is_registered
                 else QColor("#ffbd69")
             )
             track = int(observation.get("track_id", 0))
@@ -230,8 +232,12 @@ class FaceCameraView(QWidget):
 
             if is_selected:
                 # Layered target-lock glow, followed by a crisp luminous reticle.
-                self._corners(painter, box.adjusted(-3, -3, 3, 3),
-                              QColor(72, 255, 238, 45), corner_len + 5)
+                self._corners(
+                    painter,
+                    box.adjusted(-3, -3, 3, 3),
+                    QColor(72, 255, 238, 45),
+                    corner_len + 5,
+                )
                 self._corners(painter, box, color, corner_len)
                 painter.setPen(QPen(QColor(100, 255, 244, 185), 1))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -258,8 +264,9 @@ class FaceCameraView(QWidget):
             painter.fillRect(tag, QColor(2, 12, 20, 232))
             painter.setPen(QPen(color, 1))
             painter.drawRect(tag)
-            painter.setFont(QFont("DejaVu Sans Mono", 8 if is_selected else 7,
-                                  QFont.Weight.Bold))
+            painter.setFont(
+                QFont("DejaVu Sans Mono", 8 if is_selected else 7, QFont.Weight.Bold)
+            )
             painter.drawText(
                 tag.adjusted(7, 0, -5, 0),
                 Qt.AlignmentFlag.AlignVCenter,
@@ -271,10 +278,12 @@ class FaceCameraView(QWidget):
                 painter.setPen(QPen(QColor(113, 255, 245, 185), 1))
                 for fraction in (0.25, 0.5, 0.75):
                     tx = box.left() + box.width() * fraction
-                    painter.drawLine(QPointF(tx, box.top() - 4),
-                                     QPointF(tx, box.top() + 2))
-                    painter.drawLine(QPointF(tx, box.bottom() - 2),
-                                     QPointF(tx, box.bottom() + 4))
+                    painter.drawLine(
+                        QPointF(tx, box.top() - 4), QPointF(tx, box.top() + 2)
+                    )
+                    painter.drawLine(
+                        QPointF(tx, box.bottom() - 2), QPointF(tx, box.bottom() + 4)
+                    )
                 painter.drawText(
                     QRectF(box.left(), box.bottom() + 5, tag_width, 16),
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
