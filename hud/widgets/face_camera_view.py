@@ -247,8 +247,18 @@ class FaceCameraView(QWidget):
             track = int(observation.get("track_id", 0))
             score = observation.get("similarity")
             detection = observation.get("detection", 0.0)
-            state = "SELECTED" if is_selected else "REGISTERED" if is_registered else "UNREGISTERED"
-            score_text = f"MATCH {score * 100:.0f}%" if score is not None else f"DET {detection * 100:.0f}%"
+            state = (
+                "SELECTED"
+                if is_selected
+                else "REGISTERED"
+                if is_registered
+                else "UNREGISTERED"
+            )
+            score_text = (
+                f"MATCH {score * 100:.0f}%"
+                if score is not None
+                else f"DET {detection * 100:.0f}%"
+            )
             text = f"TRK-{track:03d}  |  {label}  |  {state}  |  {score_text}"
 
             painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
@@ -289,9 +299,7 @@ class FaceCameraView(QWidget):
                     painter.drawEllipse(landmark_point, 2.7, 2.7)
 
         if self.scan_enabled:
-            y = image_rect.top() + (
-                self.scan_phase % max(1, int(image_rect.height()))
-            )
+            y = image_rect.top() + (self.scan_phase % max(1, int(image_rect.height())))
             painter.fillRect(
                 QRectF(image_rect.left(), y - 1, image_rect.width(), 2),
                 QColor(85, 235, 223, 48),
