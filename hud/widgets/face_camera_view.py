@@ -242,15 +242,21 @@ class FaceCameraView(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(box.adjusted(5, 5, -5, -5), 3, 3)
 
-            # Keep the telemetry rail exactly aligned with the tracking frame width.
-            # Fall back to identity + verification only when the face box is narrow.
+            # The telemetry rail always matches the tracking frame width.
+            # Only suppress MATCH telemetry when the face frame is genuinely too narrow.
             label = (
                 str(observation.get("label", "UNKNOWN")).strip().upper() or "UNKNOWN"
             )
             state = "VERIFIED" if is_registered else "UNVERIFIED"
+            score = observation.get("similarity")
+            detection = float(observation.get("detection", 0.0) or 0.0)
+            metric = float(score) if score is not None else detection
+            metric = max(0.0, min(1.0, metric))
+            metric_name = "MATCH" if score is not None else "DETECT"
+
             rail_width = max(1.0, box.width())
             compact = rail_width < 190.0
-            rail_height = 25.0 if compact else 42.0
+            rail_height = 25.0 if compact else 48.0
             rail_x = box.left()
             rail_y = box.top() - rail_height - 9.0
             if rail_y < image_rect.top() + 4.0:
@@ -259,7 +265,7 @@ class FaceCameraView(QWidget):
                     box.bottom() + 8.0,
                 )
 
-            # A short connector remains centered on the selected tracking frame.
+            # A short connector remains centered on the tracking frame.
             anchor_x = box.center().x()
             if rail_y < box.top():
                 line_start = QPointF(anchor_x, rail_y + rail_height)
@@ -286,7 +292,7 @@ class FaceCameraView(QWidget):
             painter.drawLine(field.topRight(), field.bottomRight())
 
             if compact:
-                # Minimal mode: show only the person's name (or UNKNOWN) and status.
+                # Minimal mode only: identity and verification state.
                 inner = field.adjusted(4, 1, -4, -1)
                 status_width = min(66.0, max(42.0, inner.width() * 0.38))
                 name_rect = QRectF(
@@ -301,8 +307,7 @@ class FaceCameraView(QWidget):
                     status_width,
                     inner.height(),
                 )
-                small_font = QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold)
-                painter.setFont(small_font)
+                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
                 painter.setPen(color)
                 name_metrics = painter.fontMetrics()
                 painter.drawText(
@@ -322,17 +327,79 @@ class FaceCameraView(QWidget):
                     ),
                 )
             else:
-                # Wider faces get secondary telemetry without changing the rail width.
+                # Full telemetry: identity on the left, precision match reticle on the right.
                 painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
                 painter.setPen(QColor("#91aeb9"))
                 painter.drawText(
-                    QRectF(rail_x + 8, rail_y + 2, rail_width - 16, 11),
+                    QRectF(rail_x + 8, rail_y + 3, rail_width - 58, 11),
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                     f"TRACK {int(observation.get('track_id', 0)):03d}",
                 )
+
+                gauge_size = 36.0
+                gauge_x = rail_x + rail_width - gauge_size - 7.0
+                gauge_y = rail_y + 6.0
+                gauge_rect = QRectF(gauge_x, gauge_y, gauge_size, gauge_size)
+                gauge_center = gauge_rect.center()
+
+                # Segmented 270-degree biometric confidence reticle.
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(QColor(112, 145, 158, 85), 2.2))
+                painter.drawArc(gauge_rect.adjusted(2, 2, -2, -2), 225 * 16, -270 * 16)
+
+                segment_count = 18
+                active_segments = int(round(metric * segment_count))
+                for segment in range(segment_count):
+                    start_angle = (225 - segment * (270 / segment_count)) * 16
+                    span_angle = -(270 / segment_count - 4.0) * 16
+                    segment_pen = QPen(
+                        color if segment < active_segments else QColor(91, 119, 132, 75),
+                        2.5,
+                        Qt.PenStyle.SolidLine,
+                        Qt.PenCapStyle.FlatCap,
+                    )
+                    painter.setPen(segment_pen)
+                    painter.drawArc(
+                        gauge_rect.adjusted(2, 2, -2, -2),
+                        int(start_angle),
+                        int(span_angle),
+                    )
+
+                # Fine outer index marks reinforce the optical-instrument aesthetic.
+                painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 125), 1))
+                for tick in range(7):
+                    angle = (225 - tick * 45) * 3.141592653589793 / 180.0
+                    inner_r, outer_r = 18.5, 21.0
+                    p1 = QPointF(
+                        gauge_center.x() + inner_r * __import__("math").cos(angle),
+                        gauge_center.y() - inner_r * __import__("math").sin(angle),
+                    )
+                    p2 = QPointF(
+                        gauge_center.x() + outer_r * __import__("math").cos(angle),
+                        gauge_center.y() - outer_r * __import__("math").sin(angle),
+                    )
+                    painter.drawLine(p1, p2)
+
+                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+                painter.setPen(color)
+                painter.drawText(
+                    gauge_rect.adjusted(-1, 0, 1, 0),
+                    Qt.AlignmentFlag.AlignCenter,
+                    f"{metric * 100:.0f}",
+                )
+                painter.setFont(QFont("DejaVu Sans Mono", 5, QFont.Weight.Bold))
+                painter.setPen(QColor("#9db5bf"))
+                painter.drawText(
+                    QRectF(gauge_x - 4, rail_y + 1, gauge_size + 8, 7),
+                    Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
+                    metric_name,
+                )
+
+                identity_rect = QRectF(
+                    rail_x + 8, rail_y + 17, max(1.0, rail_width - 65), 17
+                )
                 painter.setFont(QFont("DejaVu Sans", 10, QFont.Weight.Bold))
                 painter.setPen(color)
-                identity_rect = QRectF(rail_x + 8, rail_y + 14, rail_width - 92, 23)
                 identity_metrics = painter.fontMetrics()
                 painter.drawText(
                     identity_rect,
@@ -341,13 +408,15 @@ class FaceCameraView(QWidget):
                         label, Qt.TextElideMode.ElideRight, int(identity_rect.width())
                     ),
                 )
-                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+                status_rect = QRectF(
+                    rail_x + 8, rail_y + 34, max(1.0, rail_width - 65), 10
+                )
+                painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
                 painter.setPen(QColor("#c5d7dc"))
-                status_rect = QRectF(rail_x + rail_width - 82, rail_y + 14, 74, 23)
                 status_metrics = painter.fontMetrics()
                 painter.drawText(
                     status_rect,
-                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                     status_metrics.elidedText(
                         state, Qt.TextElideMode.ElideRight, int(status_rect.width())
                     ),
