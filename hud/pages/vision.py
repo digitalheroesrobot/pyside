@@ -492,15 +492,14 @@ class VisionPage(QWidget):
 
     def _show_selected_portrait(self):
         item = self.subjects.currentItem()
-        if not item:
+        self._show_portrait(item.data(Qt.ItemDataRole.UserRole) if item else None)
+
+    def _show_portrait(self, identity_id):
+        if identity_id is None:
             self.portrait.setPixmap(QPixmap())
             self.portrait.setText(
-                "◈  SUBJECT PROFILE\n\n"
-                "NO PERSON SELECTED\n"
-                "──────────────────\n"
-                "Choose a registered person\n"
-                "from the database on the left\n"
-                "to display their saved portrait."
+                "◈  SUBJECT PROFILE\n\nNO PERSON SELECTED\n"
+                "Select a face tracking frame or a database record."
             )
             self.portrait.setStyleSheet(
                 "color:#8eacb9;background:#071722;border:1px dashed #35616d;"
@@ -508,15 +507,12 @@ class VisionPage(QWidget):
                 "font-weight:800;padding:10px;"
             )
             return
-        identity_id = item.data(Qt.ItemDataRole.UserRole)
         photo = self.store.portrait(identity_id)
         if not photo:
             self.portrait.setPixmap(QPixmap())
             self.portrait.setText(
-                "◈  SUBJECT SELECTED\n\n"
-                "PORTRAIT NOT AVAILABLE\n"
-                "This record has no saved photo.\n"
-                "Re-enroll to capture a portrait."
+                "◈  REGISTERED SUBJECT\n\nPORTRAIT NOT AVAILABLE\n"
+                "This record has no saved photo."
             )
             return
         pixmap = QPixmap()
@@ -656,31 +652,16 @@ class VisionPage(QWidget):
         self._set_metric(self.metric_fps, f"{fps:04.1f}")
 
         if identified:
-            primary = max(
-                identified, key=lambda item: item["bbox"][2] * item["bbox"][3]
+            primary = next(
+                (item for item in identified if item.get("track_id") == self.selected_track_id),
+                None,
             )
-            self.identity_id.setText(f"TRACK ID  /  TRK-{primary['track_id']:03d}")
-            if primary["identity"]:
-                self.identity_name.setText(primary["label"])
-                self.identity_state.setText("ENROLLED MATCH")
-                self.identity_state.setStyleSheet(self._pill_style("#55dfc6"))
-                similarity = primary["similarity"]
-                self.match_value.setText(f"{similarity * 100:.1f}%")
-                self.match_note.setText("COSINE SIMILARITY  /  LOCAL TEMPLATE")
-                identity_state = "MATCHED"
-            else:
-                self.identity_name.setText("UNKNOWN SUBJECT")
-                self.identity_state.setText("NOT ENROLLED")
-                self.identity_state.setStyleSheet(self._pill_style("#ffbf69"))
-                self.match_value.setText("NO MATCH")
-                self.match_note.setText("NO TEMPLATE ABOVE THRESHOLD")
-                identity_state = "UNKNOWN"
-            self.telemetry.setText(
-                f"DETECTION     {primary['detection'] * 100:05.1f}%\n"
-                f"IDENTITY      {identity_state}\n"
-                f"TRACK STATE   ACTIVE / TRK-{primary['track_id']:03d}\n"
-                f"LAST UPDATE   {datetime.now():%H:%M:%S}"
-            )
+            if primary is None:
+                primary = max(
+                    identified, key=lambda item: item["bbox"][2] * item["bbox"][3]
+                )
+            if self.selected_track_id is None:
+                self._display_observation(primary, selected=False)
         else:
             self.identity_name.setText("NO FACE DETECTED")
             self.identity_id.setText("TRACK ID  /  --")
@@ -692,23 +673,98 @@ class VisionPage(QWidget):
                 f"DETECTION     --\nIDENTITY      --\nTRACK STATE   SEARCHING\n"
                 f"LAST UPDATE   {datetime.now():%H:%M:%S}"
             )
+            if self.selected_track_id is None:
+                self._show_portrait(None)
+
+        if self.selected_track_id is not None:
+            selected_observation = next(
+                (item for item in identified if item.get("track_id") == self.selected_track_id),
+                None,
+            )
+            if selected_observation is not None and not self.enrollment_name:
+                self._display_observation(selected_observation, selected=True)
+
+        self.view.set_frame(image, identified, fps)
+        self._set_metric(self.metric_faces, f"{len(observations):02d}")
+        self._set_metric(
+            self.metric_tracks,
+            f"{len({item['track_id'] for item in observations}):02d}",
+        )
+        self._set_metric(self.metric_fps, f"{fps:04.1f}")
+
+    def _display_observation(self, observation, selected=True):
+        track_id = int(observation["track_id"])
+        self.identity_id.setText(f"TRACK ID  /  TRK-{track_id:03d}")
+        if observation.get("identity"):
+            self.identity_name.setText(observation["label"])
+            self.identity_state.setText("REGISTERED  /  VERIFIED MATCH")
+            self.identity_state.setStyleSheet(self._pill_style("#55dfc6"))
+            self.match_value.setText(f"{observation['similarity'] * 100:.1f}%")
+            self.match_note.setText("COSINE SIMILARITY  /  LOCAL TEMPLATE")
+            state = "REGISTERED"
+            self._show_portrait(observation["identity"])
+        else:
+            self.identity_name.setText("UNREGISTERED PERSON")
+            self.identity_state.setText("NOT IN DATABASE")
+            self.identity_state.setStyleSheet(self._pill_style("#ffbf69"))
+            self.match_value.setText("NO MATCH")
+            self.match_note.setText("SELECTED FACE IS NOT REGISTERED")
+            state = "UNREGISTERED"
+            self._show_portrait(None)
+        self.telemetry.setText(
+            f"DETECTION     {observation['detection'] * 100:05.1f}%\n"
+            f"IDENTITY      {state}\n"
+            f"TRACK STATE   {'LOCKED' if selected else 'ACTIVE'} / TRK-{track_id:03d}\n"
+            f"LAST UPDATE   {datetime.now():%H:%M:%S}"
+        )
 
     def on_track_selected(self, track_id):
         self.selected_track_id = None if track_id < 0 else int(track_id)
         self.view.camera_view.selected_track_id = self.selected_track_id
         self.view.camera_view.update()
         active = bool(self.worker and self.worker.isRunning())
-        self.enroll_button.setEnabled(active and self.selected_track_id is not None)
         if self.selected_track_id is None:
             self.view_state.setText("NO FACE TRACK SELECTED")
-            self.enrollment_status.setText("SELECT A FACE BOX BEFORE ENROLLMENT")
-        else:
-            self.view_state.setText(
-                f"SELECTED TRACK  /  TRK-{self.selected_track_id:03d}"
-            )
+            self.enrollment_status.setText("SELECT A FACE BOX TO IDENTIFY")
+            self.identity_name.setText("NO SUBJECT LOCK")
+            self.identity_id.setText("TRACK ID  /  --")
+            self.identity_state.setText("SEARCHING")
+            self.identity_state.setStyleSheet(self._pill_style("#7f9baa"))
+            self.match_value.setText("--")
+            self.match_note.setText("SELECT A TRACKING FRAME")
+            self.telemetry.setText("DETECTION     --\nIDENTITY      --\nTRACK STATE   IDLE")
+            self._show_portrait(None)
+            self.enroll_button.setEnabled(False)
+            return
+
+        selected = next(
+            (item for item in self.latest_observations
+             if int(item.get("track_id", -1)) == self.selected_track_id),
+            None,
+        )
+        self.view_state.setText(f"TARGET LOCK  /  TRK-{self.selected_track_id:03d}")
+        if selected is None:
+            self.identity_name.setText("TRACK REACQUIRING")
+            self.identity_id.setText(f"TRACK ID  /  TRK-{self.selected_track_id:03d}")
+            self.identity_state.setText("SIGNAL LOST")
+            self.identity_state.setStyleSheet(self._pill_style("#ffbf69"))
+            self.enrollment_status.setText("WAITING FOR SELECTED TRACK")
+            self.enroll_button.setEnabled(False)
+            return
+
+        self._display_observation(selected, selected=True)
+        if selected.get("identity"):
             self.enrollment_status.setText(
-                f"READY  /  SELECTED TRACK TRK-{self.selected_track_id:03d}"
+                f"REGISTERED PROFILE LOADED  /  {selected['label']}"
             )
+            self.enroll_button.setEnabled(False)
+            self._event(f"REGISTERED IDENTITY SELECTED: {selected['label']}")
+        else:
+            self.enrollment_status.setText("UNREGISTERED PERSON  /  ENROLLMENT REQUIRED")
+            self.enroll_button.setEnabled(active)
+            self._event(f"UNREGISTERED TRACK SELECTED: TRK-{self.selected_track_id:03d}")
+            if active:
+                QTimer.singleShot(0, self.begin_enrollment)
 
     def begin_enrollment(self):
         if not self.worker or not self.worker.isRunning():
