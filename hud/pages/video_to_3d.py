@@ -70,15 +70,25 @@ class CaptureWorker(QThread):
             if not cap.isOpened():
                 self.failed.emit("Unable to open the selected video source.")
                 return
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            interval = 1.0 / min(30.0, max(5.0, fps if fps > 1 else 25.0))
+            next_frame = time.perf_counter()
             self.status.emit("VIDEO SOURCE CONNECTED")
             while self.running:
                 ok, frame = cap.read()
                 if not ok:
                     if isinstance(self.source, str):
                         cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                        next_frame = time.perf_counter()
                         continue
                     break
                 self.mailbox.publish(frame)
+                next_frame += interval
+                delay = next_frame - time.perf_counter()
+                if delay > 0:
+                    self.msleep(max(1, int(delay * 1000)))
+                else:
+                    next_frame = time.perf_counter()
             cap.release()
             self.status.emit("VIDEO SOURCE STOPPED")
         except Exception as exc:
@@ -300,6 +310,12 @@ class ReconstructionWorker(QThread):
                         world_y = float(
                             self.calibration["camera_height"] + y + pose["y"]
                         )
+                        heading = 0.0
+                        if history:
+                            dx = world_x - history[-1][0]
+                            dz = world_z - history[-1][2]
+                            if abs(dx) + abs(dz) > 1e-4:
+                                heading = float(np.arctan2(dx, dz))
                         history.append([world_x, world_y, world_z])
                         vehicles.append(
                             {
@@ -307,6 +323,7 @@ class ReconstructionWorker(QThread):
                                 "type": label,
                                 "confidence": float(confidence),
                                 "position": [world_x, world_y, world_z],
+                                "yaw": heading,
                                 "dimensions": [vw * scale, vh * scale, vl * scale],
                                 "trail": list(history),
                             }
@@ -411,10 +428,10 @@ class VideoTo3DPage(QWidget):
         cr.addWidget(self.focal)
         cr.addWidget(QLabel("HEIGHT m"))
         cr.addWidget(self.camera_height)
-        cr.addWidget(QLabel("REFERENCE m"))
+        cr.addWidget(QLabel("CENTER REF m"))
         cr.addWidget(self.reference_distance)
         self.calibrate_button = QPushButton("APPLY CALIBRATION")
-        self.calibrate_button.clicked.connect(self.apply_calibration)
+        self.reference_distance.setToolTip("Place a known-distance object at the center of the video and enter its distance in meters.")\n        self.calibrate_button.setToolTip("Use the center image region as the known-distance reference.")\n        self.calibrate_button.clicked.connect(self.apply_calibration)
         cr.addWidget(self.calibrate_button)
         cr.addStretch()
         root.addWidget(calibration)
