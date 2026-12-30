@@ -60,7 +60,7 @@ class CaptureWorker(QThread):
 
     def stop(self):
         self.running = False
-        self.wait(3000)
+        self.wait()
 
     def run(self):
         try:
@@ -116,7 +116,7 @@ class ReconstructionWorker(QThread):
 
     def stop(self):
         self.running = False
-        self.wait(30000)
+        self.wait()
 
     def _estimate_camera_motion(self, gray, cv2, np, focal):
         """Estimate relative monocular ego-motion; translation scale remains ambiguous."""
