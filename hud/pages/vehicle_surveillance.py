@@ -377,21 +377,26 @@ class VehicleInferenceWorker(QThread):
                 try:
                     import tensorrt  # noqa: F401
 
-                    engine_path = os.path.splitext("yolov8n.pt")[0] + ".engine"
+                    # Use a resolution-specific engine name so an older
+                    # reduced-resolution cache is never loaded accidentally.
+                    engine_path = os.path.splitext("yolov8n.pt")[0] + "_416.engine"
                     if not os.path.exists(engine_path):
-                        self.status.emit("BUILDING TENSORRT ENGINE / FIRST RUN")
-                        model.export(
+                        self.status.emit("BUILDING TENSORRT ENGINE / 416 INPUT")
+                        exported_engine = model.export(
                             format="engine",
-                            imgsz=384,
+                            imgsz=416,
                             half=True,
                             dynamic=False,
                             batch=1,
                             workspace=2,
                             device=0,
                         )
+                        exported_path = str(exported_engine)
+                        if os.path.exists(exported_path) and exported_path != engine_path:
+                            os.replace(exported_path, engine_path)
                     if os.path.exists(engine_path):
                         model = YOLO(engine_path)
-                        self.status.emit("TENSORRT ENGINE ACTIVE")
+                        self.status.emit("TENSORRT ENGINE ACTIVE / 416")
                 except Exception as trt_exc:
                     self.status.emit(f"TENSORRT UNAVAILABLE / CUDA FP16: {trt_exc}")
             else:
@@ -569,7 +574,7 @@ class VehicleInferenceWorker(QThread):
                 with torch.inference_mode() if torch is not None else _null_context():
                     result = model.predict(
                         frame,
-                        imgsz=384,
+                        imgsz=416,
                         conf=0.35,
                         classes=[0, 2, 3, 5, 7],
                         max_det=40,
