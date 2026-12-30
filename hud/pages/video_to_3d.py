@@ -35,8 +35,7 @@ VIDEO3D_ASSET_DIR = PROJECT_ROOT / "assets" / "models" / "video_to_3d"
 VIDEO3D_CACHE_DIR = PROJECT_ROOT / "assets" / "cache" / "torch_hub"
 YOLO_MODEL_PATH = VIDEO3D_ASSET_DIR / "yolov8n-seg.pt"
 YOLO_MODEL_URL = (
-    "https://github.com/ultralytics/assets/releases/download/"
-    "v8.3.0/yolov8n-seg.pt"
+    "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8n-seg.pt"
 )
 
 
@@ -232,8 +231,7 @@ class ReconstructionWorker(QThread):
             self.failed.emit(
                 "Could not initialize project-local reconstruction models. Run "
                 "python scripts/prepare_video_to_3d_assets.py and install "
-                "requirements-video-to-3d.txt. "
-                + str(exc)
+                "requirements-video-to-3d.txt. " + str(exc)
             )
             return
 
