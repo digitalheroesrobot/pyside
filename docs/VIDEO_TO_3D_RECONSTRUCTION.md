@@ -18,12 +18,12 @@ Run from the project root:
 bash scripts/setup_sf3d_backend.sh
 ```
 
-The script clones the official Stable Fast 3D repository into the project-local cache and installs its requirements in the active Python environment. This may change package versions; use a dedicated virtual environment if you need to preserve the existing AEROS runtime.
+The script clones the official Stable Fast 3D repository into the project-local cache and installs its Python dependencies into a separate project-local virtual environment. This keeps the existing AEROS runtime isolated. Install a PyTorch build that matches the machine CUDA/CPU setup into that environment using the command from https://pytorch.org/get-started/locally/.
 
 The model may require Hugging Face access approval and authentication:
 
 ```bash
-huggingface-cli login
+assets/cache/stable-fast-3d-venv/bin/python -m huggingface_hub.cli login
 ```
 
 Stable Fast 3D's published usage reports approximately 6 GB VRAM for one image. CPU execution may be substantially slower. Check the model's current license and usage terms before commercial deployment.
@@ -33,7 +33,7 @@ Stable Fast 3D's published usage reports approximately 6 GB VRAM for one image. 
 Start the CCTV/video pipeline and let a vehicle collect at least three captured observations. The track folder and ID are visible in the project assets directory. Then run:
 
 ```bash
-python scripts/reconstruct_vehicle_asset.py --track-id 1
+assets/cache/stable-fast-3d-venv/bin/python scripts/reconstruct_vehicle_asset.py --track-id 1
 ```
 
 Replace `1` with the actual ByteTrack ID. The script selects the best quality-ranked RGBA observation and writes `track_XXXXXX.glb` beside the manifest.
