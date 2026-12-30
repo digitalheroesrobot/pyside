@@ -23,7 +23,7 @@ The script clones the official Stable Fast 3D repository into the project-local 
 The model may require Hugging Face access approval and authentication:
 
 ```bash
-assets/cache/stable-fast-3d-venv/bin/python -m huggingface_hub.cli login
+assets/cache/stable-fast-3d-venv/bin/huggingface-cli login
 ```
 
 Stable Fast 3D's published usage reports approximately 6 GB VRAM for one image. CPU execution may be substantially slower. Check the model's current license and usage terms before commercial deployment.
