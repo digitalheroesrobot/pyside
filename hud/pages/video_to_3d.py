@@ -431,8 +431,12 @@ class VideoTo3DPage(QWidget):
         cr.addWidget(QLabel("CENTER REF m"))
         cr.addWidget(self.reference_distance)
         self.calibrate_button = QPushButton("APPLY CALIBRATION")
-        self.reference_distance.setToolTip("Place a known-distance object at the center of the video and enter its distance in meters.")
-        self.calibrate_button.setToolTip("Use the center image region as the known-distance reference.")
+        self.reference_distance.setToolTip(
+            "Place a known-distance object at the center of the video and enter its distance in meters."
+        )
+        self.calibrate_button.setToolTip(
+            "Use the center image region as the known-distance reference."
+        )
         self.calibrate_button.clicked.connect(self.apply_calibration)
         cr.addWidget(self.calibrate_button)
         cr.addStretch()
