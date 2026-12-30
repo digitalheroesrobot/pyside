@@ -1,0 +1,6 @@
+# Optional dependencies for the AEROS Video-to-3D reconstruction page.
+# Install these in the same Python environment used to run app.py.
+opencv-python
+torch
+torchvision
+ultralytics
