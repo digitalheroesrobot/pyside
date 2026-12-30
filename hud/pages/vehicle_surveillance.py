@@ -181,10 +181,14 @@ class VehicleCaptureWorker(QThread):
         try:
             import cv2
         except ImportError:
+            with self.buffer.lock:
+                self.buffer.ended = True
             self.failed.emit("OpenCV is required. Install requirements-vehicle-vision.txt.")
             return
         capture = cv2.VideoCapture(self.source)
         if not capture.isOpened():
+            with self.buffer.lock:
+                self.buffer.ended = True
             self.failed.emit(f"Could not open video source: {self.source}")
             return
         fps = capture.get(cv2.CAP_PROP_FPS)
