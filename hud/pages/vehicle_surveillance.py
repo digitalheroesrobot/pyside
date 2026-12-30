@@ -233,7 +233,11 @@ class VehicleCaptureWorker(QThread):
             while self._running:
                 _, _, paused, _ = self.buffer.latest()
                 if paused:
-                    self.msleep(20)
+                    if is_stream:
+                        # Drain live packets while paused so resume does not show stale frames.
+                        capture.grab()
+                    else:
+                        self.msleep(20)
                     next_frame_at = time.perf_counter()
                     continue
                 ok, frame = capture.read()
@@ -831,8 +835,18 @@ class VehicleSurveillancePage(QWidget):
 
     def connect_ip_camera(self):
         url = self.camera_url_input.text().strip()
-        parsed = urlsplit(url)
-        if parsed.scheme.lower() not in {"rtsp", "rtsps", "http", "https"} or not parsed.hostname:
+        try:
+            parsed = urlsplit(url)
+            valid_url = (
+                parsed.scheme.lower() in {"rtsp", "rtsps", "http", "https"}
+                and bool(parsed.hostname)
+            )
+            port = parsed.port
+        except ValueError:
+            valid_url = False
+            parsed = None
+            port = None
+        if not valid_url:
             QMessageBox.information(
                 self,
                 "IP camera source",
@@ -849,7 +863,7 @@ class VehicleSurveillancePage(QWidget):
         self.source = url
         # Never display embedded camera credentials or URL query tokens in the HUD.
         host = parsed.hostname or "CAMERA"
-        port = f":{parsed.port}" if parsed.port else ""
+        port = f":{port}" if port else ""
         self.source_label.setText(f"{parsed.scheme.upper()} CAMERA  /  {host}{port}")
         self.system_status.setText("IP CAMERA SOURCE SELECTED")
         self.video_state.setText("CONNECTING TO IP CAMERA STREAM...")
