@@ -262,22 +262,43 @@ class ReconstructionWorker(QThread):
                 )
                 vehicles = []
                 result = results[0] if results else None
-                if result is not None and result.boxes is not None and result.masks is not None:
+                if (
+                    result is not None
+                    and result.boxes is not None
+                    and result.masks is not None
+                ):
                     boxes = result.boxes
                     xyxy = boxes.xyxy.detach().cpu().numpy()
                     confs = boxes.conf.detach().cpu().numpy()
-                    ids = boxes.id.detach().cpu().numpy().astype(int) if boxes.id is not None else np.arange(len(xyxy))
+                    ids = (
+                        boxes.id.detach().cpu().numpy().astype(int)
+                        if boxes.id is not None
+                        else np.arange(len(xyxy))
+                    )
                     classes = boxes.cls.detach().cpu().numpy().astype(int)
                     masks = result.masks.data.detach().float().cpu().numpy()
                     names = result.names
-                    for index, (box, confidence, track_id, class_id) in enumerate(zip(xyxy, confs, ids, classes)):
+                    for index, (box, confidence, track_id, class_id) in enumerate(
+                        zip(xyxy, confs, ids, classes)
+                    ):
                         if index >= len(masks):
                             continue
-                        label = names.get(int(class_id), 'vehicle')
+                        label = names.get(int(class_id), "vehicle")
                         x1, y1, x2, y2 = [int(v) for v in box]
-                        mask = cv2.resize(masks[index], (128, 72), interpolation=cv2.INTER_NEAREST) > 0.5
-                        sx1, sx2 = max(0, min(127, int(x1 * 128 / w))), max(1, min(128, int(x2 * 128 / w)))
-                        sy1, sy2 = max(0, min(71, int(y1 * 72 / h))), max(1, min(72, int(y2 * 72 / h)))
+                        mask = (
+                            cv2.resize(
+                                masks[index], (128, 72), interpolation=cv2.INTER_NEAREST
+                            )
+                            > 0.5
+                        )
+                        sx1, sx2 = (
+                            max(0, min(127, int(x1 * 128 / w))),
+                            max(1, min(128, int(x2 * 128 / w))),
+                        )
+                        sy1, sy2 = (
+                            max(0, min(71, int(y1 * 72 / h))),
+                            max(1, min(72, int(y2 * 72 / h))),
+                        )
                         roi = np.zeros_like(mask, dtype=bool)
                         roi[sy1:sy2, sx1:sx2] = True
                         mask &= roi
@@ -290,20 +311,46 @@ class ReconstructionWorker(QThread):
                         d = depth[yy, xx]
                         fx = max(1.0, focal_px * 128.0 / max(1, w))
                         px = (xx - 63.5) * d / fx
-                        py = float(self.calibration['camera_height']) - (yy - 35.5) * d / fx
+                        py = (
+                            float(self.calibration["camera_height"])
+                            - (yy - 35.5) * d / fx
+                        )
                         pz = -d
                         rgb_values = small_rgb[yy, xx].astype(np.float32) / 255.0
-                        shape_points = np.column_stack((px, py, pz, rgb_values)).reshape(-1).tolist()
+                        shape_points = (
+                            np.column_stack((px, py, pz, rgb_values))
+                            .reshape(-1)
+                            .tolist()
+                        )
                         lower = yy >= np.percentile(yy, 70)
                         if not np.any(lower):
                             lower = np.ones_like(yy, dtype=bool)
-                        raw_position = np.array([float(np.median(px[lower])), 0.0, float(np.median(pz[lower]))])
+                        raw_position = np.array(
+                            [
+                                float(np.median(px[lower])),
+                                0.0,
+                                float(np.median(pz[lower])),
+                            ]
+                        )
                         previous = self.position_filter.get(int(track_id))
-                        filtered = raw_position if previous is None else previous * 0.72 + raw_position * 0.28
+                        filtered = (
+                            raw_position
+                            if previous is None
+                            else previous * 0.72 + raw_position * 0.28
+                        )
                         self.position_filter[int(track_id)] = filtered
                         history = self.vehicle_history[int(track_id)]
                         history.append(filtered.tolist())
-                        vehicles.append({'id': int(track_id), 'type': label, 'confidence': float(confidence), 'position': filtered.tolist(), 'points': shape_points, 'trail': list(history)})
+                        vehicles.append(
+                            {
+                                "id": int(track_id),
+                                "type": label,
+                                "confidence": float(confidence),
+                                "position": filtered.tolist(),
+                                "points": shape_points,
+                                "trail": list(history),
+                            }
+                        )
 
                 elapsed = time.perf_counter() - started
                 payload = {
