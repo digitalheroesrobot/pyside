@@ -567,6 +567,62 @@ class VehicleSurveillancePage(QWidget):
             self.source_label.setText(os.path.basename(path))
             self.play_button.setEnabled(True)
             self.system_status.setText("VIDEO SOURCE READY")
+            self.video_state.setText("READING VIDEO PREVIEW...")
+            self.video.setText("LOADING FIRST FRAME...")
+
+            # Show a decoded preview immediately; AI analysis is a separate action.
+            try:
+                import cv2
+
+                capture = cv2.VideoCapture(path)
+                if not capture.isOpened():
+                    self.video_state.setText("VIDEO DECODE FAILED")
+                    self.video.setText("UNABLE TO DECODE THIS VIDEO FILE")
+                    QMessageBox.warning(
+                        self,
+                        "Video input",
+                        "The file was selected, but OpenCV could not open its video stream. "
+                        "Try an MP4 (H.264) file or check the OpenCV/FFmpeg installation.",
+                    )
+                    return
+                ok, frame = capture.read()
+                capture.release()
+                if not ok or frame is None:
+                    self.video_state.setText("NO VIDEO FRAMES")
+                    self.video.setText("THE VIDEO OPENED, BUT NO FRAME COULD BE READ")
+                    QMessageBox.warning(
+                        self,
+                        "Video input",
+                        "The video stream opened, but its first frame could not be decoded.",
+                    )
+                    return
+                height, width = frame.shape[:2]
+                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                image = QImage(
+                    rgb.data, width, height, width * 3, QImage.Format.Format_RGB888
+                ).copy()
+                self.video.setPixmap(
+                    QPixmap.fromImage(image).scaled(
+                        self.video.size(),
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    )
+                )
+                self.video_state.setText(
+                    f"VIDEO PREVIEW READY  /  {width} × {height}  /  PRESS START ANALYSIS"
+                )
+            except ImportError:
+                self.video_state.setText("OPENCV NOT INSTALLED")
+                self.video.setText("INSTALL OPENCV TO PREVIEW VIDEO")
+                QMessageBox.warning(
+                    self,
+                    "Video input",
+                    "OpenCV is required to decode video files. Install opencv-python in the active environment.",
+                )
+            except Exception as exc:
+                self.video_state.setText("VIDEO PREVIEW ERROR")
+                self.video.setText("UNABLE TO DISPLAY VIDEO PREVIEW")
+                QMessageBox.warning(self, "Video input", str(exc))
 
     def start_video(self):
         if not self.source:
