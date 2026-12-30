@@ -157,7 +157,7 @@ class LatestFrameBuffer:
         with self.lock:
             if self.frame is None:
                 return None, self.sequence, self.paused, self.ended
-            return self.frame.copy(), self.sequence, self.paused, self.ended
+            return self.frame, self.sequence, self.paused, self.ended
 
 
 class VehicleCaptureWorker(QThread):
@@ -248,6 +248,14 @@ class VehicleInferenceWorker(QThread):
             )
             return
 
+        # Limit CPU thread fan-out so inference does not starve video decoding/UI.
+        try:
+            cv2.setNumThreads(1)
+            import torch
+            torch.set_num_threads(2)
+        except Exception:
+            pass
+
         self.status.emit("LOADING AI MODELS IN BACKGROUND...")
         try:
             model = YOLO("yolov8n.pt")
@@ -295,7 +303,7 @@ class VehicleInferenceWorker(QThread):
                 continue
             height, width = frame.shape[:2]
             try:
-                result = model.predict(frame, imgsz=416, conf=0.35, verbose=False)[0]
+                result = model.predict(frame, imgsz=416, conf=0.35, verbose=False, device=0 if __import__("torch").cuda.is_available() else "cpu")[0]
             except Exception as exc:
                 self.failed.emit(f"Object detection failed: {exc}")
                 break
@@ -345,7 +353,7 @@ class VehicleInferenceWorker(QThread):
                     try:
                         plate_crop = crop
                         if plate_model is not None:
-                            pr = plate_model.predict(crop, imgsz=416, conf=0.25, verbose=False)[0]
+                            pr = plate_model.predict(crop, imgsz=416, conf=0.25, verbose=False, device=0 if __import__("torch").cuda.is_available() else "cpu")[0]
                             if len(pr.boxes) == 0:
                                 continue
                             pb = max(pr.boxes, key=lambda box: float(box.conf[0]))
