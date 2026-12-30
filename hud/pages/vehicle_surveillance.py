@@ -1167,13 +1167,19 @@ class VehicleSurveillancePage(QWidget):
                 tag_y = max(4, tag_y)
                 panel_bg = QColor(2, 12, 20, 232)
                 painter.fillRect(tag_x, tag_y, tag_w, tag_h, panel_bg)
-                painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 65), 1))
+                painter.setPen(
+                    QPen(QColor(color.red(), color.green(), color.blue(), 65), 1)
+                )
                 painter.drawRect(tag_x, tag_y, tag_w, tag_h)
                 painter.setPen(QPen(color, 2.2))
                 painter.drawLine(tag_x, tag_y, tag_x + 24, tag_y)
                 painter.drawLine(tag_x, tag_y, tag_x, tag_y + 15)
-                painter.drawLine(tag_x + tag_w - 24, tag_y + tag_h, tag_x + tag_w, tag_y + tag_h)
-                painter.drawLine(tag_x + tag_w, tag_y + tag_h - 15, tag_x + tag_w, tag_y + tag_h)
+                painter.drawLine(
+                    tag_x + tag_w - 24, tag_y + tag_h, tag_x + tag_w, tag_y + tag_h
+                )
+                painter.drawLine(
+                    tag_x + tag_w, tag_y + tag_h - 15, tag_x + tag_w, tag_y + tag_h
+                )
 
                 painter.setFont(meta_font)
                 painter.setPen(QColor(111, 158, 174))
