@@ -111,6 +111,7 @@ class ReconstructionWorker(QThread):
         self.camera_path = [0.0, 0.0, 0.0]
         self.vehicle_history = defaultdict(lambda: deque(maxlen=90))
         self.position_filter = {}
+        self.track_last_seen = {}
         self.frame_index = 0
         self.last_inference_time = 0.0
 
@@ -368,6 +369,7 @@ class ReconstructionWorker(QThread):
                             else previous * 0.72 + raw_position * 0.28
                         )
                         self.position_filter[int(track_id)] = filtered
+                        self.track_last_seen[int(track_id)] = self.frame_index
                         history = self.vehicle_history[int(track_id)]
                         history.append(filtered.tolist())
                         vehicles.append(
@@ -381,6 +383,17 @@ class ReconstructionWorker(QThread):
                                 "trail": list(history),
                             }
                         )
+
+                # Bound tracker-side state when IDs disappear or a looping video restarts.
+                stale_ids = [
+                    track_id
+                    for track_id, last_seen in self.track_last_seen.items()
+                    if self.frame_index - last_seen > 180
+                ]
+                for stale_id in stale_ids:
+                    self.track_last_seen.pop(stale_id, None)
+                    self.position_filter.pop(stale_id, None)
+                    self.vehicle_history.pop(stale_id, None)
 
                 elapsed = time.perf_counter() - started
                 payload = {
