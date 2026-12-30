@@ -303,9 +303,49 @@ class ReconstructionWorker(QThread):
                         roi = np.zeros_like(mask, dtype=bool)
                         roi[sy1:sy2, sx1:sx2] = True
                         mask &= roi
+                        # Close small segmentation gaps so the reconstructed body surface
+                        # remains continuous without changing the detected outer silhouette.
+                        mask = cv2.morphologyEx(
+                            mask.astype(np.uint8),
+                            cv2.MORPH_CLOSE,
+                            np.ones((3, 3), dtype=np.uint8),
+                            iterations=1,
+                        ).astype(bool)
                         yy, xx = np.where(mask)
                         if len(xx) < 12:
                             continue
+
+                        # Build a textured, depth-aware triangle mesh from the actual
+                        # vehicle pixels. Triangles across large depth discontinuities
+                        # are rejected to avoid stretching the body across empty space.
+                        surface_vertices = []
+                        surface_indices = []
+                        vertex_lookup = np.full((72, 128), -1, dtype=np.int32)
+                        surface_depth = cv2.medianBlur(depth.astype(np.float32), 3)
+                        for sy, sx in zip(yy.tolist(), xx.tolist()):
+                            sd = float(surface_depth[sy, sx])
+                            vertex_lookup[sy, sx] = len(surface_vertices) // 6
+                            surface_rgb = small_rgb[sy, sx].astype(np.float32) / 255.0
+                            surface_vertices.extend([
+                                float((sx - 63.5) * sd / max(1.0, focal_px * 128.0 / max(1, w))),
+                                float(self.calibration["camera_height"] - (sy - 35.5) * sd / max(1.0, focal_px * 128.0 / max(1, w))),
+                                float(-sd),
+                                float(surface_rgb[0]), float(surface_rgb[1]), float(surface_rgb[2]),
+                            ])
+                        for sy, sx in zip(yy.tolist(), xx.tolist()):
+                            if sx + 1 >= 128 or sy + 1 >= 72:
+                                continue
+                            a = int(vertex_lookup[sy, sx])
+                            b = int(vertex_lookup[sy, sx + 1])
+                            c = int(vertex_lookup[sy + 1, sx])
+                            d = int(vertex_lookup[sy + 1, sx + 1])
+                            if min(a, b, c, d) < 0:
+                                continue
+                            da, db = float(surface_depth[sy, sx]), float(surface_depth[sy, sx + 1])
+                            dc, dd = float(surface_depth[sy + 1, sx]), float(surface_depth[sy + 1, sx + 1])
+                            if max(abs(da-db), abs(da-dc), abs(da-dd)) > 0.55:
+                                continue
+                            surface_indices.extend([a, c, b, b, c, d])
 
                         # Extract the visible vehicle silhouette from the segmentation mask.
                         contours, _ = cv2.findContours(
@@ -379,6 +419,8 @@ class ReconstructionWorker(QThread):
                                 "confidence": float(confidence),
                                 "position": filtered.tolist(),
                                 "points": shape_points,
+                                "surfaceVertices": surface_vertices,
+                                "surfaceIndices": surface_indices,
                                 "outline": outline_points,
                                 "trail": list(history),
                             }
