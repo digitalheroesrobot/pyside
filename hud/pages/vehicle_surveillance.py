@@ -381,7 +381,7 @@ class VehicleInferenceWorker(QThread):
                         self.status.emit("BUILDING TENSORRT ENGINE / FIRST RUN")
                         model.export(
                             format="engine",
-                            imgsz=416,
+                            imgsz=384,
                             half=True,
                             dynamic=False,
                             batch=1,
