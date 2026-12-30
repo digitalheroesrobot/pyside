@@ -5,6 +5,7 @@ import os
 import re
 import sqlite3
 import time
+import threading
 
 from PySide6.QtCore import Qt, QThread, Signal, QTimer
 from PySide6.QtGui import QImage, QPixmap
@@ -132,7 +133,7 @@ class VehicleVideoWorker(QThread):
         self.store = store
         self._running = True
         self._paused = False
-        self._pause_lock = __import__("threading").Lock()
+        self._pause_lock = threading.Lock()
 
     def stop(self):
         self._running = False
@@ -258,7 +259,7 @@ class VehicleVideoWorker(QThread):
                 }
 
             # OCR on detected vehicle crops; EasyOCR text is normalized as a plate candidate.
-            if reader is not None:
+            if reader is not None and frame_index % 8 == 0:
                 for det in detections:
                     if det["type"] not in VEHICLE_CLASSES:
                         continue
@@ -298,7 +299,7 @@ class VehicleVideoWorker(QThread):
                     except Exception:
                         pass
                     timestamp, registered = self.store.passage(
-                        plate, det["type"], det["confidence"], snapshot
+                        plate, det["type"], det["confidence"], snapshot, track_id
                     )
                     last_event[track_id] = {"plate": plate, "time": timestamp}
                     self.event.emit(
@@ -313,6 +314,12 @@ class VehicleVideoWorker(QThread):
                     )
                 elif plate and not prior.get("plate"):
                     prior["plate"] = plate
+                    registered = self.store.update_track_plate(track_id, plate)
+                    self.event.emit({
+                        "timestamp": prior["time"], "plate": plate,
+                        "type": det["type"].upper(), "confidence": det["confidence"],
+                        "registered": registered, "track": track_id,
+                    })
 
             # Expire tracks that have left the frame.
             tracks = {k: v for k, v in tracks.items() if frame_index - v["last"] < 18}
