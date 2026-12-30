@@ -140,7 +140,7 @@ class MonocularDepthWorker(QThread):
                     prediction = model(input_batch)
                     prediction = torch.nn.functional.interpolate(
                         prediction.unsqueeze(1),
-                        size=(72, 128),
+                        size=(144, 256),
                         mode="bicubic",
                         align_corners=False,
                     ).squeeze()
@@ -148,9 +148,9 @@ class MonocularDepthWorker(QThread):
                 depth = cv2.normalize(depth, None, 0.0, 1.0, cv2.NORM_MINMAX)
                 # MiDaS returns relative inverse depth: invert to approximate distance.
                 depth = 0.55 + (1.0 - depth) * 4.2
-                color = cv2.resize(rgb, (128, 72), interpolation=cv2.INTER_AREA)
+                color = cv2.resize(rgb, (256, 144), interpolation=cv2.INTER_AREA)
                 elapsed = time.perf_counter() - started
-                self.depth_ready.emit(depth.astype(np.float32), color, 128, 72, elapsed)
+                self.depth_ready.emit(depth.astype(np.float32), color, 256, 144, elapsed)
             except Exception as exc:
                 self.failed.emit("Depth inference failed: " + str(exc))
                 self.msleep(250)
