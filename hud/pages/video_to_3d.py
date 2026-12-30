@@ -219,6 +219,7 @@ class ReconstructionWorker(QThread):
                 depth = 0.7 + (1.0 - relative) * 7.0
                 small_rgb = cv2.resize(rgb, (256, 144), interpolation=cv2.INTER_AREA)
 
+                pose = self._estimate_camera_motion(gray, cv2, np, focal_px)
                 results = vehicle_model.track(
                     frame,
                     persist=True,
@@ -278,20 +279,22 @@ class ReconstructionWorker(QThread):
                         }
                         vw, vh, vl = nominal.get(label, (1.8, 1.5, 4.2))
                         scale = max(0.25, min(2.5, z / 5.0))
+                        yaw = float(pose.get("yaw", 0.0))
+                        world_x = float(pose["x"] + np.cos(yaw) * x - np.sin(yaw) * z)
+                        world_z = float(pose["z"] + np.sin(yaw) * x + np.cos(yaw) * z)
                         history = self.vehicle_history[int(track_id)]
-                        history.append([float(x), float(y), float(z)])
+                        history.append([world_x, float(y + pose["y"]), world_z])
                         vehicles.append(
                             {
                                 "id": int(track_id),
                                 "type": label,
                                 "confidence": float(confidence),
-                                "position": [float(x), float(y), float(z)],
+                                "position": [world_x, float(y + pose["y"]), world_z],
                                 "dimensions": [vw * scale, vh * scale, vl * scale],
                                 "trail": list(history),
                             }
                         )
 
-                pose = self._estimate_camera_motion(gray, cv2, np, focal_px)
                 elapsed = time.perf_counter() - started
                 payload = {
                     "depth": depth.astype(np.float32).reshape(-1).tolist(),
