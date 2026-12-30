@@ -353,6 +353,33 @@ class VehicleVideoWorker(QThread):
                             det["plate"] = max(ranked)[1]
                     except Exception:
                         pass
+            elif reader is not None and frame_index % 8 == 0:
+                # Keep a best-effort fallback when the dedicated plate model
+                # cannot be downloaded or initialized.
+                for det in detections:
+                    if det["type"] not in VEHICLE_CLASSES:
+                        continue
+                    x1, y1, x2, y2 = det["bbox"]
+                    crop = frame[
+                        max(0, y1) : min(height, y2), max(0, x1) : min(width, x2)
+                    ]
+                    if crop.size == 0:
+                        continue
+                    try:
+                        candidates = reader.readtext(
+                            crop, detail=1, paragraph=False,
+                            allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+                        )
+                        ranked = [
+                            (float(score), normalize_plate(text))
+                            for _, text, score in candidates
+                            if 4 <= len(normalize_plate(text)) <= 10
+                            and float(score) >= 0.40
+                        ]
+                        if ranked:
+                            det["plate"] = max(ranked)[1]
+                    except Exception:
+                        pass
 
             # Log once per tracked vehicle passage; OCR updates are attached to the same track.
             for det in detections:
