@@ -16,7 +16,7 @@ button:hover{border-color:#58e5da;color:#7af4e9}
 <div id="hud"><div class="k">AEROS / 3D RECONSTRUCTION</div><div id="title">TEMPORAL VEHICLE SCENE</div><div id="meta">WAITING FOR DEPTH + DETECTION<br>POSE: RELATIVE / SCALE AMBIGUOUS</div></div>
 <div id="empty">START RECONSTRUCTION TO BUILD THE 3D WORLD</div>
 <div id="tools"><button id="front">CAMERA</button><button id="top">TOP</button><button id="reset">RESET</button><button id="clear">CLEAR MAP</button></div>
-<div id="legend">CYAN: DEPTH POINT CLOUD<br>AMBER: VEHICLE TRACKS<br>GREEN: CAMERA TRAJECTORY<br>DRAG: ORBIT · WHEEL: ZOOM</div></div>
+<div id="legend">CYAN: DEPTH POINT CLOUD<br>RGB: SEGMENTED VEHICLE SURFACES<br>AMBER: TRACK TRAILS<br>GREEN: CAMERA TRAJECTORY<br>DRAG: ORBIT · WHEEL: ZOOM</div></div>
 <script type="module">
 import * as THREE from './three.module.min.js';
 const stage=document.getElementById('stage'),scene=new THREE.Scene();
@@ -35,36 +35,16 @@ function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSiz
 new ResizeObserver(resize).observe(stage);
 function disposeGroup(g){while(g.children.length){const o=g.children.pop();if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
 function addVehicle(v){
- const [x,y,z]=v.position,[w,h,l]=v.dimensions;
- const group=new THREE.Group();group.position.set(x,y,z);group.rotation.y=Number(v.yaw)||0;
- const paint=new THREE.MeshStandardMaterial({color:0xffb94f,metalness:.3,roughness:.45});
- const glass=new THREE.MeshStandardMaterial({color:0x173b4b,metalness:.2,roughness:.22});
- const rubber=new THREE.MeshStandardMaterial({color:0x101820,roughness:.9});
- const chassis=new THREE.Mesh(new THREE.BoxGeometry(w*.96,h*.38,l),paint);
- chassis.position.y=-h*.08;group.add(chassis);
- const cabinShape=new THREE.Shape();
- cabinShape.moveTo(-w*.39,0);cabinShape.lineTo(-w*.29,h*.43);
- cabinShape.lineTo(w*.25,h*.43);cabinShape.lineTo(w*.40,0);cabinShape.closePath();
- const cabinGeo=new THREE.ExtrudeGeometry(cabinShape,{depth:l*.48,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.035,bevelThickness:.025});
- cabinGeo.translate(0,h*.04,-l*.24);group.add(new THREE.Mesh(cabinGeo,glass));
- const roof=new THREE.Mesh(new THREE.BoxGeometry(w*.52,.045,l*.43),paint);
- roof.position.set(0,h*.48,0);group.add(roof);
- for(const side of [-1,1])for(const end of [-1,1]){
-  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(h*.19,h*.19,w*.12,12),rubber);
-  wheel.rotation.z=Math.PI/2;wheel.position.set(side*w*.48,-h*.20,end*l*.31);group.add(wheel);
- }
- const lampMat=new THREE.MeshStandardMaterial({color:0xe8f5fa,emissive:0x27404a});
- const lamps=new THREE.Mesh(new THREE.BoxGeometry(w*.72,.055,.08),lampMat);
- lamps.position.set(0,-h*.04,-l*.49);group.add(lamps);
+ const values=v.points||[],count=Math.floor(values.length/6);
+ if(count<8)return;
+ const positions=new Float32Array(count*3),colors=new Float32Array(count*3);
+ for(let i=0;i<count;i++){const k=i*6,j=i*3;positions[j]=values[k];positions[j+1]=values[k+1];positions[j+2]=values[k+2];colors[j]=values[k+3];colors[j+1]=values[k+4];colors[j+2]=values[k+5]}
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+ const cloud=new THREE.Points(geometry,new THREE.PointsMaterial({size:.045,vertexColors:true,sizeAttenuation:true}));vehicleGroup.add(cloud);
  const labelCanvas=document.createElement('canvas');labelCanvas.width=256;labelCanvas.height=64;
- const ctx=labelCanvas.getContext('2d');ctx.fillStyle='rgba(3,13,20,.88)';ctx.fillRect(0,0,256,64);
- ctx.fillStyle='#ffe0a3';ctx.font='bold 25px monospace';ctx.fillText('VEHICLE '+String(v.id).padStart(3,'0'),10,28);
- ctx.fillStyle='#9fc3d0';ctx.font='17px monospace';ctx.fillText(v.type.toUpperCase()+'  '+Math.round(v.confidence*100)+'%',10,51);
- const tex=new THREE.CanvasTexture(labelCanvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
- sprite.scale.set(Math.max(1.2,w*1.6),.36,1);sprite.position.y=h*.8;group.add(sprite);
- vehicleGroup.add(group);
- const points=(v.trail||[]).map(p=>new THREE.Vector3(p[0],p[1],p[2]));
- if(points.length>1){const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0xffb94f}));trailGroup.add(line)}
+ const ctx=labelCanvas.getContext('2d');ctx.fillStyle='rgba(3,13,20,.9)';ctx.fillRect(0,0,256,64);ctx.fillStyle='#8ff8ed';ctx.font='bold 25px monospace';ctx.fillText('TRACK '+String(v.id).padStart(3,'0'),10,29);ctx.fillStyle='#c5d9df';ctx.font='17px monospace';ctx.fillText(v.type.toUpperCase()+'  '+Math.round(v.confidence*100)+'%',10,52);
+ const tex=new THREE.CanvasTexture(labelCanvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sprite.scale.set(1.8,.45,1);sprite.position.set(v.position[0],v.position[1]+1.1,v.position[2]);vehicleGroup.add(sprite);
+ const points=(v.trail||[]).map(p=>new THREE.Vector3(p[0],p[1]+.04,p[2]));if(points.length>1){const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0xffc46a}));trailGroup.add(line)}
 }
 function updateReconstruction(data){
  if(!data||!Array.isArray(data.depth)||!Array.isArray(data.rgb))return;
@@ -77,16 +57,7 @@ function updateReconstruction(data){
   const ri=i*3;col[i*3]=data.rgb[ri]/255;col[i*3+1]=data.rgb[ri+1]/255;col[i*3+2]=data.rgb[ri+2]/255;
  }
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(pos,3));geometry.setAttribute('color',new THREE.BufferAttribute(col,3));
- // Transform each depth frame into the accumulated world frame.
- const p=data.cameraPose||{x:0,y:0,z:0,yaw:0};
- const c=Math.cos(Number(p.yaw)||0),sn=Math.sin(Number(p.yaw)||0);
- for(let j=0;j<n;j++){
-  const lx=pos[j*3],ly=pos[j*3+1],lz=pos[j*3+2];
-  pos[j*3]=Number(p.x||0)+c*lx-sn*lz;
-  pos[j*3+1]=Number(p.y||0)+ly;
-  pos[j*3+2]=Number(p.z||0)+sn*lx+c*lz;
- }
- geometry.attributes.position.needsUpdate=true;
+ // Fixed-camera reconstruction: retain one stable camera coordinate frame.
  const points=new THREE.Points(geometry,new THREE.PointsMaterial({size:.025,vertexColors:true,sizeAttenuation:true,transparent:true,opacity:.62}));
  scene.add(points);clouds.push(points);
  while(clouds.length>4){const oldCloud=clouds.shift();scene.remove(oldCloud);oldCloud.geometry.dispose();oldCloud.material.dispose()}
