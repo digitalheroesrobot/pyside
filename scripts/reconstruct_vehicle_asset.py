@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -36,6 +37,7 @@ def main() -> int:
             "if model access is required."
         )
 
+    sys.path.insert(0, str(args.backend.resolve()))
     try:
         import torch
         from PIL import Image
