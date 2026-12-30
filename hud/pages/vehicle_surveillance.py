@@ -138,27 +138,103 @@ def normalize_plate(value):
     return re.sub(r"[^A-Z0-9]", "", str(value or "").upper())
 
 
-class VehicleVideoWorker(QThread):
-    frame_ready = Signal(QImage, object, float)
+class LatestFrameBuffer:
+    """Thread-safe single-frame mailbox; stale frames are replaced, never queued."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.frame = None
+        self.sequence = 0
+        self.paused = False
+        self.ended = False
+
+    def publish(self, frame):
+        with self.lock:
+            self.frame = frame
+            self.sequence += 1
+
+    def latest(self):
+        with self.lock:
+            if self.frame is None:
+                return None, self.sequence, self.paused, self.ended
+            return self.frame.copy(), self.sequence, self.paused, self.ended
+
+
+class VehicleCaptureWorker(QThread):
+    """Decode and pace video independently of all AI inference."""
+
     status = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, source, buffer, parent=None):
+        super().__init__(parent)
+        self.source = source
+        self.buffer = buffer
+        self._running = True
+
+    def stop(self):
+        self._running = False
+        self.wait(3000)
+
+    def run(self):
+        try:
+            import cv2
+        except ImportError:
+            self.failed.emit("OpenCV is required. Install requirements-vehicle-vision.txt.")
+            return
+        capture = cv2.VideoCapture(self.source)
+        if not capture.isOpened():
+            self.failed.emit(f"Could not open video source: {self.source}")
+            return
+        fps = capture.get(cv2.CAP_PROP_FPS)
+        frame_interval = 1.0 / min(60.0, max(10.0, fps if fps and fps > 1 else 25.0))
+        self.status.emit("VIDEO DECODER ONLINE")
+        next_frame_at = time.perf_counter()
+        try:
+            while self._running:
+                _, _, paused, _ = self.buffer.latest()
+                if paused:
+                    self.msleep(20)
+                    next_frame_at = time.perf_counter()
+                    continue
+                ok, frame = capture.read()
+                if not ok:
+                    with self.buffer.lock:
+                        self.buffer.ended = True
+                    self.status.emit("VIDEO COMPLETE")
+                    break
+                height, width = frame.shape[:2]
+                if width > 1280:
+                    scale = 1280.0 / width
+                    frame = cv2.resize(frame, (1280, int(height * scale)), interpolation=cv2.INTER_AREA)
+                self.buffer.publish(frame)
+                next_frame_at += frame_interval
+                delay = next_frame_at - time.perf_counter()
+                if delay > 0:
+                    self.msleep(max(1, int(delay * 1000)))
+                else:
+                    next_frame_at = time.perf_counter()
+        finally:
+            capture.release()
+
+
+class VehicleInferenceWorker(QThread):
+    """Consume only the newest decoded frame; inference can never stall playback."""
+
+    status = Signal(str)
+    detections_ready = Signal(list, float)
     event = Signal(dict)
     failed = Signal(str)
 
-    def __init__(self, source, store, parent=None):
+    def __init__(self, buffer, store, parent=None):
         super().__init__(parent)
-        self.source = source
+        self.buffer = buffer
         self.store = store
         self._running = True
-        self._paused = False
-        self._pause_lock = threading.Lock()
 
     def stop(self):
         self._running = False
         self.wait(4000)
-
-    def set_paused(self, paused):
-        with self._pause_lock:
-            self._paused = bool(paused)
 
     def run(self):
         try:
@@ -172,104 +248,70 @@ class VehicleVideoWorker(QThread):
             )
             return
 
-        capture = cv2.VideoCapture(self.source)
-        if not capture.isOpened():
-            self.failed.emit(f"Could not open video source: {self.source}")
-            return
-
-        capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-        self.status.emit("LOADING VEHICLE + LICENSE-PLATE MODELS...")
+        self.status.emit("LOADING AI MODELS IN BACKGROUND...")
         try:
             model = YOLO("yolov8n.pt")
         except Exception as exc:
-            capture.release()
             self.failed.emit(f"Vehicle detector initialization failed: {exc}")
             return
 
         plate_model = None
+        reader = None
         try:
             from huggingface_hub import hf_hub_download
-
-            plate_weights = hf_hub_download(
+            weights = hf_hub_download(
                 repo_id="morsetechlab/yolov11-license-plate-detection",
                 filename="license-plate-finetune-v1n.pt",
             )
-            plate_model = YOLO(plate_weights)
-            self.status.emit("VEHICLE + LICENSE-PLATE DETECTORS ONLINE")
+            plate_model = YOLO(weights)
+            self.status.emit("VEHICLE + PLATE DETECTORS ONLINE")
         except Exception as exc:
             self.status.emit(f"PLATE DETECTOR UNAVAILABLE: {exc}")
-
-        reader = None
         try:
             import easyocr
-
             reader = easyocr.Reader(["en"], gpu=False, verbose=False)
-            self.status.emit("AI ONLINE / VEHICLE + PERSON + PLATE OCR")
+            self.status.emit("AI ONLINE / LIVE VIDEO DECOUPLED")
         except Exception as exc:
             self.status.emit(f"AI ONLINE / OCR UNAVAILABLE: {exc}")
 
         tracks = {}
         next_track = 1
         last_event = {}
-        last_frame_time = time.perf_counter()
-        frame_index = 0
+        last_sequence = 0
+        inference_count = 0
+        last_inference_at = time.perf_counter()
 
         while self._running:
-            with self._pause_lock:
-                paused = self._paused
-            if paused:
-                self.msleep(60)
+            frame, sequence, paused, ended = self.buffer.latest()
+            if paused or frame is None or sequence == last_sequence:
+                if ended:
+                    break
+                self.msleep(8)
                 continue
-
-            ok, frame = capture.read()
-            if not ok:
-                self.status.emit("VIDEO COMPLETE")
-                break
-            frame_index += 1
+            last_sequence = sequence
+            inference_count += 1
+            # Process at most every second decoded frame. Playback is unaffected.
+            if inference_count % 2:
+                continue
             height, width = frame.shape[:2]
-            if width > 1280:
-                scale = 1280 / width
-                frame = cv2.resize(frame, (1280, int(height * scale)))
-                height, width = frame.shape[:2]
-
-            # Publish the live image before AI inference so the UI is not held
-            # hostage by a slow detector. AI runs on alternating frames.
-            raw_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            raw_image = QImage(
-                raw_rgb.data, width, height, width * 3, QImage.Format.Format_RGB888
-            ).copy()
-            self.frame_ready.emit(raw_image, [], 0.0)
+            try:
+                result = model.predict(frame, imgsz=416, conf=0.35, verbose=False)[0]
+            except Exception as exc:
+                self.failed.emit(f"Object detection failed: {exc}")
+                break
 
             detections = []
-            if frame_index % 2 == 0:
-                try:
-                    result = model.predict(
-                        frame, imgsz=416, conf=0.35, verbose=False, device=None
-                    )[0]
-                except Exception as exc:
-                    self.failed.emit(f"Object detection failed: {exc}")
-                    break
-            else:
-                result = None
-
-            for item in result.boxes if result is not None else []:
+            for item in result.boxes:
                 cls_id = int(item.cls[0])
                 label = CLASS_NAMES.get(cls_id)
                 if label not in VEHICLE_CLASSES and label != "person":
                     continue
                 x1, y1, x2, y2 = [int(v) for v in item.xyxy[0].tolist()]
-                confidence = float(item.conf[0])
-                detections.append(
-                    {
-                        "bbox": (x1, y1, x2, y2),
-                        "type": label,
-                        "confidence": confidence,
-                        "track": None,
-                        "plate": "",
-                    }
-                )
+                detections.append({
+                    "bbox": (x1, y1, x2, y2), "type": label,
+                    "confidence": float(item.conf[0]), "track": None, "plate": "",
+                })
 
-            # Lightweight IoU association keeps stable IDs without a second tracking model.
             used = set()
             for det in detections:
                 best_id, best_iou = None, 0.0
@@ -278,17 +320,10 @@ class VehicleVideoWorker(QThread):
                     if track_id in used or old["type"] != det["type"]:
                         continue
                     bx1, by1, bx2, by2 = old["bbox"]
-                    ix1, iy1, ix2, iy2 = (
-                        max(ax1, bx1),
-                        max(ay1, by1),
-                        min(ax2, bx2),
-                        min(ay2, by2),
-                    )
-                    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
-                    union = (
-                        (ax2 - ax1) * (ay2 - ay1) + (bx2 - bx1) * (by2 - by1) - inter
-                    )
-                    iou = inter / union if union > 0 else 0
+                    ix1, iy1, ix2, iy2 = max(ax1,bx1), max(ay1,by1), min(ax2,bx2), min(ay2,by2)
+                    inter = max(0,ix2-ix1) * max(0,iy2-iy1)
+                    union = (ax2-ax1)*(ay2-ay1) + (bx2-bx1)*(by2-by1) - inter
+                    iou = inter / union if union > 0 else 0.0
                     if iou > best_iou:
                         best_id, best_iou = track_id, iou
                 if best_id is None or best_iou < 0.22:
@@ -296,182 +331,75 @@ class VehicleVideoWorker(QThread):
                     next_track += 1
                 used.add(best_id)
                 det["track"] = best_id
-                tracks[best_id] = {
-                    "bbox": det["bbox"],
-                    "type": det["type"],
-                    "last": frame_index,
-                }
+                tracks[best_id] = {"bbox": det["bbox"], "type": det["type"], "last": sequence}
 
-            # Detect the plate region first, then OCR only the cropped plate.
-            # This is substantially more suitable than OCR over the entire vehicle.
-            if plate_model is not None and reader is not None and frame_index % 8 == 0:
+            # Plate detection/OCR runs only in this worker and cannot block the decoder or HUD.
+            if reader is not None and inference_count % 12 == 0:
                 for det in detections:
                     if det["type"] not in VEHICLE_CLASSES:
                         continue
-                    x1, y1, x2, y2 = det["bbox"]
-                    vehicle_crop = frame[
-                        max(0, y1) : min(height, y2), max(0, x1) : min(width, x2)
-                    ]
-                    if vehicle_crop.size == 0:
-                        continue
-                    try:
-                        plate_result = plate_model.predict(
-                            vehicle_crop, imgsz=640, conf=0.25, verbose=False
-                        )[0]
-                        if len(plate_result.boxes) == 0:
-                            continue
-                        plate_box = max(
-                            plate_result.boxes, key=lambda box: float(box.conf[0])
-                        )
-                        px1, py1, px2, py2 = [
-                            int(v) for v in plate_box.xyxy[0].tolist()
-                        ]
-                        plate_crop = vehicle_crop[
-                            max(0, py1) : min(vehicle_crop.shape[0], py2),
-                            max(0, px1) : min(vehicle_crop.shape[1], px2),
-                        ]
-                        if plate_crop.size == 0:
-                            continue
-                        # Upscale small plates before OCR.
-                        ph, pw = plate_crop.shape[:2]
-                        if pw < 320:
-                            factor = 320 / max(1, pw)
-                            plate_crop = cv2.resize(
-                                plate_crop,
-                                (320, max(32, int(ph * factor))),
-                                interpolation=cv2.INTER_CUBIC,
-                            )
-                        candidates = reader.readtext(
-                            plate_crop,
-                            detail=1,
-                            paragraph=False,
-                            allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
-                        )
-                        ranked = []
-                        for _, text, score in candidates:
-                            plate = normalize_plate(text)
-                            if 4 <= len(plate) <= 10 and float(score) >= 0.30:
-                                ranked.append((float(score), plate))
-                        if ranked:
-                            det["plate"] = max(ranked)[1]
-                    except Exception:
-                        pass
-            elif reader is not None and frame_index % 8 == 0:
-                # Keep a best-effort fallback when the dedicated plate model
-                # cannot be downloaded or initialized.
-                for det in detections:
-                    if det["type"] not in VEHICLE_CLASSES:
-                        continue
-                    x1, y1, x2, y2 = det["bbox"]
-                    crop = frame[
-                        max(0, y1) : min(height, y2), max(0, x1) : min(width, x2)
-                    ]
+                    x1,y1,x2,y2 = det["bbox"]
+                    crop = frame[max(0,y1):min(height,y2), max(0,x1):min(width,x2)]
                     if crop.size == 0:
                         continue
                     try:
+                        plate_crop = crop
+                        if plate_model is not None:
+                            pr = plate_model.predict(crop, imgsz=416, conf=0.25, verbose=False)[0]
+                            if len(pr.boxes) == 0:
+                                continue
+                            pb = max(pr.boxes, key=lambda box: float(box.conf[0]))
+                            px1,py1,px2,py2 = [int(v) for v in pb.xyxy[0].tolist()]
+                            plate_crop = crop[max(0,py1):min(crop.shape[0],py2), max(0,px1):min(crop.shape[1],px2)]
+                            if plate_crop.size == 0:
+                                continue
+                        ph,pw = plate_crop.shape[:2]
+                        if pw < 320:
+                            factor = 320 / max(1,pw)
+                            plate_crop = cv2.resize(plate_crop,(320,max(32,int(ph*factor))),interpolation=cv2.INTER_CUBIC)
                         candidates = reader.readtext(
-                            crop,
-                            detail=1,
-                            paragraph=False,
+                            plate_crop, detail=1, paragraph=False,
                             allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
                         )
-                        ranked = [
-                            (float(score), normalize_plate(text))
-                            for _, text, score in candidates
-                            if 4 <= len(normalize_plate(text)) <= 10
-                            and float(score) >= 0.40
-                        ]
+                        ranked = [(float(score),normalize_plate(txt)) for _,txt,score in candidates
+                                  if 4 <= len(normalize_plate(txt)) <= 10 and float(score) >= 0.30]
                         if ranked:
                             det["plate"] = max(ranked)[1]
                     except Exception:
-                        pass
+                        continue
 
-            # Log once per tracked vehicle passage; OCR updates are attached to the same track.
             for det in detections:
                 if det["type"] not in VEHICLE_CLASSES:
                     continue
-                track_id = det["track"]
-                plate = det["plate"]
+                track_id, plate = det["track"], det["plate"]
                 prior = last_event.get(track_id)
-                if prior is None or (plate and prior.get("plate") != plate):
-                    snapshot = None
-                    try:
-                        ok_jpg, encoded = cv2.imencode(
-                            ".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 72]
-                        )
-                        if ok_jpg:
-                            snapshot = encoded.tobytes()
-                    except Exception:
-                        pass
+                if prior is None:
+                    ok_jpg, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 65])
+                    snapshot = encoded.tobytes() if ok_jpg else None
                     timestamp, registered = self.store.passage(
                         plate, det["type"], det["confidence"], snapshot, track_id
                     )
                     last_event[track_id] = {"plate": plate, "time": timestamp}
-                    self.event.emit(
-                        {
-                            "timestamp": timestamp,
-                            "plate": plate or "PLATE PENDING",
-                            "type": det["type"].upper(),
-                            "confidence": det["confidence"],
-                            "registered": registered,
-                            "track": track_id,
-                        }
-                    )
-                elif plate and not prior.get("plate"):
+                    self.event.emit({
+                        "timestamp": timestamp, "plate": plate or "PLATE PENDING",
+                        "type": det["type"].upper(), "confidence": det["confidence"],
+                        "registered": registered, "track": track_id,
+                    })
+                elif plate and not prior["plate"]:
                     prior["plate"] = plate
                     registered = self.store.update_track_plate(track_id, plate)
-                    self.event.emit(
-                        {
-                            "timestamp": prior["time"],
-                            "plate": plate,
-                            "type": det["type"].upper(),
-                            "confidence": det["confidence"],
-                            "registered": registered,
-                            "track": track_id,
-                        }
-                    )
+                    self.event.emit({
+                        "timestamp": prior["time"], "plate": plate, "type": det["type"].upper(),
+                        "confidence": det["confidence"], "registered": registered, "track": track_id,
+                    })
 
-            # Expire tracks that have left the frame.
-            tracks = {k: v for k, v in tracks.items() if frame_index - v["last"] < 18}
-
-            for det in detections:
-                x1, y1, x2, y2 = det["bbox"]
-                person = det["type"] == "person"
-                color = (50, 230, 220) if person else (70, 235, 150)
-                cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-                text = f"{det['type'].upper()}  TRK-{det['track']:03d}"
-                if det["plate"]:
-                    text += f"  /  {det['plate']}"
-                (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.48, 1)
-                label_y = max(20, y1 - 8)
-                cv2.rectangle(
-                    frame,
-                    (x1, label_y - th - 7),
-                    (x1 + tw + 8, label_y + 3),
-                    (5, 17, 26),
-                    -1,
-                )
-                cv2.putText(
-                    frame,
-                    text,
-                    (x1 + 4, label_y - 2),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.48,
-                    color,
-                    1,
-                    cv2.LINE_AA,
-                )
-
+            tracks = {k:v for k,v in tracks.items() if sequence-v["last"] < 36}
             now = time.perf_counter()
-            fps = 1.0 / max(0.001, now - last_frame_time)
-            last_frame_time = now
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            image = QImage(
-                rgb.data, width, height, width * 3, QImage.Format.Format_RGB888
-            ).copy()
-            self.frame_ready.emit(image, detections, fps)
+            fps = 1.0 / max(0.001, now-last_inference_at)
+            last_inference_at = now
+            self.detections_ready.emit(detections, fps)
 
-        capture.release()
+        self.status.emit("AI INFERENCE STOPPED")
 
 
 class VehicleSurveillancePage(QWidget):
@@ -480,7 +408,11 @@ class VehicleSurveillancePage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.store = VehicleEventStore()
-        self.worker = None
+        self.capture_worker = None
+        self.inference_worker = None
+        self.frame_buffer = None
+        self.latest_detections = []
+        self.last_render_sequence = 0
         self.latest_plate = ""
         self.setObjectName("VehicleSurveillancePage")
         self.setStyleSheet("""
@@ -613,6 +545,9 @@ class VehicleSurveillancePage(QWidget):
 
         self.source = None
         self.paused = False
+        self.render_timer = QTimer(self)
+        self.render_timer.setInterval(33)
+        self.render_timer.timeout.connect(self.render_latest_frame)
         self._refresh_stats()
         self._refresh_events()
 
@@ -715,45 +650,98 @@ class VehicleSurveillancePage(QWidget):
     def start_video(self):
         if not self.source:
             return
-        if self.worker and self.worker.isRunning():
+        if self.capture_worker and self.capture_worker.isRunning():
             return
-        self.worker = VehicleVideoWorker(self.source, self.store, self)
-        self.worker.frame_ready.connect(self.on_frame)
-        self.worker.status.connect(self.on_status)
-        self.worker.event.connect(self.on_event)
-        self.worker.failed.connect(self.on_failed)
-        self.worker.finished.connect(self.on_finished)
-        self.play_button.setEnabled(False)
+        self.frame_buffer = LatestFrameBuffer()
+        self.latest_detections = []
+        self.last_render_sequence = 0
+        self.capture_worker = VehicleCaptureWorker(self.source, self.frame_buffer, self)
+        self.inference_worker = VehicleInferenceWorker(self.frame_buffer, self.store, self)
+        self.capture_worker.status.connect(self.on_status)
+        self.capture_worker.failed.connect(self.on_failed)
+        self.inference_worker.status.connect(self.on_status)
+        self.inference_worker.detections_ready.connect(self.on_detections)
+        self.inference_worker.event.connect(self.on_event)
+        self.inference_worker.failed.connect(self.on_failed)
+        self.capture_worker.finished.connect(self.on_finished)
         self.open_button.setEnabled(False)
+        self.play_button.setEnabled(False)
         self.pause_button.setEnabled(True)
-        self.worker.start()
-        self.system_status.setText("AI INITIALIZING")
+        self.system_status.setText("VIDEO + AI STARTING")
+        self.render_timer.start()
+        self.capture_worker.start()
+        self.inference_worker.start()
 
     def toggle_pause(self):
-        if not self.worker:
+        if not self.frame_buffer:
             return
         self.paused = not self.paused
-        self.worker.set_paused(self.paused)
+        with self.frame_buffer.lock:
+            self.frame_buffer.paused = self.paused
         self.pause_button.setText("▶  RESUME" if self.paused else "Ⅱ  PAUSE")
         self.system_status.setText(
-            "ANALYSIS PAUSED" if self.paused else "AI SURVEILLANCE ACTIVE"
+            "VIDEO PAUSED" if self.paused else "VIDEO + AI SURVEILLANCE ACTIVE"
         )
 
-    def on_frame(self, image, detections, fps):
-        pixmap = QPixmap.fromImage(image)
-        self.video.setPixmap(
-            pixmap.scaled(
-                self.video.size(),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
+    def render_latest_frame(self):
+        if not self.frame_buffer:
+            return
+        frame, sequence, paused, ended = self.frame_buffer.latest()
+        if frame is None or sequence == self.last_render_sequence:
+            return
+        self.last_render_sequence = sequence
+        try:
+            import cv2
+            from PySide6.QtGui import QPainter, QPen, QColor, QFont
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            height, width = rgb.shape[:2]
+            image = QImage(rgb.data, width, height, width * 3, QImage.Format.Format_RGB888).copy()
+            pixmap = QPixmap.fromImage(image)
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            for det in self.latest_detections:
+                x1,y1,x2,y2 = det["bbox"]
+                person = det["type"] == "person"
+                color = QColor(70, 225, 245) if person else QColor(70, 255, 175)
+                pen = QPen(color, 1.5)
+                painter.setPen(pen)
+                # Minimal HUD frame: four luminous corner brackets, not a heavy rectangle.
+                corner = max(12, min(26, int(min(x2-x1,y2-y1)*0.18)))
+                painter.drawLine(x1,y1,x1+corner,y1)
+                painter.drawLine(x1,y1,x1,y1+corner)
+                painter.drawLine(x2,y1,x2-corner,y1)
+                painter.drawLine(x2,y1,x2,y1+corner)
+                painter.drawLine(x1,y2,x1+corner,y2)
+                painter.drawLine(x1,y2,x1,y2-corner)
+                painter.drawLine(x2,y2,x2-corner,y2)
+                painter.drawLine(x2,y2,x2,y2-corner)
+                painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
+                tag = f"{det['type'].upper()}  /  T{det['track']:03d}"
+                if det.get("plate"):
+                    tag += f"  /  {det['plate']}"
+                tag_width = painter.fontMetrics().horizontalAdvance(tag) + 14
+                tag_y = max(20, y1-7)
+                painter.fillRect(x1, tag_y-20, tag_width, 18, QColor(3, 18, 27, 220))
+                painter.drawText(x1+7, tag_y-7, tag)
+                painter.setPen(QPen(QColor(160,255,235,150), 1))
+                painter.drawLine((x1+x2)//2-4, (y1+y2)//2, (x1+x2)//2+4, (y1+y2)//2)
+                painter.drawLine((x1+x2)//2, (y1+y2)//2-4, (x1+x2)//2, (y1+y2)//2+4)
+            painter.end()
+            self.video.setPixmap(pixmap.scaled(
+                self.video.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.FastTransformation,
+            ))
+        except Exception:
+            return
+
+    def on_detections(self, detections, fps):
+        self.latest_detections = detections
         vehicles = sum(1 for d in detections if d["type"] in VEHICLE_CLASSES)
         people = sum(1 for d in detections if d["type"] == "person")
         self.person_count.value_label.setText(f"{people:02d}")
         self.fps_value.value_label.setText(f"{fps:.1f}")
         self.video_state.setText(
-            f"DETECTIONS {len(detections):02d}  /  VEHICLES {vehicles:02d}  /  PERSONS {people:02d}  /  {fps:.1f} FPS"
+            f"AI UPDATE  /  VEHICLES {vehicles:02d}  /  PERSONS {people:02d}  /  INFERENCE {fps:.1f} FPS"
         )
         plates = [d["plate"] for d in detections if d.get("plate")]
         if plates:
@@ -782,6 +770,7 @@ class VehicleSurveillancePage(QWidget):
         QMessageBox.warning(self, "Vehicle surveillance", message)
 
     def on_finished(self):
+        self.render_timer.stop()
         self.open_button.setEnabled(True)
         self.play_button.setEnabled(bool(self.source))
         self.pause_button.setEnabled(False)
@@ -828,6 +817,9 @@ class VehicleSurveillancePage(QWidget):
                 self.events.setItem(r, c, item)
 
     def closeEvent(self, event):
-        if self.worker and self.worker.isRunning():
-            self.worker.stop()
+        self.render_timer.stop()
+        if self.capture_worker and self.capture_worker.isRunning():
+            self.capture_worker.stop()
+        if self.inference_worker and self.inference_worker.isRunning():
+            self.inference_worker.stop()
         super().closeEvent(event)
