@@ -19,6 +19,7 @@ from hud.pages.settings import SettingsPage
 from hud.pages.radar_dashboard import RadarDashboardPage
 from hud.pages.drone_status import DroneStatusPage
 from hud.pages.vision import VisionPage
+from hud.pages.vehicle_surveillance import VehicleSurveillancePage
 from hud.theme import APP_QSS
 
 
@@ -50,6 +51,7 @@ class AerosHudWindow(QMainWindow):
         tabs.addTab(RadarDashboardPage(), "06  RADAR DASHBOARD")
         tabs.addTab(DroneStatusPage(self.drone_page), "07  DRONE STATUS")
         tabs.addTab(VisionPage(), "08  VISION HUD")
+        tabs.addTab(VehicleSurveillancePage(), "09  VEHICLE SURVEILLANCE")
         self.setCentralWidget(tabs)
 
 
