@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06111a;color:#dff4f5;font-family:Inter,"Segoe UI",sans-serif}
+#stage{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#183440 0%,#091923 58%,#06111a 100%)}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:14px;top:12px;pointer-events:none;text-shadow:0 2px 8px #000}
+.k{font:800 9px 'DejaVu Sans Mono',monospace;letter-spacing:1.5px;color:#6ee8df}
+#title{font-size:12px;font-weight:900;letter-spacing:1.5px;margin-top:5px}
+#meta{font:10px 'DejaVu Sans Mono',monospace;color:#a8c4cc;margin-top:7px;line-height:1.7}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#7897a6;font:800 11px 'DejaVu Sans Mono',monospace;letter-spacing:2px;pointer-events:none}
+#tools{position:absolute;right:12px;top:12px;display:flex;gap:5px}
+button{border:1px solid #315564;background:#0b202b;color:#cde6ea;border-radius:3px;padding:7px 9px;font-size:8px;font-weight:900;cursor:pointer}
+button:hover,button.active{border-color:#58e5da;color:#7af4e9}
+#legend{position:absolute;right:14px;bottom:14px;padding:9px 12px;background:#06121be8;border:1px solid #294653;font:9px 'DejaVu Sans Mono',monospace;color:#a9c7d0;line-height:1.8}
+</style></head><body>
+<div id="stage"><div id="hud"><div class="k">AEROS / MONOCULAR RECONSTRUCTION</div><div id="title">LIVE DEPTH POINT CLOUD</div><div id="meta">WAITING FOR DEPTH FRAME<br>CAMERA MODEL: UNCALIBRATED</div></div>
+<div id="empty">LOAD VIDEO AND START 3D RECONSTRUCTION</div><div id="tools"><button id="front">CAMERA</button><button id="top">TOP</button><button id="reset">RESET VIEW</button></div>
+<div id="legend">COLOR: SOURCE RGB<br>DEPTH: RELATIVE / MONOCULAR<br>METRIC SCALE: NOT CALIBRATED<br>DRAG: ORBIT · WHEEL: ZOOM</div></div>
+<script type="module">
+import * as THREE from './three.module.min.js';
+const stage=document.getElementById('stage'),scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(52,1,.01,500);camera.position.set(0,2.0,5.8);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));stage.insertBefore(renderer.domElement,stage.firstChild);
+scene.add(new THREE.HemisphereLight(0xbdeeff,0x13212a,2.0));
+const grid=new THREE.GridHelper(12,36,0x4b7a83,0x25414d);grid.position.y=-1.2;grid.material.transparent=true;grid.material.opacity=.42;scene.add(grid);
+const axes=new THREE.AxesHelper(1.1);axes.position.set(-2.7,-1.18,-1);scene.add(axes);
+let cloud=null,drag=null,theta=0,phi=1.18,radius=6,target=new THREE.Vector3(0,0,-1.5);
+function cameraUpdate(){const p=new THREE.Spherical(radius,phi,theta);camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(p));camera.lookAt(target)}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();cameraUpdate()}new ResizeObserver(resize).observe(stage);
+function setDepthFrame(depth,rgb,w,h){
+ if(!Array.isArray(depth)||!Array.isArray(rgb)||depth.length!==w*h||rgb.length!==w*h*3)return;
+ const positions=new Float32Array(w*h*3),colors=new Float32Array(w*h*3);
+ const focal=w*0.95,cx=(w-1)*.5,cy=(h-1)*.5;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x,d=Math.max(.35,Math.min(5.5,Number(depth[i])||1));
+  const z=-d,scale=d/focal;
+  positions[i*3]=(x-cx)*scale;
+  positions[i*3+1]=-(y-cy)*scale;
+  positions[i*3+2]=z;
+  colors[i*3]=rgb[i*3]/255;colors[i*3+1]=rgb[i*3+1]/255;colors[i*3+2]=rgb[i*3+2]/255;
+ }
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+ const material=new THREE.PointsMaterial({size:Math.max(.012,2.2/w),vertexColors:true,sizeAttenuation:true});
+ const next=new THREE.Points(geometry,material);
+ if(cloud){scene.remove(cloud);cloud.geometry.dispose();cloud.material.dispose()}
+ cloud=next;scene.add(cloud);document.getElementById('empty').style.display='none';
+ document.getElementById('meta').innerHTML='POINTS: '+(w*h).toLocaleString()+'<br>DEPTH MAP: '+w+' × '+h+'<br>CAMERA MODEL: APPROXIMATE PINHOLE<br>METRIC SCALE: NOT CALIBRATED';
+}
+window.setDepthFrame=setDepthFrame;
+renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;theta-=(e.clientX-drag.x)*.006;phi=Math.max(.08,Math.min(Math.PI-.08,phi+(e.clientY-drag.y)*.006));drag={x:e.clientX,y:e.clientY};cameraUpdate()});
+renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);
+renderer.domElement.addEventListener('wheel',e=>{radius=Math.max(1.2,Math.min(30,radius*Math.exp(e.deltaY*.001)));cameraUpdate();e.preventDefault()},{passive:false});
+document.getElementById('front').onclick=()=>{theta=0;phi=1.18;cameraUpdate()};
+document.getElementById('top').onclick=()=>{theta=0;phi=.12;cameraUpdate()};
+document.getElementById('reset').onclick=()=>{theta=0;phi=1.18;radius=6;target.set(0,2,-3);cameraUpdate()};
+function animate(){requestAnimationFrame(animate);renderer.render(scene,camera)}resize();animate();
+</script></body></html>
