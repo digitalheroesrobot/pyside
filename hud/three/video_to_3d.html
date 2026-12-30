@@ -56,6 +56,33 @@ function addVehicle(v){
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
  const cloud=new THREE.Points(geometry,new THREE.PointsMaterial({size:.055,vertexColors:true,sizeAttenuation:true}));vehicleGroup.add(cloud);
 
+ // Render a continuous, video-textured 2.5D vehicle surface. This uses observed
+ // RGB/depth pixels; it is not a fabricated cuboid or generic car replacement.
+ const surfaceValues=v.surfaceVertices||[],surfaceTriangles=v.surfaceIndices||[];
+ if(surfaceValues.length>=24&&surfaceTriangles.length>=3){
+  const surfacePositions=new Float32Array(surfaceValues.length/2);
+  const surfaceColors=new Float32Array(surfaceValues.length/2);
+  for(let i=0,j=0;i<surfaceValues.length;i+=6,j+=3){
+   surfacePositions[j]=surfaceValues[i];
+   surfacePositions[j+1]=surfaceValues[i+1];
+   surfacePositions[j+2]=surfaceValues[i+2];
+   surfaceColors[j]=surfaceValues[i+3];
+   surfaceColors[j+1]=surfaceValues[i+4];
+   surfaceColors[j+2]=surfaceValues[i+5];
+  }
+  const surfaceGeometry=new THREE.BufferGeometry();
+  surfaceGeometry.setAttribute('position',new THREE.BufferAttribute(surfacePositions,3));
+  surfaceGeometry.setAttribute('color',new THREE.BufferAttribute(surfaceColors,3));
+  surfaceGeometry.setIndex(surfaceTriangles);
+  surfaceGeometry.computeVertexNormals();
+  const surfaceMesh=new THREE.Mesh(
+   surfaceGeometry,
+   new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})
+  );
+  surfaceMesh.renderOrder=5;
+  vehicleGroup.add(surfaceMesh);
+ }
+
  // Draw the actual segmented vehicle boundary projected into the 3D depth scene.
  const outline=v.outline||[];
  if(outline.length>=9){
