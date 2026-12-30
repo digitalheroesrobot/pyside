@@ -36,7 +36,7 @@ new ResizeObserver(resize).observe(stage);
 function disposeGroup(g){while(g.children.length){const o=g.children.pop();if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
 function addVehicle(v){
  const [x,y,z]=v.position,[w,h,l]=v.dimensions;
- const group=new THREE.Group();group.position.set(x,y,z);
+ const group=new THREE.Group();group.position.set(x,y,z);group.rotation.y=Number(v.yaw)||0;
  const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),new THREE.MeshStandardMaterial({color:0xffb94f,transparent:true,opacity:.22,wireframe:false}));
  const edges=new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry),new THREE.LineBasicMaterial({color:0xffc36b}));
  group.add(body,edges);
