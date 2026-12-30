@@ -472,6 +472,9 @@ class VideoTo3DPage(QWidget):
             self.web.settings().setAttribute(
                 QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False
             )
+            self.web_ready = False
+            self.pending_scene_script = None
+            self.web.loadFinished.connect(self.on_viewer_loaded)
             self.web.load(QUrl.fromLocalFile(str(VIEWER_HTML)))
             rl.addWidget(self.web, 1)
         else:
@@ -621,13 +624,26 @@ class VideoTo3DPage(QWidget):
             f"REL {pose.get('x', 0):+.2f}, {pose.get('z', 0):+.2f}"
         )
         if self.web is not None:
-            # The scene updates at inference rate; no frame backlog is queued.
+            # Keep only the newest scene until the local Three.js module has loaded.
             script = (
+                "if (typeof window.updateReconstruction === 'function') {"
                 "window.updateReconstruction("
                 + json.dumps(payload, separators=(",", ":"))
-                + ");"
+                + ");} else { console.error('3D renderer is not ready'); }"
             )
-            self.web.page().runJavaScript(script)
+            self.pending_scene_script = script
+            if self.web_ready:
+                self.web.page().runJavaScript(script)
+
+    def on_viewer_loaded(self, ok):
+        self.web_ready = bool(ok)
+        if not ok:
+            self.status.setText("3D VIEWER HTML LOAD FAILED")
+            return
+        self.status.setText("3D VIEWER READY / WAITING FOR RECONSTRUCTION")
+        if self.pending_scene_script:
+            self.web.page().runJavaScript(self.pending_scene_script)
+            self.pending_scene_script = None
 
     def closeEvent(self, event):
         self.preview_timer.stop()
