@@ -21,8 +21,8 @@ button:hover{border-color:#58e5da;color:#7af4e9}
 import * as THREE from './three.module.min.js';
 const stage=document.getElementById('stage'),scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(55,1,.01,500);
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));stage.insertBefore(renderer.domElement,stage.firstChild);
+const renderer=new THREE.WebGLRenderer({antialias:false,alpha:true,powerPreference:'low-power'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.0));stage.insertBefore(renderer.domElement,stage.firstChild);
 scene.add(new THREE.HemisphereLight(0xc9efff,0x17242a,2.0));
 const grid=new THREE.GridHelper(30,60,0x47717b,0x25414d);grid.position.y=-2;grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);
 const axes=new THREE.AxesHelper(1.2);axes.position.set(-3,-1.98,-1);scene.add(axes);
@@ -33,7 +33,21 @@ let cameraPath=[],vehicleTrails=new Map(),frameCounter=0;
 function cameraUpdate(){const p=new THREE.Spherical(radius,phi,theta);camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(p));camera.lookAt(target)}
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();cameraUpdate()}
 new ResizeObserver(resize).observe(stage);
-function disposeGroup(g){while(g.children.length){const o=g.children.pop();if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}}}
+function disposeGroup(g){
+ while(g.children.length){
+  const o=g.children[g.children.length-1];
+  g.remove(o);
+  if(o.geometry)o.geometry.dispose();
+  if(o.material){
+   const materials=Array.isArray(o.material)?o.material:[o.material];
+   for(const material of materials){
+    if(material.map)material.map.dispose();
+    if(material.alphaMap)material.alphaMap.dispose();
+    material.dispose();
+   }
+  }
+ }
+}
 function addVehicle(v){
  const values=v.points||[],count=Math.floor(values.length/6);
  if(count<8)return;
