@@ -9,8 +9,15 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-    QDoubleSpinBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
-    QSplitter, QVBoxLayout, QWidget
+    QDoubleSpinBox,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
 )
 
 try:
@@ -58,6 +65,7 @@ class CaptureWorker(QThread):
     def run(self):
         try:
             import cv2
+
             cap = cv2.VideoCapture(self.source)
             if not cap.isOpened():
                 self.failed.emit("Unable to open the selected video source.")
@@ -100,17 +108,23 @@ class ReconstructionWorker(QThread):
 
     def _estimate_camera_motion(self, gray, cv2, np, focal):
         """Estimate relative monocular ego-motion; translation scale remains ambiguous."""
-        pose = {"x": self.camera_path[0], "y": self.camera_path[1],
-                "z": self.camera_path[2], "yaw": 0.0}
+        pose = {
+            "x": self.camera_path[0],
+            "y": self.camera_path[1],
+            "z": self.camera_path[2],
+            "yaw": 0.0,
+        }
         if self.previous_gray is not None:
             p0 = cv2.goodFeaturesToTrack(
-                self.previous_gray, maxCorners=450, qualityLevel=0.01,
-                minDistance=8, blockSize=7
+                self.previous_gray,
+                maxCorners=450,
+                qualityLevel=0.01,
+                minDistance=8,
+                blockSize=7,
             )
             if p0 is not None and len(p0) >= 12:
                 p1, status, _ = cv2.calcOpticalFlowPyrLK(
-                    self.previous_gray, gray, p0, None,
-                    winSize=(21, 21), maxLevel=3
+                    self.previous_gray, gray, p0, None, winSize=(21, 21), maxLevel=3
                 )
                 if p1 is not None:
                     good0 = p0[status.reshape(-1) == 1]
@@ -118,10 +132,16 @@ class ReconstructionWorker(QThread):
                     if len(good0) >= 10:
                         h, w = gray.shape
                         f = max(1.0, focal)
-                        k = np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]], dtype=float)
+                        k = np.array(
+                            [[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]], dtype=float
+                        )
                         essential, _ = cv2.findEssentialMat(
-                            good1, good0, k, method=cv2.RANSAC,
-                            prob=0.995, threshold=1.5
+                            good1,
+                            good0,
+                            k,
+                            method=cv2.RANSAC,
+                            prob=0.995,
+                            threshold=1.5,
                         )
                         if essential is not None and essential.shape == (3, 3):
                             _, rotation, translation, _ = cv2.recoverPose(
@@ -136,7 +156,9 @@ class ReconstructionWorker(QThread):
                                 "x": self.camera_path[0],
                                 "y": self.camera_path[1],
                                 "z": self.camera_path[2],
-                                "yaw": float(np.arctan2(rotation[1, 0], rotation[0, 0]))
+                                "yaw": float(
+                                    np.arctan2(rotation[1, 0], rotation[0, 0])
+                                ),
                             }
         self.previous_gray = gray
         return pose
@@ -152,7 +174,9 @@ class ReconstructionWorker(QThread):
             cuda = torch.cuda.is_available()
             device = torch.device("cuda" if cuda else "cpu")
             self.status.emit("LOADING MONOCULAR DEPTH + VEHICLE MODELS")
-            depth_model = torch.hub.load("intel-isl/MiDaS", "MiDaS_small").to(device).eval()
+            depth_model = (
+                torch.hub.load("intel-isl/MiDaS", "MiDaS_small").to(device).eval()
+            )
             transforms = torch.hub.load("intel-isl/MiDaS", "transforms")
             depth_transform = transforms.small_transform
             vehicle_model = YOLO("yolov8n.pt")
@@ -161,7 +185,8 @@ class ReconstructionWorker(QThread):
         except Exception as exc:
             self.failed.emit(
                 "Could not initialize reconstruction models. Install the optional "
-                "vision requirements and allow the first-run model download. " + str(exc)
+                "vision requirements and allow the first-run model download. "
+                + str(exc)
             )
             return
 
@@ -183,8 +208,10 @@ class ReconstructionWorker(QThread):
                 with torch.inference_mode():
                     prediction = depth_model(tensor)
                     prediction = torch.nn.functional.interpolate(
-                        prediction.unsqueeze(1), size=(144, 256),
-                        mode="bicubic", align_corners=False
+                        prediction.unsqueeze(1),
+                        size=(144, 256),
+                        mode="bicubic",
+                        align_corners=False,
                     ).squeeze()
                 relative = prediction.detach().float().cpu().numpy()
                 relative = cv2.normalize(relative, None, 0.0, 1.0, cv2.NORM_MINMAX)
@@ -193,9 +220,14 @@ class ReconstructionWorker(QThread):
                 small_rgb = cv2.resize(rgb, (256, 144), interpolation=cv2.INTER_AREA)
 
                 results = vehicle_model.track(
-                    frame, persist=True, tracker="bytetrack.yaml",
-                    classes=[2, 3, 5, 7], conf=0.30, imgsz=640,
-                    device=0 if cuda else "cpu", verbose=False
+                    frame,
+                    persist=True,
+                    tracker="bytetrack.yaml",
+                    classes=[2, 3, 5, 7],
+                    conf=0.30,
+                    imgsz=640,
+                    device=0 if cuda else "cpu",
+                    verbose=False,
                 )
                 vehicles = []
                 result = results[0] if results else None
@@ -205,11 +237,14 @@ class ReconstructionWorker(QThread):
                     confs = boxes.conf.detach().cpu().numpy()
                     ids = (
                         boxes.id.detach().cpu().numpy().astype(int)
-                        if boxes.id is not None else np.arange(len(xyxy))
+                        if boxes.id is not None
+                        else np.arange(len(xyxy))
                     )
                     classes = boxes.cls.detach().cpu().numpy().astype(int)
                     names = result.names
-                    for box, confidence, track_id, class_id in zip(xyxy, confs, ids, classes):
+                    for box, confidence, track_id, class_id in zip(
+                        xyxy, confs, ids, classes
+                    ):
                         x1, y1, x2, y2 = [int(v) for v in box]
                         sx1 = max(0, min(255, int(x1 * 256 / w)))
                         sx2 = max(sx1 + 1, min(256, int(x2 * 256 / w)))
@@ -219,37 +254,52 @@ class ReconstructionWorker(QThread):
                         if patch.size == 0:
                             continue
                         # Use the central region to reduce background contamination.
-                        cy1, cy2 = int(patch.shape[0] * .25), max(1, int(patch.shape[0] * .80))
-                        cx1, cx2 = int(patch.shape[1] * .20), max(1, int(patch.shape[1] * .80))
+                        cy1, cy2 = (
+                            int(patch.shape[0] * 0.25),
+                            max(1, int(patch.shape[0] * 0.80)),
+                        )
+                        cx1, cx2 = (
+                            int(patch.shape[1] * 0.20),
+                            max(1, int(patch.shape[1] * 0.80)),
+                        )
                         distance = float(np.median(patch[cy1:cy2, cx1:cx2]))
-                        cx, cy = (x1 + x2) * .5, (y1 + y2) * .5
+                        cx, cy = (x1 + x2) * 0.5, (y1 + y2) * 0.5
                         fx = focal_px
                         z = distance
-                        x = (cx - w * .5) * z / max(1.0, fx)
-                        y = -(cy - h * .5) * z / max(1.0, fx)
+                        x = (cx - w * 0.5) * z / max(1.0, fx)
+                        y = -(cy - h * 0.5) * z / max(1.0, fx)
                         label = names.get(int(class_id), "vehicle")
                         # Approximate vehicle cuboid from nominal dimensions and estimated depth.
-                        nominal = {"car": (1.8, 1.5, 4.2), "truck": (2.5, 3.0, 7.0),
-                                   "bus": (2.5, 3.0, 10.0), "motorcycle": (0.9, 1.4, 2.1)}
+                        nominal = {
+                            "car": (1.8, 1.5, 4.2),
+                            "truck": (2.5, 3.0, 7.0),
+                            "bus": (2.5, 3.0, 10.0),
+                            "motorcycle": (0.9, 1.4, 2.1),
+                        }
                         vw, vh, vl = nominal.get(label, (1.8, 1.5, 4.2))
                         scale = max(0.25, min(2.5, z / 5.0))
                         history = self.vehicle_history[int(track_id)]
                         history.append([float(x), float(y), float(z)])
-                        vehicles.append({
-                            "id": int(track_id), "type": label,
-                            "confidence": float(confidence),
-                            "position": [float(x), float(y), float(z)],
-                            "dimensions": [vw * scale, vh * scale, vl * scale],
-                            "trail": list(history)
-                        })
+                        vehicles.append(
+                            {
+                                "id": int(track_id),
+                                "type": label,
+                                "confidence": float(confidence),
+                                "position": [float(x), float(y), float(z)],
+                                "dimensions": [vw * scale, vh * scale, vl * scale],
+                                "trail": list(history),
+                            }
+                        )
 
                 pose = self._estimate_camera_motion(gray, cv2, np, focal_px)
                 elapsed = time.perf_counter() - started
                 payload = {
                     "depth": depth.astype(np.float32).reshape(-1).tolist(),
                     "rgb": small_rgb.reshape(-1, 3).tolist(),
-                    "width": 256, "height": 144,
-                    "vehicles": vehicles, "cameraPose": pose,
+                    "width": 256,
+                    "height": 144,
+                    "vehicles": vehicles,
+                    "cameraPose": pose,
                     "frame": self.frame_index,
                     "calibrated": bool(self.calibration.get("calibrated", False)),
                     "cameraHeight": float(self.calibration["camera_height"]),
@@ -290,8 +340,12 @@ class VideoTo3DPage(QWidget):
         header = QHBoxLayout()
         title_box = QVBoxLayout()
         title = QLabel("AEROS  /  VIDEO-TO-3D RECONSTRUCTION")
-        title.setStyleSheet("color:#eafaff;font-size:16px;font-weight:900;letter-spacing:1.5px;")
-        subtitle = QLabel("3D VEHICLE DETECTION  •  TEMPORAL MAPPING  •  MONOCULAR VISUAL ODOMETRY")
+        title.setStyleSheet(
+            "color:#eafaff;font-size:16px;font-weight:900;letter-spacing:1.5px;"
+        )
+        subtitle = QLabel(
+            "3D VEHICLE DETECTION  •  TEMPORAL MAPPING  •  MONOCULAR VISUAL ODOMETRY"
+        )
         subtitle.setObjectName("Eyebrow")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
@@ -352,7 +406,9 @@ class VideoTo3DPage(QWidget):
         self.video_view = QLabel("OPEN A PARKING-AREA OR VEHICLE CAMERA VIDEO")
         self.video_view.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.video_view.setMinimumSize(380, 280)
-        self.video_view.setStyleSheet("background:#02090e;border:1px solid #1c3948;color:#66818e;font-size:10px;font-weight:800;")
+        self.video_view.setStyleSheet(
+            "background:#02090e;border:1px solid #1c3948;color:#66818e;font-size:10px;font-weight:800;"
+        )
         ll.addWidget(self.video_view, 1)
 
         right = QFrame()
@@ -362,9 +418,15 @@ class VideoTo3DPage(QWidget):
         rl.addWidget(self._eyebrow("02  LIVE 3D WORLD / DEPTH + VEHICLE TRACKS"))
         if QWebEngineView is not None and VIEWER_HTML.is_file():
             self.web = QWebEngineView(right)
-            self.web.settings().setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
-            self.web.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
-            self.web.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
+            self.web.settings().setAttribute(
+                QWebEngineSettings.WebAttribute.JavascriptEnabled, True
+            )
+            self.web.settings().setAttribute(
+                QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True
+            )
+            self.web.settings().setAttribute(
+                QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False
+            )
             self.web.load(QUrl.fromLocalFile(str(VIEWER_HTML)))
             rl.addWidget(self.web, 1)
         else:
@@ -383,7 +445,12 @@ class VideoTo3DPage(QWidget):
         self.vehicle_count = self._metric("3D VEHICLES", "0")
         self.device_metric = self._metric("COMPUTE", "PENDING")
         self.pose_metric = self._metric("CAMERA MOTION", "RELATIVE")
-        for widget in (self.depth_rate, self.vehicle_count, self.device_metric, self.pose_metric):
+        for widget in (
+            self.depth_rate,
+            self.vehicle_count,
+            self.device_metric,
+            self.pose_metric,
+        ):
             metrics.addWidget(widget)
         root.addLayout(metrics)
 
@@ -417,8 +484,10 @@ class VideoTo3DPage(QWidget):
 
     def open_video(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Select Parking / Vehicle Camera Video", "",
-            "Video files (*.mp4 *.avi *.mov *.mkv *.m4v);;All files (*)"
+            self,
+            "Select Parking / Vehicle Camera Video",
+            "",
+            "Video files (*.mp4 *.avi *.mov *.mkv *.m4v);;All files (*)",
         )
         if path:
             self.source_path = path
@@ -427,7 +496,9 @@ class VideoTo3DPage(QWidget):
 
     def apply_calibration(self):
         self.calibrated = True
-        self.status.setText("CAMERA PARAMETERS APPLIED / METRIC SCALE STILL REFERENCE-DEPENDENT")
+        self.status.setText(
+            "CAMERA PARAMETERS APPLIED / METRIC SCALE STILL REFERENCE-DEPENDENT"
+        )
 
     def _calibration(self):
         return {
@@ -452,7 +523,9 @@ class VideoTo3DPage(QWidget):
         self.capture_worker.failed.connect(self.status.setText)
         self.reconstruction_worker.status.connect(self.status.setText)
         self.reconstruction_worker.failed.connect(self.status.setText)
-        self.reconstruction_worker.device_ready.connect(self.device_metric.value_label.setText)
+        self.reconstruction_worker.device_ready.connect(
+            self.device_metric.value_label.setText
+        )
         self.reconstruction_worker.frame_ready.connect(self.on_reconstruction)
         self.capture_worker.start()
         self.reconstruction_worker.start()
@@ -478,27 +551,37 @@ class VideoTo3DPage(QWidget):
         self.last_preview_sequence = sequence
         try:
             import cv2
+
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             h, w = rgb.shape[:2]
             image = QImage(rgb.data, w, h, w * 3, QImage.Format.Format_RGB888).copy()
             pixmap = QPixmap.fromImage(image)
-            self.video_view.setPixmap(pixmap.scaled(
-                self.video_view.size(), Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation
-            ))
+            self.video_view.setPixmap(
+                pixmap.scaled(
+                    self.video_view.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
         except Exception:
             pass
 
     def on_reconstruction(self, payload, frame, elapsed):
         self.vehicle_count.value_label.setText(str(len(payload.get("vehicles", []))))
-        self.depth_rate.value_label.setText(f"{1.0 / max(elapsed, 1e-3):.1f} FPS  /  {elapsed * 1000:.0f} ms")
+        self.depth_rate.value_label.setText(
+            f"{1.0 / max(elapsed, 1e-3):.1f} FPS  /  {elapsed * 1000:.0f} ms"
+        )
         pose = payload.get("cameraPose", {})
         self.pose_metric.value_label.setText(
             f"REL {pose.get('x', 0):+.2f}, {pose.get('z', 0):+.2f}"
         )
         if self.web is not None:
             # The scene updates at inference rate; no frame backlog is queued.
-            script = "window.updateReconstruction(" + json.dumps(payload, separators=(",", ":")) + ");"
+            script = (
+                "window.updateReconstruction("
+                + json.dumps(payload, separators=(",", ":"))
+                + ");"
+            )
             self.web.page().runJavaScript(script)
 
     def closeEvent(self, event):
