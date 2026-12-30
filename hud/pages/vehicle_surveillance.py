@@ -196,16 +196,19 @@ class VehicleCaptureWorker(QThread):
             # Prefer FFmpeg for network streams; retain a compatibility fallback.
             if is_stream:
                 try:
-                    cap = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG)
-                except Exception:
-                    cap = cv2.VideoCapture(self.source)
-                try:
+                    timeout_params = []
                     if hasattr(cv2, "CAP_PROP_OPEN_TIMEOUT_MSEC"):
-                        cap.set(cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 8000)
+                        timeout_params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 8000])
                     if hasattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC"):
-                        cap.set(cv2.CAP_PROP_READ_TIMEOUT_MSEC, 5000)
-                except Exception:
-                    pass
+                        timeout_params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, 5000])
+                    cap = cv2.VideoCapture(
+                        self.source, cv2.CAP_FFMPEG, timeout_params
+                    )
+                except (TypeError, cv2.error):
+                    try:
+                        cap = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG)
+                    except Exception:
+                        cap = cv2.VideoCapture(self.source)
                 return cap
             return cv2.VideoCapture(self.source)
 
@@ -270,9 +273,11 @@ class VehicleCaptureWorker(QThread):
                 self.buffer.publish(frame)
                 next_frame_at += frame_interval
                 delay = next_frame_at - time.perf_counter()
-                if delay > 0:
+                if not is_stream and delay > 0:
                     self.msleep(max(1, int(delay * 1000)))
                 else:
+                    # Network reads are already paced by the camera; never add
+                    # a second artificial delay to a live stream.
                     next_frame_at = time.perf_counter()
         finally:
             capture.release()
