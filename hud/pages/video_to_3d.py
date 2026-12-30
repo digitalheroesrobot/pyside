@@ -1,14 +1,16 @@
-"""Monocular video-to-3D reconstruction using relative depth and a live point cloud."""
+"""Parking-camera video to 3D scene reconstruction and vehicle tracking."""
 
+import json
 import threading
 import time
+from collections import defaultdict, deque
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-    QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
-    QWidget, QSplitter
+    QDoubleSpinBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
+    QSplitter, QVBoxLayout, QWidget
 )
 
 try:
@@ -22,171 +24,274 @@ PAGE_DIR = Path(__file__).resolve().parents[1]
 VIEWER_HTML = PAGE_DIR / "three" / "video_to_3d.html"
 
 
-class FrameMailbox:
+class LatestFrame:
     def __init__(self):
         self.lock = threading.Lock()
         self.frame = None
         self.sequence = 0
-        self.running = True
 
     def publish(self, frame):
         with self.lock:
             self.frame = frame
             self.sequence += 1
 
-    def latest(self, after_sequence=None):
+    def latest(self, after=None):
         with self.lock:
-            if self.frame is None or (
-                after_sequence is not None and self.sequence == after_sequence
-            ):
+            if self.frame is None or (after is not None and self.sequence == after):
                 return None, self.sequence
             return self.frame.copy(), self.sequence
 
 
-class VideoSourceWorker(QThread):
+class CaptureWorker(QThread):
     status = Signal(str)
     failed = Signal(str)
 
     def __init__(self, source, mailbox, parent=None):
         super().__init__(parent)
-        self.source = source
-        self.mailbox = mailbox
-        self._running = True
+        self.source, self.mailbox = source, mailbox
+        self.running = True
 
     def stop(self):
-        self._running = False
-        self.wait(2500)
+        self.running = False
+        self.wait(3000)
 
     def run(self):
         try:
             import cv2
-        except ImportError:
-            self.failed.emit("OpenCV is required. Install the AEROS vision dependencies.")
-            return
-        capture = cv2.VideoCapture(self.source)
-        if not capture.isOpened():
-            self.failed.emit("Could not open the selected video source.")
-            return
-        fps = capture.get(cv2.CAP_PROP_FPS)
-        interval = 1.0 / min(30.0, max(10.0, fps if fps > 1 else 25.0))
-        self.status.emit("VIDEO SOURCE CONNECTED")
-        next_frame = time.perf_counter()
-        while self._running:
-            ok, frame = capture.read()
-            if not ok:
-                capture.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                continue
-            self.mailbox.publish(frame)
-            next_frame += interval
-            delay = next_frame - time.perf_counter()
-            if delay > 0:
-                self.msleep(max(1, int(delay * 1000)))
-            else:
-                next_frame = time.perf_counter()
-        capture.release()
-        self.status.emit("VIDEO SOURCE STOPPED")
+            cap = cv2.VideoCapture(self.source)
+            if not cap.isOpened():
+                self.failed.emit("Unable to open the selected video source.")
+                return
+            self.status.emit("VIDEO SOURCE CONNECTED")
+            while self.running:
+                ok, frame = cap.read()
+                if not ok:
+                    if isinstance(self.source, str):
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                        continue
+                    break
+                self.mailbox.publish(frame)
+            cap.release()
+            self.status.emit("VIDEO SOURCE STOPPED")
+        except Exception as exc:
+            self.failed.emit("Video capture error: " + str(exc))
 
 
-class MonocularDepthWorker(QThread):
+class ReconstructionWorker(QThread):
     status = Signal(str)
-    depth_ready = Signal(object, object, int, int, float)
+    device_ready = Signal(str)
+    frame_ready = Signal(object, object, float)
     failed = Signal(str)
 
-    def __init__(self, mailbox, parent=None):
+    def __init__(self, mailbox, calibration, parent=None):
         super().__init__(parent)
         self.mailbox = mailbox
-        self._running = True
-        self._last_sequence = -1
+        self.calibration = calibration
+        self.running = True
+        self.last_sequence = -1
+        self.previous_gray = None
+        self.camera_path = [0.0, 0.0, 0.0]
+        self.vehicle_history = defaultdict(lambda: deque(maxlen=90))
+        self.frame_index = 0
 
     def stop(self):
-        self._running = False
-        # MiDaS may still be downloading/loading weights on first launch.
+        self.running = False
         self.wait(30000)
+
+    def _estimate_camera_motion(self, gray, cv2, np, focal):
+        """Estimate relative monocular ego-motion; translation scale remains ambiguous."""
+        pose = {"x": self.camera_path[0], "y": self.camera_path[1],
+                "z": self.camera_path[2], "yaw": 0.0}
+        if self.previous_gray is not None:
+            p0 = cv2.goodFeaturesToTrack(
+                self.previous_gray, maxCorners=450, qualityLevel=0.01,
+                minDistance=8, blockSize=7
+            )
+            if p0 is not None and len(p0) >= 12:
+                p1, status, _ = cv2.calcOpticalFlowPyrLK(
+                    self.previous_gray, gray, p0, None,
+                    winSize=(21, 21), maxLevel=3
+                )
+                if p1 is not None:
+                    good0 = p0[status.reshape(-1) == 1]
+                    good1 = p1[status.reshape(-1) == 1]
+                    if len(good0) >= 10:
+                        h, w = gray.shape
+                        f = max(1.0, focal)
+                        k = np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]], dtype=float)
+                        essential, _ = cv2.findEssentialMat(
+                            good1, good0, k, method=cv2.RANSAC,
+                            prob=0.995, threshold=1.5
+                        )
+                        if essential is not None and essential.shape == (3, 3):
+                            _, rotation, translation, _ = cv2.recoverPose(
+                                essential, good1, good0, k
+                            )
+                            # Unit translation is accumulated as arbitrary relative units.
+                            scale = 0.035
+                            self.camera_path[0] += float(translation[0, 0]) * scale
+                            self.camera_path[1] += float(translation[1, 0]) * scale
+                            self.camera_path[2] += float(translation[2, 0]) * scale
+                            pose = {
+                                "x": self.camera_path[0],
+                                "y": self.camera_path[1],
+                                "z": self.camera_path[2],
+                                "yaw": float(np.arctan2(rotation[1, 0], rotation[0, 0]))
+                            }
+        self.previous_gray = gray
+        return pose
 
     def run(self):
         try:
             import cv2
             import numpy as np
             import torch
+            from ultralytics import YOLO
 
             torch.set_num_threads(2)
-            use_cuda = torch.cuda.is_available()
-            device = torch.device("cuda" if use_cuda else "cpu")
-            self.status.emit("LOADING MIDAS SMALL DEPTH MODEL")
-            model = torch.hub.load("intel-isl/MiDaS", "MiDaS_small")
-            model.to(device).eval()
+            cuda = torch.cuda.is_available()
+            device = torch.device("cuda" if cuda else "cpu")
+            self.status.emit("LOADING MONOCULAR DEPTH + VEHICLE MODELS")
+            depth_model = torch.hub.load("intel-isl/MiDaS", "MiDaS_small").to(device).eval()
             transforms = torch.hub.load("intel-isl/MiDaS", "transforms")
-            transform = transforms.small_transform
-            self.device_ready.emit("CUDA" if use_cuda else "CPU")\n            self.status.emit("DEPTH MODEL READY / " + ("CUDA" if use_cuda else "CPU"))
+            depth_transform = transforms.small_transform
+            vehicle_model = YOLO("yolov8n.pt")
+            self.device_ready.emit("CUDA" if cuda else "CPU")
+            self.status.emit("DEPTH + VEHICLE MODELS READY")
         except Exception as exc:
             self.failed.emit(
-                "Depth model unavailable. First run requires PyTorch and internet access "
-                "to download MiDaS Small weights. " + str(exc)
+                "Could not initialize reconstruction models. Install the optional "
+                "vision requirements and allow the first-run model download. " + str(exc)
             )
             return
 
-        while self._running:
-            frame, sequence = self.mailbox.latest(self._last_sequence)
-            if frame is None or sequence == self._last_sequence:
-                self.msleep(20)
+        while self.running:
+            frame, sequence = self.mailbox.latest(self.last_sequence)
+            if frame is None:
+                self.msleep(15)
                 continue
-            self._last_sequence = sequence
+            self.last_sequence = sequence
             started = time.perf_counter()
             try:
+                h, w = frame.shape[:2]
                 rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                # The source frame and preview remain full resolution. MiDaS uses
-                # its native small-model tensor size internally for inference.
-                input_batch = transform(rgb).to(device)
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                # Calibration focal length is specified in pixels at the source width.
+                focal_px = float(self.calibration["focal_px"])
+                focal_native = max(1.0, focal_px * 256.0 / max(1, w))
+                tensor = depth_transform(rgb).to(device)
                 with torch.inference_mode():
-                    prediction = model(input_batch)
+                    prediction = depth_model(tensor)
                     prediction = torch.nn.functional.interpolate(
-                        prediction.unsqueeze(1),
-                        size=(144, 256),
-                        mode="bicubic",
-                        align_corners=False,
+                        prediction.unsqueeze(1), size=(144, 256),
+                        mode="bicubic", align_corners=False
                     ).squeeze()
-                depth = prediction.detach().float().cpu().numpy()
-                depth = cv2.normalize(depth, None, 0.0, 1.0, cv2.NORM_MINMAX)
-                # MiDaS returns relative inverse depth: invert to approximate distance.
-                depth = 0.55 + (1.0 - depth) * 4.2
-                color = cv2.resize(rgb, (256, 144), interpolation=cv2.INTER_AREA)
+                relative = prediction.detach().float().cpu().numpy()
+                relative = cv2.normalize(relative, None, 0.0, 1.0, cv2.NORM_MINMAX)
+                # Relative inverse depth is normalized; scale is not metric without a reference.
+                depth = 0.7 + (1.0 - relative) * 7.0
+                small_rgb = cv2.resize(rgb, (256, 144), interpolation=cv2.INTER_AREA)
+
+                results = vehicle_model.track(
+                    frame, persist=True, tracker="bytetrack.yaml",
+                    classes=[2, 3, 5, 7], conf=0.30, imgsz=640,
+                    device=0 if cuda else "cpu", verbose=False
+                )
+                vehicles = []
+                result = results[0] if results else None
+                if result is not None and result.boxes is not None:
+                    boxes = result.boxes
+                    xyxy = boxes.xyxy.detach().cpu().numpy()
+                    confs = boxes.conf.detach().cpu().numpy()
+                    ids = (
+                        boxes.id.detach().cpu().numpy().astype(int)
+                        if boxes.id is not None else np.arange(len(xyxy))
+                    )
+                    classes = boxes.cls.detach().cpu().numpy().astype(int)
+                    names = result.names
+                    for box, confidence, track_id, class_id in zip(xyxy, confs, ids, classes):
+                        x1, y1, x2, y2 = [int(v) for v in box]
+                        sx1 = max(0, min(255, int(x1 * 256 / w)))
+                        sx2 = max(sx1 + 1, min(256, int(x2 * 256 / w)))
+                        sy1 = max(0, min(143, int(y1 * 144 / h)))
+                        sy2 = max(sy1 + 1, min(144, int(y2 * 144 / h)))
+                        patch = depth[sy1:sy2, sx1:sx2]
+                        if patch.size == 0:
+                            continue
+                        # Use the central region to reduce background contamination.
+                        cy1, cy2 = int(patch.shape[0] * .25), max(1, int(patch.shape[0] * .80))
+                        cx1, cx2 = int(patch.shape[1] * .20), max(1, int(patch.shape[1] * .80))
+                        distance = float(np.median(patch[cy1:cy2, cx1:cx2]))
+                        cx, cy = (x1 + x2) * .5, (y1 + y2) * .5
+                        fx = focal_px
+                        z = distance
+                        x = (cx - w * .5) * z / max(1.0, fx)
+                        y = -(cy - h * .5) * z / max(1.0, fx)
+                        label = names.get(int(class_id), "vehicle")
+                        # Approximate vehicle cuboid from nominal dimensions and estimated depth.
+                        nominal = {"car": (1.8, 1.5, 4.2), "truck": (2.5, 3.0, 7.0),
+                                   "bus": (2.5, 3.0, 10.0), "motorcycle": (0.9, 1.4, 2.1)}
+                        vw, vh, vl = nominal.get(label, (1.8, 1.5, 4.2))
+                        scale = max(0.25, min(2.5, z / 5.0))
+                        history = self.vehicle_history[int(track_id)]
+                        history.append([float(x), float(y), float(z)])
+                        vehicles.append({
+                            "id": int(track_id), "type": label,
+                            "confidence": float(confidence),
+                            "position": [float(x), float(y), float(z)],
+                            "dimensions": [vw * scale, vh * scale, vl * scale],
+                            "trail": list(history)
+                        })
+
+                pose = self._estimate_camera_motion(gray, cv2, np, focal_px)
                 elapsed = time.perf_counter() - started
-                self.depth_ready.emit(depth.astype(np.float32), color, 256, 144, elapsed)
+                payload = {
+                    "depth": depth.astype(np.float32).reshape(-1).tolist(),
+                    "rgb": small_rgb.reshape(-1, 3).tolist(),
+                    "width": 256, "height": 144,
+                    "vehicles": vehicles, "cameraPose": pose,
+                    "frame": self.frame_index,
+                    "calibrated": bool(self.calibration.get("calibrated", False)),
+                    "cameraHeight": float(self.calibration["camera_height"]),
+                }
+                self.frame_index += 1
+                self.frame_ready.emit(payload, frame, elapsed)
             except Exception as exc:
-                self.failed.emit("Depth inference failed: " + str(exc))
-                self.msleep(250)
+                self.failed.emit("3D reconstruction frame failed: " + str(exc))
+                self.msleep(100)
 
 
 class VideoTo3DPage(QWidget):
-    """Convert a monocular parking/vehicle video into a navigable relative-depth point cloud."""
-
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("VideoTo3DPage")
         self.setStyleSheet("""
             QWidget#VideoTo3DPage { background:#06111a; color:#dceef4; }
             QFrame#Panel { background:#091a25; border:1px solid #203b49; border-radius:5px; }
-            QLabel#Eyebrow { color:#79a0ae; font-size:8px; font-weight:900; letter-spacing:1.5px; }
-            QLabel#Value { color:#eaffff; font-size:19px; font-weight:900; }
+            QLabel#Eyebrow { color:#79a0ae; font-size:8px; font-weight:900; letter-spacing:1.3px; }
+            QLabel#Value { color:#eaffff; font-size:18px; font-weight:900; }
             QLabel#Status { color:#66e4d8; font:800 9px 'DejaVu Sans Mono'; }
-            QPushButton { background:#102633; border:1px solid #2a4c5b; color:#c8dce4; padding:8px 12px; font-size:9px; font-weight:900; }
+            QPushButton { background:#102633; border:1px solid #2a4c5b; color:#c8dce4; padding:8px 11px; font-size:9px; font-weight:900; }
             QPushButton:hover { border-color:#62e8e2; color:#f0ffff; }
             QPushButton#Primary { background:#54e5d8; color:#06202a; border:0; }
+            QDoubleSpinBox { background:#06131d; border:1px solid #31505d; color:#e6fbff; padding:5px; min-width:82px; }
         """)
-        self.mailbox = FrameMailbox()
+        self.mailbox = LatestFrame()
         self.capture_worker = None
-        self.depth_worker = None
-        self.latest_frame = None
-        self.last_depth_at = 0.0
+        self.reconstruction_worker = None
+        self.last_preview_sequence = -1
+        self.last_scene_send = 0.0
+        self._build_ui()
 
+    def _build_ui(self):
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 10, 12, 12)
-        root.setSpacing(8)
+        root.setSpacing(7)
         header = QHBoxLayout()
         title_box = QVBoxLayout()
         title = QLabel("AEROS  /  VIDEO-TO-3D RECONSTRUCTION")
-        title.setStyleSheet("color:#eafaff;font-size:16px;font-weight:900;letter-spacing:1.8px;")
-        subtitle = QLabel("MONOCULAR DEPTH ESTIMATION  •  POINT-CLOUD RECONSTRUCTION  •  3D SCENE INSPECTION")
+        title.setStyleSheet("color:#eafaff;font-size:16px;font-weight:900;letter-spacing:1.5px;")
+        subtitle = QLabel("3D VEHICLE DETECTION  •  TEMPORAL MAPPING  •  MONOCULAR VISUAL ODOMETRY")
         subtitle.setObjectName("Eyebrow")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
@@ -199,8 +304,8 @@ class VideoTo3DPage(QWidget):
 
         controls = QFrame()
         controls.setObjectName("Panel")
-        control_row = QHBoxLayout(controls)
-        control_row.setContentsMargins(9, 7, 9, 7)
+        row = QHBoxLayout(controls)
+        row.setContentsMargins(8, 6, 8, 6)
         self.open_button = QPushButton("OPEN VIDEO")
         self.open_button.setObjectName("Primary")
         self.open_button.clicked.connect(self.open_video)
@@ -211,55 +316,74 @@ class VideoTo3DPage(QWidget):
         self.stop_button.setEnabled(False)
         self.source_label = QLabel("NO VIDEO SOURCE SELECTED")
         self.source_label.setStyleSheet("color:#8ca8b5;font:9px 'DejaVu Sans Mono';")
-        control_row.addWidget(self.open_button)
-        control_row.addWidget(self.start_button)
-        control_row.addWidget(self.stop_button)
-        control_row.addWidget(self.source_label, 1)
+        row.addWidget(self.open_button)
+        row.addWidget(self.start_button)
+        row.addWidget(self.stop_button)
+        row.addWidget(self.source_label, 1)
         root.addWidget(controls)
 
+        calibration = QFrame()
+        calibration.setObjectName("Panel")
+        cr = QHBoxLayout(calibration)
+        cr.setContentsMargins(8, 5, 8, 5)
+        cr.addWidget(self._eyebrow("CAMERA CALIBRATION"))
+        self.focal = self._spin(100, 5000, 900, 1)
+        self.camera_height = self._spin(0.2, 30, 2.5, 2)
+        self.reference_distance = self._spin(0.5, 100, 5.0, 2)
+        self.calibrated = False
+        cr.addWidget(QLabel("FOCAL PX"))
+        cr.addWidget(self.focal)
+        cr.addWidget(QLabel("HEIGHT m"))
+        cr.addWidget(self.camera_height)
+        cr.addWidget(QLabel("REFERENCE m"))
+        cr.addWidget(self.reference_distance)
+        self.calibrate_button = QPushButton("APPLY CALIBRATION")
+        self.calibrate_button.clicked.connect(self.apply_calibration)
+        cr.addWidget(self.calibrate_button)
+        cr.addStretch()
+        root.addWidget(calibration)
+
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.camera_panel = QFrame()
-        self.camera_panel.setObjectName("Panel")
-        camera_layout = QVBoxLayout(self.camera_panel)
-        camera_layout.setContentsMargins(8, 8, 8, 8)
-        camera_layout.addWidget(self._eyebrow("01  SOURCE VIDEO / FULL RESOLUTION"))
+        left = QFrame()
+        left.setObjectName("Panel")
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(7, 7, 7, 7)
+        ll.addWidget(self._eyebrow("01  SOURCE VIDEO / ORIGINAL RESOLUTION"))
         self.video_view = QLabel("OPEN A PARKING-AREA OR VEHICLE CAMERA VIDEO")
         self.video_view.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.video_view.setMinimumSize(420, 300)
+        self.video_view.setMinimumSize(380, 280)
         self.video_view.setStyleSheet("background:#02090e;border:1px solid #1c3948;color:#66818e;font-size:10px;font-weight:800;")
-        camera_layout.addWidget(self.video_view, 1)
+        ll.addWidget(self.video_view, 1)
 
-        self.scene_panel = QFrame()
-        self.scene_panel.setObjectName("Panel")
-        scene_layout = QVBoxLayout(self.scene_panel)
-        scene_layout.setContentsMargins(8, 8, 8, 8)
-        scene_layout.addWidget(self._eyebrow("02  RECONSTRUCTED 3D DEPTH SCENE"))
+        right = QFrame()
+        right.setObjectName("Panel")
+        rl = QVBoxLayout(right)
+        rl.setContentsMargins(7, 7, 7, 7)
+        rl.addWidget(self._eyebrow("02  LIVE 3D WORLD / DEPTH + VEHICLE TRACKS"))
         if QWebEngineView is not None and VIEWER_HTML.is_file():
-            self.web = QWebEngineView(self.scene_panel)
+            self.web = QWebEngineView(right)
             self.web.settings().setAttribute(QWebEngineSettings.WebAttribute.JavascriptEnabled, True)
             self.web.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, True)
             self.web.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
             self.web.load(QUrl.fromLocalFile(str(VIEWER_HTML)))
-            scene_layout.addWidget(self.web, 1)
+            rl.addWidget(self.web, 1)
         else:
             self.web = None
-            fallback = QLabel("3D VIEW REQUIRES PySide6 QtWebEngine AND hud/three/video_to_3d.html")
+            fallback = QLabel("3D VIEW REQUIRES PySide6 QtWebEngine.")
             fallback.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            fallback.setStyleSheet("color:#f1c76b;background:#071018;padding:24px;")
-            scene_layout.addWidget(fallback, 1)
-
-        splitter.addWidget(self.camera_panel)
-        splitter.addWidget(self.scene_panel)
+            rl.addWidget(fallback, 1)
+        splitter.addWidget(left)
+        splitter.addWidget(right)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 1)
         root.addWidget(splitter, 1)
 
         metrics = QHBoxLayout()
-        self.depth_rate = self._metric("DEPTH INFERENCE", "--")
-        self.point_count = self._metric("3D POINTS", "0")
-        self.compute_device = self._metric("COMPUTE DEVICE", "PENDING")
-        self.depth_latency = self._metric("DEPTH LATENCY", "--")
-        for widget in (self.depth_rate, self.point_count, self.compute_device, self.depth_latency):
+        self.depth_rate = self._metric("RECONSTRUCTION", "--")
+        self.vehicle_count = self._metric("3D VEHICLES", "0")
+        self.device_metric = self._metric("COMPUTE", "PENDING")
+        self.pose_metric = self._metric("CAMERA MOTION", "RELATIVE")
+        for widget in (self.depth_rate, self.vehicle_count, self.device_metric, self.pose_metric):
             metrics.addWidget(widget)
         root.addLayout(metrics)
 
@@ -272,15 +396,21 @@ class VideoTo3DPage(QWidget):
         label.setObjectName("Eyebrow")
         return label
 
+    def _spin(self, minimum, maximum, value, decimals):
+        box = QDoubleSpinBox()
+        box.setRange(minimum, maximum)
+        box.setValue(value)
+        box.setDecimals(decimals)
+        return box
+
     def _metric(self, title, value):
         frame = QFrame()
         frame.setObjectName("Panel")
         layout = QVBoxLayout(frame)
-        layout.setContentsMargins(10, 7, 10, 7)
-        label = self._eyebrow(title)
+        layout.setContentsMargins(9, 6, 9, 6)
+        layout.addWidget(self._eyebrow(title))
         value_label = QLabel(value)
         value_label.setObjectName("Value")
-        layout.addWidget(label)
         layout.addWidget(value_label)
         frame.value_label = value_label
         return frame
@@ -291,9 +421,21 @@ class VideoTo3DPage(QWidget):
             "Video files (*.mp4 *.avi *.mov *.mkv *.m4v);;All files (*)"
         )
         if path:
-            self.source_label.setText(Path(path).name)
             self.source_path = path
+            self.source_label.setText(Path(path).name)
             self.status.setText("VIDEO SOURCE SELECTED")
+
+    def apply_calibration(self):
+        self.calibrated = True
+        self.status.setText("CAMERA PARAMETERS APPLIED / METRIC SCALE STILL REFERENCE-DEPENDENT")
+
+    def _calibration(self):
+        return {
+            "focal_px": self.focal.value(),
+            "camera_height": self.camera_height.value(),
+            "reference_distance": self.reference_distance.value(),
+            "calibrated": self.calibrated,
+        }
 
     def start_pipeline(self):
         source = getattr(self, "source_path", None)
@@ -301,56 +443,65 @@ class VideoTo3DPage(QWidget):
             self.status.setText("SELECT A VIDEO SOURCE FIRST")
             return
         self.stop_pipeline()
-        self.mailbox = FrameMailbox()
-        self.capture_worker = VideoSourceWorker(source, self.mailbox, self)
-        self.depth_worker = MonocularDepthWorker(self.mailbox, self)
+        self.mailbox = LatestFrame()
+        self.capture_worker = CaptureWorker(source, self.mailbox, self)
+        self.reconstruction_worker = ReconstructionWorker(
+            self.mailbox, self._calibration(), self
+        )
         self.capture_worker.status.connect(self.status.setText)
         self.capture_worker.failed.connect(self.status.setText)
-        self.depth_worker.status.connect(self.status.setText)
-        self.depth_worker.failed.connect(self.status.setText)
-        self.depth_worker.depth_ready.connect(self.on_depth_ready)
+        self.reconstruction_worker.status.connect(self.status.setText)
+        self.reconstruction_worker.failed.connect(self.status.setText)
+        self.reconstruction_worker.device_ready.connect(self.device_metric.value_label.setText)
+        self.reconstruction_worker.frame_ready.connect(self.on_reconstruction)
         self.capture_worker.start()
-        self.depth_worker.start()
+        self.reconstruction_worker.start()
         self.start_button.setEnabled(False)
         self.stop_button.setEnabled(True)
-        self.status.setText("STARTING VIDEO + MONOCULAR DEPTH PIPELINE")
+        self.status.setText("STARTING DEPTH / DETECTION / VISUAL ODOMETRY")
 
     def stop_pipeline(self):
-        for worker in (self.capture_worker, self.depth_worker):
+        for worker in (self.capture_worker, self.reconstruction_worker):
             if worker and worker.isRunning():
                 worker.stop()
         self.capture_worker = None
-        self.depth_worker = None
+        self.reconstruction_worker = None
         self.start_button.setEnabled(True)
         self.stop_button.setEnabled(False)
 
     def update_preview(self):
         if not self.capture_worker or not self.capture_worker.isRunning():
             return
-        frame, _ = self.mailbox.latest()
+        frame, sequence = self.mailbox.latest(self.last_preview_sequence)
         if frame is None:
             return
-        self.latest_frame = frame
-        import cv2
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        h, w = rgb.shape[:2]
-        image = QImage(rgb.data, w, h, w * 3, QImage.Format.Format_RGB888).copy()
-        pixmap = QPixmap.fromImage(image)
-        self.video_view.setPixmap(pixmap.scaled(
-            self.video_view.size(), Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation
-        ))
+        self.last_preview_sequence = sequence
+        try:
+            import cv2
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            h, w = rgb.shape[:2]
+            image = QImage(rgb.data, w, h, w * 3, QImage.Format.Format_RGB888).copy()
+            pixmap = QPixmap.fromImage(image)
+            self.video_view.setPixmap(pixmap.scaled(
+                self.video_view.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            ))
+        except Exception:
+            pass
 
-    def on_depth_ready(self, depth, color, width, height, elapsed):
+    def on_reconstruction(self, payload, frame, elapsed):
+        self.vehicle_count.value_label.setText(str(len(payload.get("vehicles", []))))
+        self.depth_rate.value_label.setText(f"{1.0 / max(elapsed, 1e-3):.1f} FPS  /  {elapsed * 1000:.0f} ms")
+        pose = payload.get("cameraPose", {})
+        self.pose_metric.value_label.setText(
+            f"REL {pose.get('x', 0):+.2f}, {pose.get('z', 0):+.2f}"
+        )
         if self.web is not None:
-            depth_values = ",".join(f"{float(v):.4f}" for v in depth.reshape(-1))
-            color_values = ",".join(str(int(v)) for v in color.reshape(-1))
-            script = f"window.setDepthFrame([{depth_values}],[{color_values}],{width},{height});"
+            # The scene updates at inference rate; no frame backlog is queued.
+            script = "window.updateReconstruction(" + json.dumps(payload, separators=(",", ":")) + ");"
             self.web.page().runJavaScript(script)
-        self.point_count.value_label.setText(f"{width * height:,}")
-        self.depth_latency.value_label.setText(f"{elapsed * 1000:.0f} ms")
-        self.depth_rate.value_label.setText(f"{1.0 / max(elapsed, 1e-3):.1f} FPS")
 
     def closeEvent(self, event):
+        self.preview_timer.stop()
         self.stop_pipeline()
         super().closeEvent(event)
