@@ -780,6 +780,17 @@ class VehicleInferenceWorker(QThread):
         self.status.emit("AI INFERENCE STOPPED")
 
 
+class ClickableVideoLabel(QLabel):
+    """Video surface that reports clicks in widget coordinates."""
+
+    clicked = Signal(int, int)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit(int(event.position().x()), int(event.position().y()))
+        super().mousePressEvent(event)
+
+
 class VehicleSurveillancePage(QWidget):
     """Video-first vehicle and pedestrian surveillance console."""
 
@@ -792,6 +803,10 @@ class VehicleSurveillancePage(QWidget):
         self.latest_detections = []
         self.last_render_sequence = 0
         self.latest_plate = ""
+        self.selected_track_id = None
+        self.selected_track_last_seen = False
+        self._last_frame_width = 0
+        self._last_frame_height = 0
         self.setObjectName("VehicleSurveillancePage")
         self.setStyleSheet("""
             QWidget#VehicleSurveillancePage { background:#050d16; color:#dcecf3; }
@@ -884,9 +899,11 @@ class VehicleSurveillancePage(QWidget):
         root.addLayout(body, 1)
         center = QVBoxLayout()
         center.addWidget(self._kicker("01  /  LIVE ENTRY CAMERA"))
-        self.video = QLabel(
+        self.video = ClickableVideoLabel(
             "SELECT AN ENTRY VIDEO TO INITIALIZE THE SURVEILLANCE PIPELINE"
         )
+        self.video.clicked.connect(self.select_vehicle_at)
+        self.video.setCursor(Qt.CursorShape.CrossCursor)
         self.video.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.video.setMinimumSize(640, 430)
         self.video.setStyleSheet(
@@ -1138,6 +1155,8 @@ class VehicleSurveillancePage(QWidget):
 
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             height, width = rgb.shape[:2]
+            self._last_frame_width = width
+            self._last_frame_height = height
             image = QImage(
                 rgb.data, width, height, width * 3, QImage.Format.Format_RGB888
             ).copy()
@@ -1148,7 +1167,15 @@ class VehicleSurveillancePage(QWidget):
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
             hud_scale = max(0.85, min(1.8, width / 1280.0))
 
-            for det in self.latest_detections:
+            visible_detections = self.latest_detections
+            if self.selected_track_id is not None:
+                visible_detections = [
+                    det for det in self.latest_detections
+                    if det.get("track") == self.selected_track_id
+                ]
+                self.selected_track_last_seen = bool(visible_detections)
+
+            for det in visible_detections:
                 x1, y1, x2, y2 = [int(v) for v in det["bbox"]]
                 box_w, box_h = max(1, x2 - x1), max(1, y2 - y1)
                 if box_w < 2 or box_h < 2:
@@ -1291,11 +1318,16 @@ class VehicleSurveillancePage(QWidget):
                 )
 
                 painter.setFont(meta_font)
-                painter.setPen(QColor(166, 204, 218))
+                is_selected = self.selected_track_id == track_id
+                painter.setPen(QColor(255, 105, 105) if is_selected else QColor(166, 204, 218))
+                target_caption = (
+                    f"SELECTED TARGET  /  T{track_id:03d}"
+                    if is_selected else f"TARGET  /  T{track_id:03d}"
+                )
                 painter.drawText(
                     tag_x + int(12 * hud_scale),
                     tag_y + int(17 * hud_scale),
-                    f"TARGET  /  T{track_id:03d}",
+                    target_caption,
                 )
                 painter.setFont(title_font)
                 painter.setPen(QColor(255, 255, 255))
@@ -1394,8 +1426,62 @@ class VehicleSurveillancePage(QWidget):
         except Exception:
             return
 
+    def select_vehicle_at(self, widget_x, widget_y):
+        """Lock the vehicle whose displayed bounding rectangle was clicked."""
+        pixmap = self.video.pixmap()
+        if pixmap is None or pixmap.isNull():
+            return
+
+        # QLabel centers the KeepAspectRatio-scaled pixmap in its contents.
+        offset_x = (self.video.width() - pixmap.width()) / 2.0
+        offset_y = (self.video.height() - pixmap.height()) / 2.0
+        image_x = widget_x - offset_x
+        image_y = widget_y - offset_y
+        if not (0 <= image_x < pixmap.width() and 0 <= image_y < pixmap.height()):
+            return
+
+        frame_width = self._last_frame_width or pixmap.width()
+        frame_height = self._last_frame_height or pixmap.height()
+        source_x = image_x * frame_width / max(1, pixmap.width())
+        source_y = image_y * frame_height / max(1, pixmap.height())
+
+        candidates = []
+        for det in self.latest_detections:
+            if det.get("type") not in VEHICLE_CLASSES:
+                continue
+            x1, y1, x2, y2 = det["bbox"]
+            if x1 <= source_x <= x2 and y1 <= source_y <= y2:
+                area = max(1, (x2 - x1) * (y2 - y1))
+                candidates.append((area, det))
+
+        if not candidates:
+            self.selected_track_id = None
+            self.selected_track_last_seen = False
+            self.video_state.setText(
+                "TARGET DESELECTED  /  CLICK A VEHICLE FRAME TO LOCK TRACK"
+            )
+            self.render_latest_frame()
+            return
+
+        _, selected = min(candidates, key=lambda item: item[0])
+        self.selected_track_id = selected["track"]
+        self.selected_track_last_seen = True
+        plate = selected.get("plate") or "PLATE PENDING"
+        self.video_state.setText(
+            f"TARGET LOCKED  /  T{self.selected_track_id:03d}  /  {plate}  /  ONLY SELECTED VEHICLE DISPLAYED"
+        )
+        self.render_latest_frame()
+
     def on_detections(self, detections, fps):
         self.latest_detections = detections
+        if self.selected_track_id is not None:
+            self.selected_track_last_seen = any(
+                d.get("track") == self.selected_track_id for d in detections
+            )
+            if not self.selected_track_last_seen:
+                self.video_state.setText(
+                    f"TARGET LOST  /  T{self.selected_track_id:03d}  /  WAITING FOR REACQUISITION"
+                )
         vehicles = sum(1 for d in detections if d["type"] in VEHICLE_CLASSES)
         people = sum(1 for d in detections if d["type"] == "person")
         self.person_count.value_label.setText(f"{people:02d}")
