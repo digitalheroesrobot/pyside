@@ -188,8 +188,14 @@ class VehicleCaptureWorker(QThread):
                 "OpenCV is required. Install requirements-vehicle-vision.txt."
             )
             return
-        is_stream = str(self.source).lower().startswith(("rtsp://", "rtsps://", "http://", "https://"))
-        self.status.emit("CONNECTING TO IP CAMERA..." if is_stream else "OPENING VIDEO FILE...")
+        is_stream = (
+            str(self.source)
+            .lower()
+            .startswith(("rtsp://", "rtsps://", "http://", "https://"))
+        )
+        self.status.emit(
+            "CONNECTING TO IP CAMERA..." if is_stream else "OPENING VIDEO FILE..."
+        )
         capture = None
 
         def open_capture():
@@ -201,9 +207,7 @@ class VehicleCaptureWorker(QThread):
                         timeout_params.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 8000])
                     if hasattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC"):
                         timeout_params.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, 5000])
-                    cap = cv2.VideoCapture(
-                        self.source, cv2.CAP_FFMPEG, timeout_params
-                    )
+                    cap = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG, timeout_params)
                 except (TypeError, cv2.error):
                     try:
                         cap = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG)
@@ -217,11 +221,19 @@ class VehicleCaptureWorker(QThread):
             capture.release()
             with self.buffer.lock:
                 self.buffer.ended = True
-            self.failed.emit("Could not connect to the selected video source. Check the URL, network, credentials and camera stream path.")
+            self.failed.emit(
+                "Could not connect to the selected video source. Check the URL, network, credentials and camera stream path."
+            )
             return
         fps = capture.get(cv2.CAP_PROP_FPS)
         frame_interval = 1.0 / min(60.0, max(10.0, fps if fps and fps > 1 else 25.0))
-        self.status.emit(("IP CAMERA CONNECTED / WAITING FOR AI" if is_stream else "VIDEO READY / WAITING FOR VEHICLE MODEL"))
+        self.status.emit(
+            (
+                "IP CAMERA CONNECTED / WAITING FOR AI"
+                if is_stream
+                else "VIDEO READY / WAITING FOR VEHICLE MODEL"
+            )
+        )
         while self._running:
             with self.buffer.lock:
                 ai_ready = self.buffer.ai_ready
@@ -262,7 +274,9 @@ class VehicleCaptureWorker(QThread):
                             continue
                         with self.buffer.lock:
                             self.buffer.ended = True
-                        self.failed.emit("IP camera stream was lost. Reconnection failed after 5 attempts.")
+                        self.failed.emit(
+                            "IP camera stream was lost. Reconnection failed after 5 attempts."
+                        )
                         break
                     with self.buffer.lock:
                         self.buffer.ended = True
@@ -648,7 +662,9 @@ class VehicleSurveillancePage(QWidget):
         camera_layout.setContentsMargins(10, 7, 10, 7)
         camera_layout.addWidget(self._kicker("IP CAMERA URL"))
         self.camera_url_input = QLineEdit()
-        self.camera_url_input.setPlaceholderText("rtsp://user:password@camera-ip:554/stream  |  http(s)://...")
+        self.camera_url_input.setPlaceholderText(
+            "rtsp://user:password@camera-ip:554/stream  |  http(s)://..."
+        )
         self.camera_url_input.setClearButtonEnabled(True)
         camera_layout.addWidget(self.camera_url_input, 1)
         self.connect_camera_button = QPushButton("CONNECT IP CAMERA")
@@ -837,10 +853,12 @@ class VehicleSurveillancePage(QWidget):
         url = self.camera_url_input.text().strip()
         try:
             parsed = urlsplit(url)
-            valid_url = (
-                parsed.scheme.lower() in {"rtsp", "rtsps", "http", "https"}
-                and bool(parsed.hostname)
-            )
+            valid_url = parsed.scheme.lower() in {
+                "rtsp",
+                "rtsps",
+                "http",
+                "https",
+            } and bool(parsed.hostname)
             port = parsed.port
         except ValueError:
             valid_url = False
@@ -893,7 +911,13 @@ class VehicleSurveillancePage(QWidget):
         self.open_button.setEnabled(False)
         self.play_button.setEnabled(False)
         self.pause_button.setEnabled(True)
-        self.system_status.setText("IP CAMERA + AI STARTING" if str(self.source).lower().startswith(("rtsp://", "rtsps://", "http://", "https://")) else "VIDEO + AI STARTING")
+        self.system_status.setText(
+            "IP CAMERA + AI STARTING"
+            if str(self.source)
+            .lower()
+            .startswith(("rtsp://", "rtsps://", "http://", "https://"))
+            else "VIDEO + AI STARTING"
+        )
         self.render_timer.start()
         self.capture_worker.start()
         self.inference_worker.start()
