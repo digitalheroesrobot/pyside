@@ -376,6 +376,7 @@ class VehicleInferenceWorker(QThread):
                 # any unsupported GPU/runtime falls back to native CUDA FP16.
                 try:
                     import tensorrt  # noqa: F401
+
                     engine_path = os.path.splitext("yolov8n.pt")[0] + ".engine"
                     if not os.path.exists(engine_path):
                         self.status.emit("BUILDING TENSORRT ENGINE / FIRST RUN")
@@ -462,7 +463,11 @@ class VehicleInferenceWorker(QThread):
                 try:
                     plate_results = [None] * len(jobs)
                     try:
-                        with torch.inference_mode() if torch is not None else _null_context():
+                        with (
+                            torch.inference_mode()
+                            if torch is not None
+                            else _null_context()
+                        ):
                             plate_results = plate_detector.predict(
                                 [job[1] for job in jobs],
                                 imgsz=320,
@@ -476,7 +481,14 @@ class VehicleInferenceWorker(QThread):
                     except Exception:
                         plate_results = [None] * len(jobs)
 
-                    for (track_id, crop, origin_x, origin_y, frame_w, frame_h), pr in zip(jobs, plate_results):
+                    for (
+                        track_id,
+                        crop,
+                        origin_x,
+                        origin_y,
+                        frame_w,
+                        frame_h,
+                    ), pr in zip(jobs, plate_results):
                         try:
                             plate_crop = crop
                             plate_box = None
@@ -484,14 +496,19 @@ class VehicleInferenceWorker(QThread):
                                 if len(pr.boxes) == 0:
                                     continue
                                 pb = max(pr.boxes, key=lambda box: float(box.conf[0]))
-                                px1, py1, px2, py2 = [int(v) for v in pb.xyxy[0].tolist()]
+                                px1, py1, px2, py2 = [
+                                    int(v) for v in pb.xyxy[0].tolist()
+                                ]
                                 plate_box = (
                                     max(0, origin_x + px1),
                                     max(0, origin_y + py1),
                                     min(frame_w, origin_x + px2),
                                     min(frame_h, origin_y + py2),
                                 )
-                                plate_crop = crop[max(0, py1):min(crop.shape[0], py2), max(0, px1):min(crop.shape[1], px2)]
+                                plate_crop = crop[
+                                    max(0, py1) : min(crop.shape[0], py2),
+                                    max(0, px1) : min(crop.shape[1], px2),
+                                ]
                                 if plate_crop.size == 0:
                                     continue
                             ph, pw = plate_crop.shape[:2]
@@ -514,7 +531,8 @@ class VehicleInferenceWorker(QThread):
                             ranked = [
                                 (float(score), normalize_plate(txt))
                                 for _, txt, score in candidates
-                                if 4 <= len(normalize_plate(txt)) <= 10 and float(score) >= 0.30
+                                if 4 <= len(normalize_plate(txt)) <= 10
+                                and float(score) >= 0.30
                             ]
                             if ranked:
                                 with anpr_result_lock:
@@ -651,7 +669,11 @@ class VehicleInferenceWorker(QThread):
             scan_now = time.perf_counter()
             plate_jobs = []
             with anpr_lock:
-                anpr_ready = anpr["ready"] and anpr["plate_model"] is not None and anpr["reader"] is not None
+                anpr_ready = (
+                    anpr["ready"]
+                    and anpr["plate_model"] is not None
+                    and anpr["reader"] is not None
+                )
             if anpr_ready:
                 for det in detections:
                     if det["type"] not in VEHICLE_CLASSES or det.get("plate"):
@@ -661,9 +683,13 @@ class VehicleInferenceWorker(QThread):
                         continue
                     last_plate_scan[track_id] = scan_now
                     x1, y1, x2, y2 = det["bbox"]
-                    crop = frame[max(0, y1):min(height, y2), max(0, x1):min(width, x2)]
+                    crop = frame[
+                        max(0, y1) : min(height, y2), max(0, x1) : min(width, x2)
+                    ]
                     if crop.size:
-                        plate_jobs.append((track_id, crop.copy(), x1, y1, width, height))
+                        plate_jobs.append(
+                            (track_id, crop.copy(), x1, y1, width, height)
+                        )
                 if plate_jobs:
                     try:
                         anpr_jobs.put_nowait(plate_jobs[:8])
