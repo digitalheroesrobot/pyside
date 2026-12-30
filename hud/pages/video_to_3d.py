@@ -100,7 +100,8 @@ class MonocularDepthWorker(QThread):
 
     def stop(self):
         self._running = False
-        self.wait(4000)
+        # MiDaS may still be downloading/loading weights on first launch.
+        self.wait(30000)
 
     def run(self):
         try:
