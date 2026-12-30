@@ -6,6 +6,7 @@ import re
 import sqlite3
 import time
 import threading
+import queue
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import Qt, QThread, Signal, QTimer
@@ -343,7 +344,7 @@ class VehicleInferenceWorker(QThread):
             )
             return
 
-        # Limit CPU thread fan-out so inference does not starve video decoding/UI.
+        # Keep CPU work bounded and enable fast NVIDIA math where supported.
         try:
             cv2.setNumThreads(1)
             import torch
@@ -353,6 +354,12 @@ class VehicleInferenceWorker(QThread):
             device = 0 if use_cuda else "cpu"
             if use_cuda:
                 torch.backends.cudnn.benchmark = True
+                torch.backends.cudnn.allow_tf32 = True
+                torch.backends.cuda.matmul.allow_tf32 = True
+                try:
+                    torch.set_float32_matmul_precision("high")
+                except Exception:
+                    pass
         except Exception:
             torch = None
             use_cuda = False
@@ -363,6 +370,31 @@ class VehicleInferenceWorker(QThread):
         )
         try:
             model = YOLO("yolov8n.pt")
+            if use_cuda:
+                # Prefer a cached TensorRT engine for maximum NVIDIA throughput.
+                # Engine export is attempted only when TensorRT is installed;
+                # any unsupported GPU/runtime falls back to native CUDA FP16.
+                try:
+                    import tensorrt  # noqa: F401
+                    engine_path = os.path.splitext("yolov8n.pt")[0] + ".engine"
+                    if not os.path.exists(engine_path):
+                        self.status.emit("BUILDING TENSORRT ENGINE / FIRST RUN")
+                        model.export(
+                            format="engine",
+                            imgsz=416,
+                            half=True,
+                            dynamic=False,
+                            batch=1,
+                            workspace=2,
+                            device=0,
+                        )
+                    if os.path.exists(engine_path):
+                        model = YOLO(engine_path)
+                        self.status.emit("TENSORRT ENGINE ACTIVE")
+                except Exception as trt_exc:
+                    self.status.emit(f"TENSORRT UNAVAILABLE / CUDA FP16: {trt_exc}")
+            else:
+                self.status.emit("CPU MODE / TENSORRT NOT AVAILABLE")
         except Exception as exc:
             with self.buffer.lock:
                 self.buffer.ai_ready = True
@@ -378,6 +410,17 @@ class VehicleInferenceWorker(QThread):
         # immediately after the primary detector is ready.
         anpr = {"plate_model": None, "reader": None, "ready": False}
         anpr_lock = threading.Lock()
+        anpr_jobs = queue.Queue(maxsize=1)
+        anpr_results = {}
+        anpr_result_lock = threading.Lock()
+        registered_cache = {}
+
+        def is_registered_cached(plate):
+            if not plate:
+                return False
+            if plate not in registered_cache:
+                registered_cache[plate] = self.store.is_registered(plate)
+            return registered_cache[plate]
 
         def load_anpr():
             plate_detector = None
@@ -407,6 +450,80 @@ class VehicleInferenceWorker(QThread):
                 anpr["reader"] = ocr_reader
                 anpr["ready"] = True
 
+            # ANPR runs on its own bounded worker. It can never stall the
+            # primary vehicle detector; stale OCR jobs are dropped, not queued.
+            if plate_detector is None or ocr_reader is None:
+                return
+            while self._running:
+                try:
+                    jobs = anpr_jobs.get(timeout=0.1)
+                except queue.Empty:
+                    continue
+                try:
+                    plate_results = [None] * len(jobs)
+                    try:
+                        with torch.inference_mode() if torch is not None else _null_context():
+                            plate_results = plate_detector.predict(
+                                [job[1] for job in jobs],
+                                imgsz=320,
+                                conf=0.25,
+                                batch=min(8, len(jobs)),
+                                max_det=4,
+                                half=use_cuda,
+                                verbose=False,
+                                device=device,
+                            )
+                    except Exception:
+                        plate_results = [None] * len(jobs)
+
+                    for (track_id, crop, origin_x, origin_y, frame_w, frame_h), pr in zip(jobs, plate_results):
+                        try:
+                            plate_crop = crop
+                            plate_box = None
+                            if pr is not None:
+                                if len(pr.boxes) == 0:
+                                    continue
+                                pb = max(pr.boxes, key=lambda box: float(box.conf[0]))
+                                px1, py1, px2, py2 = [int(v) for v in pb.xyxy[0].tolist()]
+                                plate_box = (
+                                    max(0, origin_x + px1),
+                                    max(0, origin_y + py1),
+                                    min(frame_w, origin_x + px2),
+                                    min(frame_h, origin_y + py2),
+                                )
+                                plate_crop = crop[max(0, py1):min(crop.shape[0], py2), max(0, px1):min(crop.shape[1], px2)]
+                                if plate_crop.size == 0:
+                                    continue
+                            ph, pw = plate_crop.shape[:2]
+                            if pw < 320:
+                                factor = 320 / max(1, pw)
+                                plate_crop = cv2.resize(
+                                    plate_crop,
+                                    (320, max(32, int(ph * factor))),
+                                    interpolation=cv2.INTER_LINEAR,
+                                )
+                            candidates = ocr_reader.readtext(
+                                plate_crop,
+                                detail=1,
+                                paragraph=False,
+                                decoder="greedy",
+                                batch_size=1,
+                                workers=0,
+                                allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+                            )
+                            ranked = [
+                                (float(score), normalize_plate(txt))
+                                for _, txt, score in candidates
+                                if 4 <= len(normalize_plate(txt)) <= 10 and float(score) >= 0.30
+                            ]
+                            if ranked:
+                                with anpr_result_lock:
+                                    anpr_results[track_id] = (max(ranked)[1], plate_box)
+                        except Exception:
+                            continue
+                finally:
+                    anpr_jobs.task_done()
+
         anpr_thread = threading.Thread(target=load_anpr, daemon=True)
         anpr_thread.start()
 
@@ -427,20 +544,23 @@ class VehicleInferenceWorker(QThread):
                 continue
             last_sequence = sequence
             inference_count += 1
-            # The single-frame mailbox already drops stale frames. Process every
-            # newest available frame instead of discarding another 50% here.
+            # The mailbox drops stale frames. Keep detector input compact and
+            # bound post-processing to the classes and object count we need.
             height, width = frame.shape[:2]
             try:
                 with torch.inference_mode() if torch is not None else _null_context():
                     result = model.predict(
                         frame,
-                        imgsz=416,
+                        imgsz=384,
                         conf=0.35,
                         classes=[0, 2, 3, 5, 7],
-                        max_det=60,
+                        max_det=40,
                         half=use_cuda,
                         verbose=False,
                         device=device,
+                        augment=False,
+                        agnostic_nms=False,
+                        retina_masks=False,
                     )[0]
             except Exception as exc:
                 self.failed.emit(f"Object detection failed: {exc}")
@@ -498,11 +618,7 @@ class VehicleInferenceWorker(QThread):
                     history.append(center)
                 history = history[-18:]
                 det["trail"] = history
-                det["registered"] = (
-                    self.store.is_registered(det.get("plate", ""))
-                    if det.get("plate")
-                    else False
-                )
+                det["registered"] = is_registered_cached(det.get("plate", ""))
                 tracks[best_id] = {
                     "bbox": det["bbox"],
                     "type": det["type"],
@@ -521,99 +637,38 @@ class VehicleInferenceWorker(QThread):
                 if track.get("plate_bbox") is not None:
                     det["plate_bbox"] = track["plate_bbox"]
 
-            # Scan each unrecognized vehicle periodically, not all vehicles on a
-            # fixed global frame counter. Batch plate detection to reduce model calls.
+            # Apply completed OCR results without waiting for ANPR.
+            with anpr_result_lock:
+                completed_plates = dict(anpr_results)
+                anpr_results.clear()
+            for det in detections:
+                result = completed_plates.get(det["track"])
+                if result:
+                    det["plate"], det["plate_bbox"] = result
+
+            # Queue only fresh vehicle crops. A full one-slot queue means the
+            # ANPR worker is busy, so skip this scan rather than delaying tracking.
             scan_now = time.perf_counter()
             plate_jobs = []
             with anpr_lock:
-                plate_model = anpr["plate_model"]
-                reader = anpr["reader"]
-            if reader is not None:
+                anpr_ready = anpr["ready"] and anpr["plate_model"] is not None and anpr["reader"] is not None
+            if anpr_ready:
                 for det in detections:
                     if det["type"] not in VEHICLE_CLASSES or det.get("plate"):
                         continue
                     track_id = det["track"]
-                    if scan_now - last_plate_scan.get(track_id, 0.0) < 0.9:
+                    if scan_now - last_plate_scan.get(track_id, 0.0) < 1.5:
                         continue
                     last_plate_scan[track_id] = scan_now
                     x1, y1, x2, y2 = det["bbox"]
-                    crop = frame[
-                        max(0, y1) : min(height, y2), max(0, x1) : min(width, x2)
-                    ]
+                    crop = frame[max(0, y1):min(height, y2), max(0, x1):min(width, x2)]
                     if crop.size:
-                        plate_jobs.append((det, crop, x1, y1))
-
-            if plate_jobs:
-                plate_results = [None] * len(plate_jobs)
-                if plate_model is not None:
+                        plate_jobs.append((track_id, crop.copy(), x1, y1, width, height))
+                if plate_jobs:
                     try:
-                        with (
-                            torch.inference_mode()
-                            if torch is not None
-                            else _null_context()
-                        ):
-                            plate_results = plate_model.predict(
-                                [job[1] for job in plate_jobs],
-                                imgsz=320,
-                                conf=0.25,
-                                batch=min(8, len(plate_jobs)),
-                                max_det=8,
-                                half=use_cuda,
-                                verbose=False,
-                                device=device,
-                            )
-                    except Exception:
-                        plate_results = [None] * len(plate_jobs)
-
-                for (det, crop, x1, y1), pr in zip(plate_jobs, plate_results):
-                    try:
-                        plate_crop = crop
-                        plate_box_coords = None
-                        if pr is not None:
-                            if len(pr.boxes) == 0:
-                                continue
-                            pb = max(pr.boxes, key=lambda box: float(box.conf[0]))
-                            px1, py1, px2, py2 = [int(v) for v in pb.xyxy[0].tolist()]
-                            plate_box_coords = (
-                                max(0, x1 + px1),
-                                max(0, y1 + py1),
-                                min(width, x1 + px2),
-                                min(height, y1 + py2),
-                            )
-                            plate_crop = crop[
-                                max(0, py1) : min(crop.shape[0], py2),
-                                max(0, px1) : min(crop.shape[1], px2),
-                            ]
-                            if plate_crop.size == 0:
-                                continue
-                        ph, pw = plate_crop.shape[:2]
-                        if pw < 320:
-                            factor = 320 / max(1, pw)
-                            plate_crop = cv2.resize(
-                                plate_crop,
-                                (320, max(32, int(ph * factor))),
-                                interpolation=cv2.INTER_LINEAR,
-                            )
-                        candidates = reader.readtext(
-                            plate_crop,
-                            detail=1,
-                            paragraph=False,
-                            decoder="greedy",
-                            batch_size=1,
-                            workers=0,
-                            allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
-                        )
-                        ranked = [
-                            (float(score), normalize_plate(txt))
-                            for _, txt, score in candidates
-                            if 4 <= len(normalize_plate(txt)) <= 10
-                            and float(score) >= 0.30
-                        ]
-                        if ranked:
-                            det["plate"] = max(ranked)[1]
-                            det["plate_bbox"] = plate_box_coords
-                    except Exception:
-                        continue
+                        anpr_jobs.put_nowait(plate_jobs[:8])
+                    except queue.Full:
+                        pass
 
             # Keep the last recognized plate box attached to its vehicle track
             # between OCR passes so the plate HUD does not blink on/off.
@@ -627,11 +682,7 @@ class VehicleInferenceWorker(QThread):
                     det["plate"] = track["plate"]
                 if det.get("plate_bbox") is None:
                     det["plate_bbox"] = track.get("plate_bbox")
-                det["registered"] = (
-                    self.store.is_registered(det.get("plate", ""))
-                    if det.get("plate")
-                    else False
-                )
+                det["registered"] = is_registered_cached(det.get("plate", ""))
 
             for det in detections:
                 if det["type"] not in VEHICLE_CLASSES:
