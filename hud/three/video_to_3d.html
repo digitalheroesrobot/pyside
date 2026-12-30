@@ -23,7 +23,7 @@ import { GLTFLoader } from './loaders/GLTFLoader.js';
 const stage=document.getElementById('stage'),scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(55,1,.01,500);
 const renderer=new THREE.WebGLRenderer({antialias:false,alpha:true,powerPreference:'low-power'});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.0));stage.insertBefore(renderer.domElement,stage.firstChild);
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.0));renderer.outputColorSpace=THREE.SRGBColorSpace;stage.insertBefore(renderer.domElement,stage.firstChild);
 scene.add(new THREE.HemisphereLight(0xc9efff,0x17242a,2.0));
 const keyLight=new THREE.DirectionalLight(0xffffff,2.8);keyLight.position.set(4,8,5);scene.add(keyLight);
 const fillLight=new THREE.DirectionalLight(0x8bd9e8,1.1);fillLight.position.set(-5,3,-4);scene.add(fillLight);
@@ -76,6 +76,7 @@ function updateVehicleModel(v){
  const root=vehicleModels.get(Number(v.id));
  if(!root)return;
  root.visible=true;
+ root.position.set(0,0,0);root.rotation.set(0,0,0);root.scale.setScalar(1);root.updateMatrixWorld(true);
  const sourceBox=new THREE.Box3().setFromObject(root);
  const sourceSize=sourceBox.getSize(new THREE.Vector3());
  const sourceCenter=sourceBox.getCenter(new THREE.Vector3());
