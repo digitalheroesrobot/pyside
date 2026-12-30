@@ -1253,7 +1253,10 @@ class VehicleSurveillancePage(QWidget):
                     fm.horizontalAdvance(identity) + int(28 * hud_scale),
                     fm.horizontalAdvance(state) + int(28 * hud_scale),
                 )
-                tag_w = min(tag_w, max(int(190 * hud_scale), min(int(340 * hud_scale), width - 8)))
+                tag_w = min(
+                    tag_w,
+                    max(int(190 * hud_scale), min(int(340 * hud_scale), width - 8)),
+                )
                 tag_h = int(76 * hud_scale)
                 tag_x = max(4, min(x1, width - tag_w - 4))
                 tag_y = y1 - tag_h - int(10 * hud_scale)
@@ -1264,23 +1267,54 @@ class VehicleSurveillancePage(QWidget):
                 # Opaque dark plate with a bright edge prevents video detail
                 # from bleeding through the text glyphs.
                 painter.fillRect(tag_x, tag_y, tag_w, tag_h, QColor(1, 9, 16, 248))
-                painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 150), 1.2 * hud_scale))
+                painter.setPen(
+                    QPen(
+                        QColor(color.red(), color.green(), color.blue(), 150),
+                        1.2 * hud_scale,
+                    )
+                )
                 painter.drawRect(tag_x, tag_y, tag_w, tag_h)
                 painter.setPen(QPen(color, 3.0 * hud_scale))
                 painter.drawLine(tag_x, tag_y, tag_x + int(30 * hud_scale), tag_y)
                 painter.drawLine(tag_x, tag_y, tag_x, tag_y + int(20 * hud_scale))
-                painter.drawLine(tag_x + tag_w - int(30 * hud_scale), tag_y + tag_h, tag_x + tag_w, tag_y + tag_h)
-                painter.drawLine(tag_x + tag_w, tag_y + tag_h - int(20 * hud_scale), tag_x + tag_w, tag_y + tag_h)
+                painter.drawLine(
+                    tag_x + tag_w - int(30 * hud_scale),
+                    tag_y + tag_h,
+                    tag_x + tag_w,
+                    tag_y + tag_h,
+                )
+                painter.drawLine(
+                    tag_x + tag_w,
+                    tag_y + tag_h - int(20 * hud_scale),
+                    tag_x + tag_w,
+                    tag_y + tag_h,
+                )
 
                 painter.setFont(meta_font)
                 painter.setPen(QColor(166, 204, 218))
-                painter.drawText(tag_x + int(12 * hud_scale), tag_y + int(17 * hud_scale), f"TARGET  /  T{track_id:03d}")
+                painter.drawText(
+                    tag_x + int(12 * hud_scale),
+                    tag_y + int(17 * hud_scale),
+                    f"TARGET  /  T{track_id:03d}",
+                )
                 painter.setFont(title_font)
                 painter.setPen(QColor(255, 255, 255))
-                painter.drawText(tag_x + int(12 * hud_scale), tag_y + int(40 * hud_scale), identity[:22])
+                painter.drawText(
+                    tag_x + int(12 * hud_scale),
+                    tag_y + int(40 * hud_scale),
+                    identity[:22],
+                )
                 painter.setFont(meta_font)
-                painter.setPen(QColor(170, 255, 225) if verified else QColor(255, 218, 145) if plate else QColor(180, 225, 238))
-                painter.drawText(tag_x + int(12 * hud_scale), tag_y + int(57 * hud_scale), state)
+                painter.setPen(
+                    QColor(170, 255, 225)
+                    if verified
+                    else QColor(255, 218, 145)
+                    if plate
+                    else QColor(180, 225, 238)
+                )
+                painter.drawText(
+                    tag_x + int(12 * hud_scale), tag_y + int(57 * hud_scale), state
+                )
 
                 # Thick confidence meter with a separate high-contrast numeric readout.
                 meter_x = tag_x + int(12 * hud_scale)
@@ -1289,7 +1323,9 @@ class VehicleSurveillancePage(QWidget):
                 meter_h = max(5, int(7 * hud_scale))
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor(44, 65, 76))
-                painter.drawRoundedRect(meter_x, meter_y, meter_w, meter_h, 3 * hud_scale, 3 * hud_scale)
+                painter.drawRoundedRect(
+                    meter_x, meter_y, meter_w, meter_h, 3 * hud_scale, 3 * hud_scale
+                )
                 fill_w = int(meter_w * max(0, min(100, confidence)) / 100.0)
                 if fill_w > 0:
                     meter_color = (
@@ -1300,14 +1336,20 @@ class VehicleSurveillancePage(QWidget):
                         else QColor(255, 190, 76)
                     )
                     painter.setBrush(meter_color)
-                    painter.drawRoundedRect(meter_x, meter_y, fill_w, meter_h, 3 * hud_scale, 3 * hud_scale)
+                    painter.drawRoundedRect(
+                        meter_x, meter_y, fill_w, meter_h, 3 * hud_scale, 3 * hud_scale
+                    )
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 confidence_font = QFont("DejaVu Sans Mono")
                 confidence_font.setPixelSize(max(10, int(11 * hud_scale)))
                 confidence_font.setBold(True)
                 painter.setFont(confidence_font)
                 painter.setPen(QColor(255, 255, 255))
-                painter.drawText(tag_x + tag_w - int(43 * hud_scale), tag_y + int(73 * hud_scale), f"{confidence:02d}%")
+                painter.drawText(
+                    tag_x + tag_w - int(43 * hud_scale),
+                    tag_y + int(73 * hud_scale),
+                    f"{confidence:02d}%",
+                )
 
                 # Short lower data rail follows the target width.
                 rail_y = min(height - 4, y2 + 15)
