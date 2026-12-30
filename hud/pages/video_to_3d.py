@@ -298,6 +298,8 @@ class ReconstructionWorker(QThread):
                     "rgb": small_rgb.reshape(-1, 3).tolist(),
                     "width": 256,
                     "height": 144,
+                    "fx": focal_px * 256.0 / max(1, w),
+                    "sourceWidth": w,
                     "vehicles": vehicles,
                     "cameraPose": pose,
                     "frame": self.frame_index,
