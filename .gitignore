@@ -9,3 +9,7 @@ models/face/*.onnx
 /assets/models/video_to_3d/*.pt
 /assets/models/video_to_3d/*.download
 /assets/cache/torch_hub/
+
+# Locally generated vehicle captures, GLB assets and Stable Fast 3D checkout
+/assets/models/video_to_3d/reconstructed/
+/assets/cache/stable-fast-3d/
