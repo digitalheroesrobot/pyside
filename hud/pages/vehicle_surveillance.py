@@ -1157,7 +1157,6 @@ class VehicleSurveillancePage(QWidget):
                 tag_w = max(
                     148,
                     fm.horizontalAdvance(identity) + 22,
-                    QFont("DejaVu Sans Mono", 7).toString() and 148,
                 )
                 tag_w = min(tag_w, max(148, min(260, width - 8)))
                 tag_h = 53
