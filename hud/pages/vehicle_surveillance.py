@@ -183,7 +183,9 @@ class VehicleCaptureWorker(QThread):
         except ImportError:
             with self.buffer.lock:
                 self.buffer.ended = True
-            self.failed.emit("OpenCV is required. Install requirements-vehicle-vision.txt.")
+            self.failed.emit(
+                "OpenCV is required. Install requirements-vehicle-vision.txt."
+            )
             return
         capture = cv2.VideoCapture(self.source)
         if not capture.isOpened():
@@ -217,7 +219,9 @@ class VehicleCaptureWorker(QThread):
                 height, width = frame.shape[:2]
                 if width > 1280:
                     scale = 1280.0 / width
-                    frame = cv2.resize(frame, (1280, int(height * scale)), interpolation=cv2.INTER_AREA)
+                    frame = cv2.resize(
+                        frame, (1280, int(height * scale)), interpolation=cv2.INTER_AREA
+                    )
                 self.buffer.publish(frame)
                 next_frame_at += frame_interval
                 delay = next_frame_at - time.perf_counter()
@@ -265,6 +269,7 @@ class VehicleInferenceWorker(QThread):
         try:
             cv2.setNumThreads(1)
             import torch
+
             torch.set_num_threads(2)
         except Exception:
             pass
@@ -287,6 +292,7 @@ class VehicleInferenceWorker(QThread):
         reader = None
         try:
             from huggingface_hub import hf_hub_download
+
             weights = hf_hub_download(
                 repo_id="morsetechlab/yolov11-license-plate-detection",
                 filename="license-plate-finetune-v1n.pt",
@@ -297,6 +303,7 @@ class VehicleInferenceWorker(QThread):
             self.status.emit(f"PLATE DETECTOR UNAVAILABLE: {exc}")
         try:
             import easyocr
+
             reader = easyocr.Reader(["en"], gpu=False, verbose=False)
             self.status.emit("AI ONLINE / LIVE VIDEO DECOUPLED")
         except Exception as exc:
@@ -323,7 +330,13 @@ class VehicleInferenceWorker(QThread):
                 continue
             height, width = frame.shape[:2]
             try:
-                result = model.predict(frame, imgsz=416, conf=0.35, verbose=False, device=0 if __import__("torch").cuda.is_available() else "cpu")[0]
+                result = model.predict(
+                    frame,
+                    imgsz=416,
+                    conf=0.35,
+                    verbose=False,
+                    device=0 if __import__("torch").cuda.is_available() else "cpu",
+                )[0]
             except Exception as exc:
                 self.failed.emit(f"Object detection failed: {exc}")
                 break
@@ -335,10 +348,16 @@ class VehicleInferenceWorker(QThread):
                 if label not in VEHICLE_CLASSES and label != "person":
                     continue
                 x1, y1, x2, y2 = [int(v) for v in item.xyxy[0].tolist()]
-                detections.append({
-                    "bbox": (x1, y1, x2, y2), "type": label,
-                    "confidence": float(item.conf[0]), "track": None, "plate": "", "plate_bbox": None,
-                })
+                detections.append(
+                    {
+                        "bbox": (x1, y1, x2, y2),
+                        "type": label,
+                        "confidence": float(item.conf[0]),
+                        "track": None,
+                        "plate": "",
+                        "plate_bbox": None,
+                    }
+                )
 
             used = set()
             for det in detections:
@@ -348,9 +367,16 @@ class VehicleInferenceWorker(QThread):
                     if track_id in used or old["type"] != det["type"]:
                         continue
                     bx1, by1, bx2, by2 = old["bbox"]
-                    ix1, iy1, ix2, iy2 = max(ax1,bx1), max(ay1,by1), min(ax2,bx2), min(ay2,by2)
-                    inter = max(0,ix2-ix1) * max(0,iy2-iy1)
-                    union = (ax2-ax1)*(ay2-ay1) + (bx2-bx1)*(by2-by1) - inter
+                    ix1, iy1, ix2, iy2 = (
+                        max(ax1, bx1),
+                        max(ay1, by1),
+                        min(ax2, bx2),
+                        min(ay2, by2),
+                    )
+                    inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+                    union = (
+                        (ax2 - ax1) * (ay2 - ay1) + (bx2 - bx1) * (by2 - by1) - inter
+                    )
                     iou = inter / union if union > 0 else 0.0
                     if iou > best_iou:
                         best_id, best_iou = track_id, iou
@@ -361,7 +387,9 @@ class VehicleInferenceWorker(QThread):
                 det["track"] = best_id
                 previous_track = tracks.get(best_id, {})
                 tracks[best_id] = {
-                    "bbox": det["bbox"], "type": det["type"], "last": sequence,
+                    "bbox": det["bbox"],
+                    "type": det["type"],
+                    "last": sequence,
                     "plate": previous_track.get("plate", ""),
                     "plate_bbox": previous_track.get("plate_bbox"),
                 }
@@ -371,36 +399,61 @@ class VehicleInferenceWorker(QThread):
                 for det in detections:
                     if det["type"] not in VEHICLE_CLASSES:
                         continue
-                    x1,y1,x2,y2 = det["bbox"]
-                    crop = frame[max(0,y1):min(height,y2), max(0,x1):min(width,x2)]
+                    x1, y1, x2, y2 = det["bbox"]
+                    crop = frame[
+                        max(0, y1) : min(height, y2), max(0, x1) : min(width, x2)
+                    ]
                     if crop.size == 0:
                         continue
                     try:
                         plate_crop = crop
                         plate_box_coords = None
                         if plate_model is not None:
-                            pr = plate_model.predict(crop, imgsz=416, conf=0.25, verbose=False, device=0 if __import__("torch").cuda.is_available() else "cpu")[0]
+                            pr = plate_model.predict(
+                                crop,
+                                imgsz=416,
+                                conf=0.25,
+                                verbose=False,
+                                device=0
+                                if __import__("torch").cuda.is_available()
+                                else "cpu",
+                            )[0]
                             if len(pr.boxes) == 0:
                                 continue
                             pb = max(pr.boxes, key=lambda box: float(box.conf[0]))
-                            px1,py1,px2,py2 = [int(v) for v in pb.xyxy[0].tolist()]
+                            px1, py1, px2, py2 = [int(v) for v in pb.xyxy[0].tolist()]
                             plate_box_coords = (
-                                max(0, x1 + px1), max(0, y1 + py1),
-                                min(width, x1 + px2), min(height, y1 + py2),
+                                max(0, x1 + px1),
+                                max(0, y1 + py1),
+                                min(width, x1 + px2),
+                                min(height, y1 + py2),
                             )
-                            plate_crop = crop[max(0,py1):min(crop.shape[0],py2), max(0,px1):min(crop.shape[1],px2)]
+                            plate_crop = crop[
+                                max(0, py1) : min(crop.shape[0], py2),
+                                max(0, px1) : min(crop.shape[1], px2),
+                            ]
                             if plate_crop.size == 0:
                                 continue
-                        ph,pw = plate_crop.shape[:2]
+                        ph, pw = plate_crop.shape[:2]
                         if pw < 320:
-                            factor = 320 / max(1,pw)
-                            plate_crop = cv2.resize(plate_crop,(320,max(32,int(ph*factor))),interpolation=cv2.INTER_CUBIC)
+                            factor = 320 / max(1, pw)
+                            plate_crop = cv2.resize(
+                                plate_crop,
+                                (320, max(32, int(ph * factor))),
+                                interpolation=cv2.INTER_CUBIC,
+                            )
                         candidates = reader.readtext(
-                            plate_crop, detail=1, paragraph=False,
+                            plate_crop,
+                            detail=1,
+                            paragraph=False,
                             allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
                         )
-                        ranked = [(float(score),normalize_plate(txt)) for _,txt,score in candidates
-                                  if 4 <= len(normalize_plate(txt)) <= 10 and float(score) >= 0.30]
+                        ranked = [
+                            (float(score), normalize_plate(txt))
+                            for _, txt, score in candidates
+                            if 4 <= len(normalize_plate(txt)) <= 10
+                            and float(score) >= 0.30
+                        ]
                         if ranked:
                             det["plate"] = max(ranked)[1]
                             det["plate_bbox"] = plate_box_coords
@@ -426,28 +479,41 @@ class VehicleInferenceWorker(QThread):
                 track_id, plate = det["track"], det["plate"]
                 prior = last_event.get(track_id)
                 if prior is None:
-                    ok_jpg, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 65])
+                    ok_jpg, encoded = cv2.imencode(
+                        ".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 65]
+                    )
                     snapshot = encoded.tobytes() if ok_jpg else None
                     timestamp, registered = self.store.passage(
                         plate, det["type"], det["confidence"], snapshot, track_id
                     )
                     last_event[track_id] = {"plate": plate, "time": timestamp}
-                    self.event.emit({
-                        "timestamp": timestamp, "plate": plate or "PLATE PENDING",
-                        "type": det["type"].upper(), "confidence": det["confidence"],
-                        "registered": registered, "track": track_id,
-                    })
+                    self.event.emit(
+                        {
+                            "timestamp": timestamp,
+                            "plate": plate or "PLATE PENDING",
+                            "type": det["type"].upper(),
+                            "confidence": det["confidence"],
+                            "registered": registered,
+                            "track": track_id,
+                        }
+                    )
                 elif plate and not prior["plate"]:
                     prior["plate"] = plate
                     registered = self.store.update_track_plate(track_id, plate)
-                    self.event.emit({
-                        "timestamp": prior["time"], "plate": plate, "type": det["type"].upper(),
-                        "confidence": det["confidence"], "registered": registered, "track": track_id,
-                    })
+                    self.event.emit(
+                        {
+                            "timestamp": prior["time"],
+                            "plate": plate,
+                            "type": det["type"].upper(),
+                            "confidence": det["confidence"],
+                            "registered": registered,
+                            "track": track_id,
+                        }
+                    )
 
-            tracks = {k:v for k,v in tracks.items() if sequence-v["last"] < 36}
+            tracks = {k: v for k, v in tracks.items() if sequence - v["last"] < 36}
             now = time.perf_counter()
-            fps = 1.0 / max(0.001, now-last_inference_at)
+            fps = 1.0 / max(0.001, now - last_inference_at)
             last_inference_at = now
             self.detections_ready.emit(detections, fps)
 
@@ -708,7 +774,9 @@ class VehicleSurveillancePage(QWidget):
         self.latest_detections = []
         self.last_render_sequence = 0
         self.capture_worker = VehicleCaptureWorker(self.source, self.frame_buffer, self)
-        self.inference_worker = VehicleInferenceWorker(self.frame_buffer, self.store, self)
+        self.inference_worker = VehicleInferenceWorker(
+            self.frame_buffer, self.store, self
+        )
         self.capture_worker.status.connect(self.on_status)
         self.capture_worker.failed.connect(self.on_failed)
         self.inference_worker.status.connect(self.on_status)
@@ -745,39 +813,52 @@ class VehicleSurveillancePage(QWidget):
         try:
             import cv2
             from PySide6.QtGui import QPainter, QPen, QColor, QFont
+
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             height, width = rgb.shape[:2]
-            image = QImage(rgb.data, width, height, width * 3, QImage.Format.Format_RGB888).copy()
+            image = QImage(
+                rgb.data, width, height, width * 3, QImage.Format.Format_RGB888
+            ).copy()
             pixmap = QPixmap.fromImage(image)
             painter = QPainter(pixmap)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             for det in self.latest_detections:
-                x1,y1,x2,y2 = det["bbox"]
+                x1, y1, x2, y2 = det["bbox"]
                 person = det["type"] == "person"
                 color = QColor(70, 225, 245) if person else QColor(70, 255, 175)
                 pen = QPen(color, 1.5)
                 painter.setPen(pen)
                 # Minimal HUD frame: four luminous corner brackets, not a heavy rectangle.
-                corner = max(12, min(26, int(min(x2-x1,y2-y1)*0.18)))
-                painter.drawLine(x1,y1,x1+corner,y1)
-                painter.drawLine(x1,y1,x1,y1+corner)
-                painter.drawLine(x2,y1,x2-corner,y1)
-                painter.drawLine(x2,y1,x2,y1+corner)
-                painter.drawLine(x1,y2,x1+corner,y2)
-                painter.drawLine(x1,y2,x1,y2-corner)
-                painter.drawLine(x2,y2,x2-corner,y2)
-                painter.drawLine(x2,y2,x2,y2-corner)
+                corner = max(12, min(26, int(min(x2 - x1, y2 - y1) * 0.18)))
+                painter.drawLine(x1, y1, x1 + corner, y1)
+                painter.drawLine(x1, y1, x1, y1 + corner)
+                painter.drawLine(x2, y1, x2 - corner, y1)
+                painter.drawLine(x2, y1, x2, y1 + corner)
+                painter.drawLine(x1, y2, x1 + corner, y2)
+                painter.drawLine(x1, y2, x1, y2 - corner)
+                painter.drawLine(x2, y2, x2 - corner, y2)
+                painter.drawLine(x2, y2, x2, y2 - corner)
                 painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
                 tag = f"{det['type'].upper()}  /  T{det['track']:03d}"
                 if det.get("plate"):
                     tag += f"  /  {det['plate']}"
                 tag_width = painter.fontMetrics().horizontalAdvance(tag) + 14
-                tag_y = max(20, y1-7)
-                painter.fillRect(x1, tag_y-20, tag_width, 18, QColor(3, 18, 27, 220))
-                painter.drawText(x1+7, tag_y-7, tag)
-                painter.setPen(QPen(QColor(160,255,235,150), 1))
-                painter.drawLine((x1+x2)//2-4, (y1+y2)//2, (x1+x2)//2+4, (y1+y2)//2)
-                painter.drawLine((x1+x2)//2, (y1+y2)//2-4, (x1+x2)//2, (y1+y2)//2+4)
+                tag_y = max(20, y1 - 7)
+                painter.fillRect(x1, tag_y - 20, tag_width, 18, QColor(3, 18, 27, 220))
+                painter.drawText(x1 + 7, tag_y - 7, tag)
+                painter.setPen(QPen(QColor(160, 255, 235, 150), 1))
+                painter.drawLine(
+                    (x1 + x2) // 2 - 4,
+                    (y1 + y2) // 2,
+                    (x1 + x2) // 2 + 4,
+                    (y1 + y2) // 2,
+                )
+                painter.drawLine(
+                    (x1 + x2) // 2,
+                    (y1 + y2) // 2 - 4,
+                    (x1 + x2) // 2,
+                    (y1 + y2) // 2 + 4,
+                )
 
                 # A second, compact HUD frame follows the actual plate region.
                 plate_box = det.get("plate_bbox")
@@ -786,27 +867,38 @@ class VehicleSurveillancePage(QWidget):
                     if px2 > px1 and py2 > py1:
                         plate_color = QColor(255, 196, 74)
                         painter.setPen(QPen(plate_color, 1.8))
-                        pc = max(4, min(10, int(min(px2-px1, py2-py1) * 0.25)))
-                        painter.drawLine(px1,py1,px1+pc,py1)
-                        painter.drawLine(px1,py1,px1,py1+pc)
-                        painter.drawLine(px2,py1,px2-pc,py1)
-                        painter.drawLine(px2,py1,px2,py1+pc)
-                        painter.drawLine(px1,py2,px1+pc,py2)
-                        painter.drawLine(px1,py2,px1,py2-pc)
-                        painter.drawLine(px2,py2,px2-pc,py2)
-                        painter.drawLine(px2,py2,px2,py2-pc)
+                        pc = max(4, min(10, int(min(px2 - px1, py2 - py1) * 0.25)))
+                        painter.drawLine(px1, py1, px1 + pc, py1)
+                        painter.drawLine(px1, py1, px1, py1 + pc)
+                        painter.drawLine(px2, py1, px2 - pc, py1)
+                        painter.drawLine(px2, py1, px2, py1 + pc)
+                        painter.drawLine(px1, py2, px1 + pc, py2)
+                        painter.drawLine(px1, py2, px1, py2 - pc)
+                        painter.drawLine(px2, py2, px2 - pc, py2)
+                        painter.drawLine(px2, py2, px2, py2 - pc)
                         plate_tag = det.get("plate") or "PLATE DETECTED"
                         painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
-                        plate_tag_width = painter.fontMetrics().horizontalAdvance(plate_tag) + 12
-                        plate_tag_y = min(height-3, py2+17)
-                        painter.fillRect(px1, plate_tag_y-14, plate_tag_width, 14, QColor(24, 19, 7, 225))
+                        plate_tag_width = (
+                            painter.fontMetrics().horizontalAdvance(plate_tag) + 12
+                        )
+                        plate_tag_y = min(height - 3, py2 + 17)
+                        painter.fillRect(
+                            px1,
+                            plate_tag_y - 14,
+                            plate_tag_width,
+                            14,
+                            QColor(24, 19, 7, 225),
+                        )
                         painter.setPen(plate_color)
-                        painter.drawText(px1+6, plate_tag_y-3, plate_tag)
+                        painter.drawText(px1 + 6, plate_tag_y - 3, plate_tag)
             painter.end()
-            self.video.setPixmap(pixmap.scaled(
-                self.video.size(), Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.FastTransformation,
-            ))
+            self.video.setPixmap(
+                pixmap.scaled(
+                    self.video.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.FastTransformation,
+                )
+            )
         except Exception:
             return
 
