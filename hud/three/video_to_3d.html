@@ -57,7 +57,7 @@ function updateReconstruction(data){
  const fx=Math.max(1,Number(data.fx)||w*.9), cx=(w-1)/2,cy=(h-1)/2;
  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
   const i=yy*w+xx,d=Math.max(.25,Math.min(8,Number(data.depth[i])||1));
-  pos[i*3]=(xx-cx)*d/fx;pos[i*3+1]=-(yy-cy)*d/fx;pos[i*3+2]=-d;
+  pos[i*3]=(xx-cx)*d/fx;pos[i*3+1]=(Number(data.cameraHeight)||0)-(yy-cy)*d/fx;pos[i*3+2]=-d;
   const rgb=data.rgb[i];col[i*3]=rgb[0]/255;col[i*3+1]=rgb[1]/255;col[i*3+2]=rgb[2]/255;
  }
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(pos,3));geometry.setAttribute('color',new THREE.BufferAttribute(col,3));
