@@ -37,12 +37,28 @@ function disposeGroup(g){while(g.children.length){const o=g.children.pop();if(o.
 function addVehicle(v){
  const [x,y,z]=v.position,[w,h,l]=v.dimensions;
  const group=new THREE.Group();group.position.set(x,y,z);group.rotation.y=Number(v.yaw)||0;
- const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),new THREE.MeshStandardMaterial({color:0xffb94f,transparent:true,opacity:.22,wireframe:false}));
- const edges=new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry),new THREE.LineBasicMaterial({color:0xffc36b}));
- group.add(body,edges);
+ const paint=new THREE.MeshStandardMaterial({color:0xffb94f,metalness:.3,roughness:.45});
+ const glass=new THREE.MeshStandardMaterial({color:0x173b4b,metalness:.2,roughness:.22});
+ const rubber=new THREE.MeshStandardMaterial({color:0x101820,roughness:.9});
+ const chassis=new THREE.Mesh(new THREE.BoxGeometry(w*.96,h*.38,l),paint);
+ chassis.position.y=-h*.08;group.add(chassis);
+ const cabinShape=new THREE.Shape();
+ cabinShape.moveTo(-w*.39,0);cabinShape.lineTo(-w*.29,h*.43);
+ cabinShape.lineTo(w*.25,h*.43);cabinShape.lineTo(w*.40,0);cabinShape.closePath();
+ const cabinGeo=new THREE.ExtrudeGeometry(cabinShape,{depth:l*.48,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.035,bevelThickness:.025});
+ cabinGeo.translate(0,h*.04,-l*.24);group.add(new THREE.Mesh(cabinGeo,glass));
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(w*.52,.045,l*.43),paint);
+ roof.position.set(0,h*.48,0);group.add(roof);
+ for(const side of [-1,1])for(const end of [-1,1]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(h*.19,h*.19,w*.12,12),rubber);
+  wheel.rotation.z=Math.PI/2;wheel.position.set(side*w*.48,-h*.20,end*l*.31);group.add(wheel);
+ }
+ const lampMat=new THREE.MeshStandardMaterial({color:0xe8f5fa,emissive:0x27404a});
+ const lamps=new THREE.Mesh(new THREE.BoxGeometry(w*.72,.055,.08),lampMat);
+ lamps.position.set(0,-h*.04,-l*.49);group.add(lamps);
  const labelCanvas=document.createElement('canvas');labelCanvas.width=256;labelCanvas.height=64;
  const ctx=labelCanvas.getContext('2d');ctx.fillStyle='rgba(3,13,20,.88)';ctx.fillRect(0,0,256,64);
- ctx.fillStyle='#ffe0a3';ctx.font='bold 25px monospace';ctx.fillText('TRACK '+String(v.id).padStart(3,'0'),10,28);
+ ctx.fillStyle='#ffe0a3';ctx.font='bold 25px monospace';ctx.fillText('VEHICLE '+String(v.id).padStart(3,'0'),10,28);
  ctx.fillStyle='#9fc3d0';ctx.font='17px monospace';ctx.fillText(v.type.toUpperCase()+'  '+Math.round(v.confidence*100)+'%',10,51);
  const tex=new THREE.CanvasTexture(labelCanvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
  sprite.scale.set(Math.max(1.2,w*1.6),.36,1);sprite.position.y=h*.8;group.add(sprite);
@@ -58,7 +74,7 @@ function updateReconstruction(data){
  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
   const i=yy*w+xx,d=Math.max(.25,Math.min(8,Number(data.depth[i])||1));
   pos[i*3]=(xx-cx)*d/fx;pos[i*3+1]=(Number(data.cameraHeight)||0)-(yy-cy)*d/fx;pos[i*3+2]=-d;
-  const rgb=data.rgb[i];col[i*3]=rgb[0]/255;col[i*3+1]=rgb[1]/255;col[i*3+2]=rgb[2]/255;
+  const ri=i*3;col[i*3]=data.rgb[ri]/255;col[i*3+1]=data.rgb[ri+1]/255;col[i*3+2]=data.rgb[ri+2]/255;
  }
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(pos,3));geometry.setAttribute('color',new THREE.BufferAttribute(col,3));
  // Transform each depth frame into the accumulated world frame.
@@ -73,7 +89,7 @@ function updateReconstruction(data){
  geometry.attributes.position.needsUpdate=true;
  const points=new THREE.Points(geometry,new THREE.PointsMaterial({size:.025,vertexColors:true,sizeAttenuation:true,transparent:true,opacity:.62}));
  scene.add(points);clouds.push(points);
- while(clouds.length>12){const oldCloud=clouds.shift();scene.remove(oldCloud);oldCloud.geometry.dispose();oldCloud.material.dispose()}
+ while(clouds.length>4){const oldCloud=clouds.shift();scene.remove(oldCloud);oldCloud.geometry.dispose();oldCloud.material.dispose()}
  // Integrate estimated camera pose as a persistent scene trajectory.
  cameraPath.push(new THREE.Vector3(p.x||0,p.y||0,p.z||0));
  if(cameraPath.length>1200)cameraPath.shift();
