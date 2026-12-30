@@ -34,9 +34,11 @@ class FrameMailbox:
             self.frame = frame
             self.sequence += 1
 
-    def latest(self):
+    def latest(self, after_sequence=None):
         with self.lock:
-            if self.frame is None:
+            if self.frame is None or (
+                after_sequence is not None and self.sequence == after_sequence
+            ):
                 return None, self.sequence
             return self.frame.copy(), self.sequence
 
@@ -114,7 +116,7 @@ class MonocularDepthWorker(QThread):
             model.to(device).eval()
             transforms = torch.hub.load("intel-isl/MiDaS", "transforms")
             transform = transforms.small_transform
-            self.status.emit("DEPTH MODEL READY / " + ("CUDA" if use_cuda else "CPU"))
+            self.device_ready.emit("CUDA" if use_cuda else "CPU")\n            self.status.emit("DEPTH MODEL READY / " + ("CUDA" if use_cuda else "CPU"))
         except Exception as exc:
             self.failed.emit(
                 "Depth model unavailable. First run requires PyTorch and internet access "
@@ -123,7 +125,7 @@ class MonocularDepthWorker(QThread):
             return
 
         while self._running:
-            frame, sequence = self.mailbox.latest()
+            frame, sequence = self.mailbox.latest(self._last_sequence)
             if frame is None or sequence == self._last_sequence:
                 self.msleep(20)
                 continue
