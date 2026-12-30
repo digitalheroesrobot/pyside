@@ -518,7 +518,11 @@ class VehicleInferenceWorker(QThread):
                 plate_results = [None] * len(plate_jobs)
                 if plate_model is not None:
                     try:
-                        with torch.inference_mode() if torch is not None else _null_context():
+                        with (
+                            torch.inference_mode()
+                            if torch is not None
+                            else _null_context()
+                        ):
                             plate_results = plate_model.predict(
                                 [job[1] for job in plate_jobs],
                                 imgsz=320,
@@ -606,10 +610,15 @@ class VehicleInferenceWorker(QThread):
                         max(0, y1) : min(height, y2),
                         max(0, x1) : min(width, x2),
                     ]
-                    ok_jpg, encoded = cv2.imencode(
-                        ".jpg", vehicle_snapshot,
-                        [cv2.IMWRITE_JPEG_QUALITY, 60],
-                    ) if vehicle_snapshot.size else (False, None)
+                    ok_jpg, encoded = (
+                        cv2.imencode(
+                            ".jpg",
+                            vehicle_snapshot,
+                            [cv2.IMWRITE_JPEG_QUALITY, 60],
+                        )
+                        if vehicle_snapshot.size
+                        else (False, None)
+                    )
                     snapshot = encoded.tobytes() if ok_jpg else None
                     timestamp, registered = self.store.passage(
                         plate, det["type"], det["confidence"], snapshot, track_id
