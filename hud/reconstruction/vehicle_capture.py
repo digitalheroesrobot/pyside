@@ -22,7 +22,16 @@ class VehicleCaptureManager:
         temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         temporary.replace(path)
 
-    def capture(self, frame, mask, bbox, track_id: int, label: str, confidence: float, frame_index: int):
+    def capture(
+        self,
+        frame,
+        mask,
+        bbox,
+        track_id: int,
+        label: str,
+        confidence: float,
+        frame_index: int,
+    ):
         """Capture a segmented full-resolution observation when it adds useful evidence."""
         import cv2
         import numpy as np
@@ -65,7 +74,9 @@ class VehicleCaptureManager:
         folder.mkdir(parents=True, exist_ok=True)
         records = self.frame_records.setdefault(track_id, [])
         score = sharpness * min(1.0, area / max(1.0, crop_area * 0.25))
-        if len(records) >= self.max_frames and score <= min(item["score"] for item in records):
+        if len(records) >= self.max_frames and score <= min(
+            item["score"] for item in records
+        ):
             return len(records)
 
         rgba = cv2.cvtColor(crop, cv2.COLOR_BGR2BGRA)
@@ -101,7 +112,9 @@ class VehicleCaptureManager:
             "capture_mode": "fixed_cctv_multiframe",
             "image_format": "RGBA PNG; alpha channel is the segmentation mask",
             "frames": records,
-            "reconstruction_status": "CAPTURE_READY" if len(records) >= 3 else "COLLECTING",
+            "reconstruction_status": "CAPTURE_READY"
+            if len(records) >= 3
+            else "COLLECTING",
             "glb": f"track_{track_id:06d}.glb",
         }
         self._atomic_json(folder / "manifest.json", manifest)

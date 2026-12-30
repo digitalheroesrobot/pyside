@@ -141,7 +141,9 @@ class ReconstructionWorker(QThread):
         self.track_last_seen = {}
         self.frame_index = 0
         self.last_inference_time = 0.0
-        self.capture_manager = VehicleCaptureManager(VIDEO3D_ASSET_DIR / "reconstructed")
+        self.capture_manager = VehicleCaptureManager(
+            VIDEO3D_ASSET_DIR / "reconstructed"
+        )
 
     def stop(self):
         self.running = False
@@ -349,8 +351,13 @@ class ReconstructionWorker(QThread):
                         # Preserve original-resolution, alpha-masked observations for
                         # the offline vehicle-mesh reconstruction stage.
                         capture_count = self.capture_manager.capture(
-                            frame, masks[index] > 0.5, box, int(track_id),
-                            label, float(confidence), self.frame_index
+                            frame,
+                            masks[index] > 0.5,
+                            box,
+                            int(track_id),
+                            label,
+                            float(confidence),
+                            self.frame_index,
                         )
                         yy, xx = np.where(mask)
                         if len(xx) < 12:
@@ -484,7 +491,9 @@ class ReconstructionWorker(QThread):
                                 "outline": outline_points,
                                 "trail": list(history),
                                 "captureFrames": int(capture_count),
-                                "reconstructionStatus": "CAPTURE_READY" if capture_count >= 3 else "COLLECTING",
+                                "reconstructionStatus": "CAPTURE_READY"
+                                if capture_count >= 3
+                                else "COLLECTING",
                             }
                         )
 
@@ -750,7 +759,9 @@ class VideoTo3DPage(QWidget):
         self.reconstruction_worker.start()
         self.start_button.setEnabled(False)
         self.stop_button.setEnabled(True)
-        self.status.setText("STARTING VEHICLE DETECTION / TRACKING / MULTI-FRAME CAPTURE")
+        self.status.setText(
+            "STARTING VEHICLE DETECTION / TRACKING / MULTI-FRAME CAPTURE"
+        )
 
     def stop_pipeline(self):
         for worker in (self.capture_worker, self.reconstruction_worker):
