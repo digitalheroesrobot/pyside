@@ -1460,6 +1460,7 @@ class VehicleSurveillancePage(QWidget):
             self.video_state.setText(
                 "TARGET DESELECTED  /  CLICK A VEHICLE FRAME TO LOCK TRACK"
             )
+            self.last_render_sequence = 0
             self.render_latest_frame()
             return
 
@@ -1470,6 +1471,8 @@ class VehicleSurveillancePage(QWidget):
         self.video_state.setText(
             f"TARGET LOCKED  /  T{self.selected_track_id:03d}  /  {plate}  /  ONLY SELECTED VEHICLE DISPLAYED"
         )
+        # Force an overlay refresh even when the current video frame has not changed.
+        self.last_render_sequence = 0
         self.render_latest_frame()
 
     def on_detections(self, detections, fps):
