@@ -374,28 +374,41 @@ class VehicleInferenceWorker(QThread):
         with self.buffer.lock:
             self.buffer.ai_ready = True
 
-        plate_model = None
-        reader = None
-        try:
-            from huggingface_hub import hf_hub_download
+        # Optional ANPR components load independently. Vehicle tracking starts
+        # immediately after the primary detector is ready.
+        anpr = {"plate_model": None, "reader": None, "ready": False}
+        anpr_lock = threading.Lock()
 
-            weights = hf_hub_download(
-                repo_id="morsetechlab/yolov11-license-plate-detection",
-                filename="license-plate-finetune-v1n.pt",
-            )
-            plate_model = YOLO(weights)
-            self.status.emit("VEHICLE + PLATE DETECTORS ONLINE")
-        except Exception as exc:
-            self.status.emit(f"PLATE DETECTOR UNAVAILABLE: {exc}")
-        try:
-            import easyocr
+        def load_anpr():
+            plate_detector = None
+            ocr_reader = None
+            try:
+                from huggingface_hub import hf_hub_download
 
-            reader = easyocr.Reader(["en"], gpu=use_cuda, verbose=False)
-            self.status.emit(
-                "AI ONLINE / CUDA ACCELERATION" if use_cuda else "AI ONLINE / CPU MODE"
-            )
-        except Exception as exc:
-            self.status.emit(f"AI ONLINE / OCR UNAVAILABLE: {exc}")
+                weights = hf_hub_download(
+                    repo_id="morsetechlab/yolov11-license-plate-detection",
+                    filename="license-plate-finetune-v1n.pt",
+                )
+                plate_detector = YOLO(weights)
+                self.status.emit("VEHICLE + PLATE DETECTORS ONLINE")
+            except Exception as exc:
+                self.status.emit(f"PLATE DETECTOR UNAVAILABLE: {exc}")
+            try:
+                import easyocr
+
+                ocr_reader = easyocr.Reader(["en"], gpu=use_cuda, verbose=False)
+                self.status.emit(
+                    "ANPR READY / CUDA" if use_cuda else "ANPR READY / CPU"
+                )
+            except Exception as exc:
+                self.status.emit(f"ANPR OCR UNAVAILABLE: {exc}")
+            with anpr_lock:
+                anpr["plate_model"] = plate_detector
+                anpr["reader"] = ocr_reader
+                anpr["ready"] = True
+
+        anpr_thread = threading.Thread(target=load_anpr, daemon=True)
+        anpr_thread.start()
 
         tracks = {}
         next_track = 1
@@ -499,6 +512,9 @@ class VehicleInferenceWorker(QThread):
             # fixed global frame counter. Batch plate detection to reduce model calls.
             scan_now = time.perf_counter()
             plate_jobs = []
+            with anpr_lock:
+                plate_model = anpr["plate_model"]
+                reader = anpr["reader"]
             if reader is not None:
                 for det in detections:
                     if det["type"] not in VEHICLE_CLASSES or det.get("plate"):
