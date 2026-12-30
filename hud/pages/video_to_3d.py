@@ -1,6 +1,7 @@
 """Parking-camera video to 3D scene reconstruction and vehicle tracking."""
 
 import json
+import urllib.request
 import threading
 import time
 from collections import defaultdict, deque
@@ -27,8 +28,33 @@ except ImportError:
     QWebEngineSettings = None
     QWebEngineView = None
 
-PAGE_DIR = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PAGE_DIR = PROJECT_ROOT / "hud"
 VIEWER_HTML = PAGE_DIR / "three" / "video_to_3d.html"
+VIDEO3D_ASSET_DIR = PROJECT_ROOT / "assets" / "models" / "video_to_3d"
+VIDEO3D_CACHE_DIR = PROJECT_ROOT / "assets" / "cache" / "torch_hub"
+YOLO_MODEL_PATH = VIDEO3D_ASSET_DIR / "yolov8n-seg.pt"
+YOLO_MODEL_URL = (
+    "https://github.com/ultralytics/assets/releases/download/"
+    "v8.3.0/yolov8n-seg.pt"
+)
+
+
+def _ensure_project_model_file(path, url):
+    """Download a model into the repository's asset directory once."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file() and path.stat().st_size > 1024 * 1024:
+        return path
+    temporary_path = path.with_suffix(path.suffix + ".download")
+    try:
+        urllib.request.urlretrieve(url, temporary_path)
+        if temporary_path.stat().st_size <= 1024 * 1024:
+            raise RuntimeError("Downloaded model file is unexpectedly small.")
+        temporary_path.replace(path)
+    finally:
+        if temporary_path.exists():
+            temporary_path.unlink()
+    return path
 
 
 class LatestFrame:
@@ -186,19 +212,27 @@ class ReconstructionWorker(QThread):
             torch.set_num_threads(2)
             cuda = torch.cuda.is_available()
             device = torch.device("cuda" if cuda else "cpu")
-            self.status.emit("LOADING MONOCULAR DEPTH + VEHICLE MODELS")
+            VIDEO3D_ASSET_DIR.mkdir(parents=True, exist_ok=True)
+            VIDEO3D_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            # Keep Torch Hub source code and MiDaS checkpoints inside this project.
+            torch.hub.set_dir(str(VIDEO3D_CACHE_DIR))
+            self.status.emit("LOADING PROJECT-LOCAL RECONSTRUCTION MODELS")
             depth_model = (
                 torch.hub.load("intel-isl/MiDaS", "MiDaS_small").to(device).eval()
             )
             transforms = torch.hub.load("intel-isl/MiDaS", "transforms")
             depth_transform = transforms.small_transform
-            vehicle_model = YOLO("yolov8n-seg.pt")
+            local_yolo_weights = _ensure_project_model_file(
+                YOLO_MODEL_PATH, YOLO_MODEL_URL
+            )
+            vehicle_model = YOLO(str(local_yolo_weights))
             self.device_ready.emit("CUDA" if cuda else "CPU")
             self.status.emit("DEPTH + VEHICLE MODELS READY")
         except Exception as exc:
             self.failed.emit(
-                "Could not initialize reconstruction models. Install the optional "
-                "vision requirements and allow the first-run model download. "
+                "Could not initialize project-local reconstruction models. Run "
+                "python scripts/prepare_video_to_3d_assets.py and install "
+                "requirements-video-to-3d.txt. "
                 + str(exc)
             )
             return
