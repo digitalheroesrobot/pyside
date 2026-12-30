@@ -392,7 +392,10 @@ class VehicleInferenceWorker(QThread):
                             device=0,
                         )
                         exported_path = str(exported_engine)
-                        if os.path.exists(exported_path) and exported_path != engine_path:
+                        if (
+                            os.path.exists(exported_path)
+                            and exported_path != engine_path
+                        ):
                             os.replace(exported_path, engine_path)
                     if os.path.exists(engine_path):
                         model = YOLO(engine_path)
