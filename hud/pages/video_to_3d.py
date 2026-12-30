@@ -111,6 +111,7 @@ class ReconstructionWorker(QThread):
         self.camera_path = [0.0, 0.0, 0.0]
         self.vehicle_history = defaultdict(lambda: deque(maxlen=90))
         self.frame_index = 0
+        self.last_inference_time = 0.0
 
     def stop(self):
         self.running = False
@@ -208,6 +209,10 @@ class ReconstructionWorker(QThread):
             self.last_sequence = sequence
             started = time.perf_counter()
             try:
+                if started - self.last_inference_time < 0.12:
+                    self.msleep(5)
+                    continue
+                self.last_inference_time = started
                 h, w = frame.shape[:2]
                 rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -219,7 +224,7 @@ class ReconstructionWorker(QThread):
                     prediction = depth_model(tensor)
                     prediction = torch.nn.functional.interpolate(
                         prediction.unsqueeze(1),
-                        size=(144, 256),
+                        size=(72, 128),
                         mode="bicubic",
                         align_corners=False,
                     ).squeeze()
@@ -241,7 +246,7 @@ class ReconstructionWorker(QThread):
                     depth *= float(self.calibration["reference_distance"]) / max(
                         0.05, reference_depth
                     )
-                small_rgb = cv2.resize(rgb, (256, 144), interpolation=cv2.INTER_AREA)
+                small_rgb = cv2.resize(rgb, (128, 72), interpolation=cv2.INTER_AREA)
 
                 pose = self._estimate_camera_motion(gray, cv2, np, focal_px)
                 results = vehicle_model.track(
@@ -332,9 +337,9 @@ class ReconstructionWorker(QThread):
                 elapsed = time.perf_counter() - started
                 payload = {
                     "depth": depth.astype(np.float32).reshape(-1).tolist(),
-                    "rgb": small_rgb.reshape(-1, 3).tolist(),
-                    "width": 256,
-                    "height": 144,
+                    "rgb": small_rgb.reshape(-1).tolist(),
+                    "width": 128,
+                    "height": 72,
                     "fx": focal_px * 256.0 / max(1, w),
                     "sourceWidth": w,
                     "vehicles": vehicles,
