@@ -177,13 +177,27 @@ class VehicleVideoWorker(QThread):
             self.failed.emit(f"Could not open video source: {self.source}")
             return
 
-        self.status.emit("LOADING YOLOv8 NANO MODEL...")
+        capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        self.status.emit("LOADING VEHICLE + LICENSE-PLATE MODELS...")
         try:
             model = YOLO("yolov8n.pt")
         except Exception as exc:
             capture.release()
-            self.failed.emit(f"YOLO model initialization failed: {exc}")
+            self.failed.emit(f"Vehicle detector initialization failed: {exc}")
             return
+
+        plate_model = None
+        try:
+            from huggingface_hub import hf_hub_download
+
+            plate_weights = hf_hub_download(
+                repo_id="morsetechlab/yolov11-license-plate-detection",
+                filename="license-plate-finetune-v1n.pt",
+            )
+            plate_model = YOLO(plate_weights)
+            self.status.emit("VEHICLE + LICENSE-PLATE DETECTORS ONLINE")
+        except Exception as exc:
+            self.status.emit(f"PLATE DETECTOR UNAVAILABLE: {exc}")
 
         reader = None
         try:
@@ -218,14 +232,27 @@ class VehicleVideoWorker(QThread):
                 frame = cv2.resize(frame, (1280, int(height * scale)))
                 height, width = frame.shape[:2]
 
-            try:
-                result = model.predict(frame, imgsz=640, conf=0.35, verbose=False)[0]
-            except Exception as exc:
-                self.failed.emit(f"Object detection failed: {exc}")
-                break
+            # Publish the live image before AI inference so the UI is not held
+            # hostage by a slow detector. AI runs on alternating frames.
+            raw_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            raw_image = QImage(
+                raw_rgb.data, width, height, width * 3, QImage.Format.Format_RGB888
+            ).copy()
+            self.frame_ready.emit(raw_image, [], 0.0)
 
             detections = []
-            for item in result.boxes:
+            if frame_index % 2 == 0:
+                try:
+                    result = model.predict(
+                        frame, imgsz=416, conf=0.35, verbose=False, device=None
+                    )[0]
+                except Exception as exc:
+                    self.failed.emit(f"Object detection failed: {exc}")
+                    break
+            else:
+                result = None
+
+            for item in (result.boxes if result is not None else []):
                 cls_id = int(item.cls[0])
                 label = CLASS_NAMES.get(cls_id)
                 if label not in VEHICLE_CLASSES and label != "person":
@@ -275,23 +302,52 @@ class VehicleVideoWorker(QThread):
                     "last": frame_index,
                 }
 
-            # OCR on detected vehicle crops; EasyOCR text is normalized as a plate candidate.
-            if reader is not None and frame_index % 8 == 0:
+            # Detect the plate region first, then OCR only the cropped plate.
+            # This is substantially more suitable than OCR over the entire vehicle.
+            if plate_model is not None and reader is not None and frame_index % 8 == 0:
                 for det in detections:
                     if det["type"] not in VEHICLE_CLASSES:
                         continue
                     x1, y1, x2, y2 = det["bbox"]
-                    crop = frame[
+                    vehicle_crop = frame[
                         max(0, y1) : min(height, y2), max(0, x1) : min(width, x2)
                     ]
-                    if crop.size == 0:
+                    if vehicle_crop.size == 0:
                         continue
                     try:
-                        candidates = reader.readtext(crop, detail=1, paragraph=False)
+                        plate_result = plate_model.predict(
+                            vehicle_crop, imgsz=640, conf=0.25, verbose=False
+                        )[0]
+                        if len(plate_result.boxes) == 0:
+                            continue
+                        plate_box = max(
+                            plate_result.boxes, key=lambda box: float(box.conf[0])
+                        )
+                        px1, py1, px2, py2 = [
+                            int(v) for v in plate_box.xyxy[0].tolist()
+                        ]
+                        plate_crop = vehicle_crop[
+                            max(0, py1) : min(vehicle_crop.shape[0], py2),
+                            max(0, px1) : min(vehicle_crop.shape[1], px2),
+                        ]
+                        if plate_crop.size == 0:
+                            continue
+                        # Upscale small plates before OCR.
+                        ph, pw = plate_crop.shape[:2]
+                        if pw < 320:
+                            factor = 320 / max(1, pw)
+                            plate_crop = cv2.resize(
+                                plate_crop, (320, max(32, int(ph * factor))),
+                                interpolation=cv2.INTER_CUBIC,
+                            )
+                        candidates = reader.readtext(
+                            plate_crop, detail=1, paragraph=False,
+                            allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+                        )
                         ranked = []
                         for _, text, score in candidates:
                             plate = normalize_plate(text)
-                            if 4 <= len(plate) <= 10 and float(score) >= 0.35:
+                            if 4 <= len(plate) <= 10 and float(score) >= 0.30:
                                 ranked.append((float(score), plate))
                         if ranked:
                             det["plate"] = max(ranked)[1]
