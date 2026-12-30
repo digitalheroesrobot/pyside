@@ -518,6 +518,8 @@ class ReconstructionWorker(QThread):
                     "fx": focal_px * 128.0 / max(1, w),
                     "sourceWidth": w,
                     "vehicles": vehicles,
+                    "captureFrames": sum(int(vehicle.get("captureFrames", 0)) for vehicle in vehicles),
+                    "captureSets": len(self.capture_manager.frame_records),
                     "cameraPose": pose,
                     "frame": self.frame_index,
                     "calibrated": bool(self.calibration.get("calibrated", False)),
@@ -670,12 +672,14 @@ class VideoTo3DPage(QWidget):
 
         metrics = QHBoxLayout()
         self.depth_rate = self._metric("RECONSTRUCTION", "--")
-        self.vehicle_count = self._metric("3D VEHICLES", "0")
+        self.vehicle_count = self._metric("TRACKED VEHICLES", "0")
+        self.capture_count = self._metric("CAPTURED FRAMES", "0")
         self.device_metric = self._metric("COMPUTE", "PENDING")
         self.pose_metric = self._metric("CAMERA MOTION", "RELATIVE")
         for widget in (
             self.depth_rate,
             self.vehicle_count,
+            self.capture_count,
             self.device_metric,
             self.pose_metric,
         ):
@@ -798,6 +802,7 @@ class VideoTo3DPage(QWidget):
 
     def on_reconstruction(self, payload, frame, elapsed):
         self.vehicle_count.value_label.setText(str(len(payload.get("vehicles", []))))
+        self.capture_count.value_label.setText(str(payload.get("captureFrames", 0)))
         self.depth_rate.value_label.setText(
             f"{1.0 / max(elapsed, 1e-3):.1f} FPS  /  {elapsed * 1000:.0f} ms"
         )
