@@ -16,11 +16,8 @@ from hud.pages.mission_navigation import MissionNavigationPage
 from hud.pages.pilot_environment import PilotEnvironmentPage
 from hud.pages.map_builder import MapBuilderPage
 from hud.pages.settings import SettingsPage
-from hud.pages.ai_drone_lab import AIDroneLabPage
 from hud.pages.radar_dashboard import RadarDashboardPage
 from hud.pages.drone_status import DroneStatusPage
-from hud.pages.command_control_center import CommandControlCenterPage
-from hud.pages.industrial_twin import IndustrialTwinPage
 from hud.pages.vision import VisionPage
 from hud.theme import APP_QSS
 
@@ -50,12 +47,9 @@ class AerosHudWindow(QMainWindow):
         self.settings_page = SettingsPage(self.drone_page.viewer, self.map_builder_page)
         tabs.addTab(self.settings_page, "04  SETTINGS")
         tabs.addTab(self.map_builder_page, "05  3D TERRAIN IMPORTER")
-        tabs.addTab(AIDroneLabPage(), "06  AI LAB")
-        tabs.addTab(RadarDashboardPage(), "07  RADAR DASHBOARD")
-        tabs.addTab(DroneStatusPage(self.drone_page), "08  DRONE STATUS")
-        tabs.addTab(CommandControlCenterPage(), "09  COMMAND CENTER")
-        tabs.addTab(IndustrialTwinPage(), "10  INDUSTRIAL DIGITAL TWIN")
-        tabs.addTab(VisionPage(), "11  VISION HUD")
+        tabs.addTab(RadarDashboardPage(), "06  RADAR DASHBOARD")
+        tabs.addTab(DroneStatusPage(self.drone_page), "07  DRONE STATUS")
+        tabs.addTab(VisionPage(), "08  VISION HUD")
         self.setCentralWidget(tabs)
 
 
