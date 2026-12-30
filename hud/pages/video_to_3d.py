@@ -305,6 +305,33 @@ class ReconstructionWorker(QThread):
                         yy, xx = np.where(mask)
                         if len(xx) < 12:
                             continue
+
+                        # Extract the visible vehicle silhouette from the segmentation mask.
+                        contours, _ = cv2.findContours(
+                            mask.astype(np.uint8),
+                            cv2.RETR_EXTERNAL,
+                            cv2.CHAIN_APPROX_NONE,
+                        )
+                        outline_points = []
+                        if contours:
+                            contour = max(contours, key=cv2.contourArea)
+                            if cv2.contourArea(contour) >= 12.0:
+                                contour = cv2.approxPolyDP(contour, 0.8, True)
+                                contour_xy = contour.reshape(-1, 2)
+                                ox = np.clip(contour_xy[:, 0], 0, 127)
+                                oy = np.clip(contour_xy[:, 1], 0, 71)
+                                od = depth[oy, ox]
+                                ofx = max(1.0, focal_px * 128.0 / max(1, w))
+                                opx = (ox - 63.5) * od / ofx
+                                opy = (
+                                    float(self.calibration["camera_height"])
+                                    - (oy - 35.5) * od / ofx
+                                )
+                                opz = -od
+                                outline_points = (
+                                    np.column_stack((opx, opy, opz)).reshape(-1).tolist()
+                                )
+
                         if len(xx) > 650:
                             take = np.linspace(0, len(xx) - 1, 650).astype(int)
                             xx, yy = xx[take], yy[take]
@@ -348,6 +375,7 @@ class ReconstructionWorker(QThread):
                                 "confidence": float(confidence),
                                 "position": filtered.tolist(),
                                 "points": shape_points,
+                                "outline": outline_points,
                                 "trail": list(history),
                             }
                         )
