@@ -92,7 +92,15 @@ class VehicleEventStore:
                 INSERT INTO passages(timestamp,plate,vehicle_type,confidence,registered,snapshot,track_id)
                 VALUES(?,?,?,?,?,?,?)
             """,
-                (now, plate or "", vehicle_type, float(confidence), int(registered), snapshot, track_id),
+                (
+                    now,
+                    plate or "",
+                    vehicle_type,
+                    float(confidence),
+                    int(registered),
+                    snapshot,
+                    track_id,
+                ),
             )
         return now, registered
 
