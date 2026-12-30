@@ -337,7 +337,7 @@ class VehicleInferenceWorker(QThread):
                 x1, y1, x2, y2 = [int(v) for v in item.xyxy[0].tolist()]
                 detections.append({
                     "bbox": (x1, y1, x2, y2), "type": label,
-                    "confidence": float(item.conf[0]), "track": None, "plate": "",
+                    "confidence": float(item.conf[0]), "track": None, "plate": "", "plate_bbox": None,
                 })
 
             used = set()
@@ -372,12 +372,17 @@ class VehicleInferenceWorker(QThread):
                         continue
                     try:
                         plate_crop = crop
+                        plate_box_coords = None
                         if plate_model is not None:
                             pr = plate_model.predict(crop, imgsz=416, conf=0.25, verbose=False, device=0 if __import__("torch").cuda.is_available() else "cpu")[0]
                             if len(pr.boxes) == 0:
                                 continue
                             pb = max(pr.boxes, key=lambda box: float(box.conf[0]))
                             px1,py1,px2,py2 = [int(v) for v in pb.xyxy[0].tolist()]
+                            plate_box_coords = (
+                                max(0, x1 + px1), max(0, y1 + py1),
+                                min(width, x1 + px2), min(height, y1 + py2),
+                            )
                             plate_crop = crop[max(0,py1):min(crop.shape[0],py2), max(0,px1):min(crop.shape[1],px2)]
                             if plate_crop.size == 0:
                                 continue
@@ -393,6 +398,7 @@ class VehicleInferenceWorker(QThread):
                                   if 4 <= len(normalize_plate(txt)) <= 10 and float(score) >= 0.30]
                         if ranked:
                             det["plate"] = max(ranked)[1]
+                            det["plate_bbox"] = plate_box_coords
                     except Exception:
                         continue
 
