@@ -1143,7 +1143,10 @@ class VehicleSurveillancePage(QWidget):
             ).copy()
             pixmap = QPixmap.fromImage(image)
             painter = QPainter(pixmap)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+            hud_scale = max(0.85, min(1.8, width / 1280.0))
 
             for det in self.latest_detections:
                 x1, y1, x2, y2 = [int(v) for v in det["bbox"]]
@@ -1224,8 +1227,8 @@ class VehicleSurveillancePage(QWidget):
                 painter.drawEllipse(cx - 3, cy - 3, 6, 6)
                 painter.drawLine(cx, max(0, y1 - 13), cx, y1 - 5)
 
-                # Tactical target card: strong identity hierarchy and a true
-                # horizontal confidence meter, not just a percentage label.
+                # High-legibility tactical identity panel. Dimensions and fonts
+                # scale with source-frame width so the HUD stays readable on HD/4K.
                 plate = det.get("plate") or ""
                 identity = plate if plate else f"TRACK {track_id:03d}"
                 state = (
@@ -1235,55 +1238,58 @@ class VehicleSurveillancePage(QWidget):
                     if plate
                     else "VEHICLE TRACKING"
                 )
-                title_font = QFont("DejaVu Sans Mono", 10, QFont.Weight.Bold)
-                meta_font = QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold)
+                small_px = max(9, int(10 * hud_scale))
+                title_px = max(13, int(15 * hud_scale))
+                meta_font = QFont("DejaVu Sans Mono")
+                meta_font.setPixelSize(small_px)
+                meta_font.setBold(True)
+                title_font = QFont("DejaVu Sans Mono")
+                title_font.setPixelSize(title_px)
+                title_font.setBold(True)
                 painter.setFont(title_font)
                 fm = painter.fontMetrics()
                 tag_w = max(
-                    148,
-                    fm.horizontalAdvance(identity) + 22,
+                    int(220 * hud_scale),
+                    fm.horizontalAdvance(identity) + int(28 * hud_scale),
+                    fm.horizontalAdvance(state) + int(28 * hud_scale),
                 )
-                tag_w = min(tag_w, max(148, min(260, width - 8)))
-                tag_h = 53
+                tag_w = min(tag_w, max(int(190 * hud_scale), min(int(340 * hud_scale), width - 8)))
+                tag_h = int(76 * hud_scale)
                 tag_x = max(4, min(x1, width - tag_w - 4))
-                tag_y = y1 - tag_h - 8
+                tag_y = y1 - tag_h - int(10 * hud_scale)
                 if tag_y < 4:
-                    tag_y = min(height - tag_h - 4, y2 + 8)
+                    tag_y = min(height - tag_h - 4, y2 + int(10 * hud_scale))
                 tag_y = max(4, tag_y)
-                panel_bg = QColor(2, 12, 20, 232)
-                painter.fillRect(tag_x, tag_y, tag_w, tag_h, panel_bg)
-                painter.setPen(
-                    QPen(QColor(color.red(), color.green(), color.blue(), 65), 1)
-                )
+
+                # Opaque dark plate with a bright edge prevents video detail
+                # from bleeding through the text glyphs.
+                painter.fillRect(tag_x, tag_y, tag_w, tag_h, QColor(1, 9, 16, 248))
+                painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 150), 1.2 * hud_scale))
                 painter.drawRect(tag_x, tag_y, tag_w, tag_h)
-                painter.setPen(QPen(color, 2.2))
-                painter.drawLine(tag_x, tag_y, tag_x + 24, tag_y)
-                painter.drawLine(tag_x, tag_y, tag_x, tag_y + 15)
-                painter.drawLine(
-                    tag_x + tag_w - 24, tag_y + tag_h, tag_x + tag_w, tag_y + tag_h
-                )
-                painter.drawLine(
-                    tag_x + tag_w, tag_y + tag_h - 15, tag_x + tag_w, tag_y + tag_h
-                )
+                painter.setPen(QPen(color, 3.0 * hud_scale))
+                painter.drawLine(tag_x, tag_y, tag_x + int(30 * hud_scale), tag_y)
+                painter.drawLine(tag_x, tag_y, tag_x, tag_y + int(20 * hud_scale))
+                painter.drawLine(tag_x + tag_w - int(30 * hud_scale), tag_y + tag_h, tag_x + tag_w, tag_y + tag_h)
+                painter.drawLine(tag_x + tag_w, tag_y + tag_h - int(20 * hud_scale), tag_x + tag_w, tag_y + tag_h)
 
                 painter.setFont(meta_font)
-                painter.setPen(QColor(111, 158, 174))
-                painter.drawText(tag_x + 9, tag_y + 12, f"TARGET  /  T{track_id:03d}")
+                painter.setPen(QColor(166, 204, 218))
+                painter.drawText(tag_x + int(12 * hud_scale), tag_y + int(17 * hud_scale), f"TARGET  /  T{track_id:03d}")
                 painter.setFont(title_font)
-                painter.setPen(color)
-                painter.drawText(tag_x + 9, tag_y + 28, identity[:22])
+                painter.setPen(QColor(255, 255, 255))
+                painter.drawText(tag_x + int(12 * hud_scale), tag_y + int(40 * hud_scale), identity[:22])
                 painter.setFont(meta_font)
-                painter.setPen(QColor(190, 216, 225))
-                painter.drawText(tag_x + 9, tag_y + 41, state)
+                painter.setPen(QColor(170, 255, 225) if verified else QColor(255, 218, 145) if plate else QColor(180, 225, 238))
+                painter.drawText(tag_x + int(12 * hud_scale), tag_y + int(57 * hud_scale), state)
 
-                # Confidence bar: filled proportion represents detector confidence.
-                meter_x = tag_x + 9
-                meter_y = tag_y + 46
-                meter_w = max(32, tag_w - 48)
-                meter_h = 4
+                # Thick confidence meter with a separate high-contrast numeric readout.
+                meter_x = tag_x + int(12 * hud_scale)
+                meter_y = tag_y + int(64 * hud_scale)
+                meter_w = max(int(70 * hud_scale), tag_w - int(66 * hud_scale))
+                meter_h = max(5, int(7 * hud_scale))
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(39, 61, 72))
-                painter.drawRoundedRect(meter_x, meter_y, meter_w, meter_h, 2, 2)
+                painter.setBrush(QColor(44, 65, 76))
+                painter.drawRoundedRect(meter_x, meter_y, meter_w, meter_h, 3 * hud_scale, 3 * hud_scale)
                 fill_w = int(meter_w * max(0, min(100, confidence)) / 100.0)
                 if fill_w > 0:
                     meter_color = (
@@ -1294,11 +1300,14 @@ class VehicleSurveillancePage(QWidget):
                         else QColor(255, 190, 76)
                     )
                     painter.setBrush(meter_color)
-                    painter.drawRoundedRect(meter_x, meter_y, fill_w, meter_h, 2, 2)
+                    painter.drawRoundedRect(meter_x, meter_y, fill_w, meter_h, 3 * hud_scale, 3 * hud_scale)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
-                painter.setPen(QColor(225, 244, 248))
-                painter.drawText(tag_x + tag_w - 35, tag_y + 51, f"{confidence:02d}%")
+                confidence_font = QFont("DejaVu Sans Mono")
+                confidence_font.setPixelSize(max(10, int(11 * hud_scale)))
+                confidence_font.setBold(True)
+                painter.setFont(confidence_font)
+                painter.setPen(QColor(255, 255, 255))
+                painter.drawText(tag_x + tag_w - int(43 * hud_scale), tag_y + int(73 * hud_scale), f"{confidence:02d}%")
 
                 # Short lower data rail follows the target width.
                 rail_y = min(height - 4, y2 + 15)
@@ -1337,7 +1346,7 @@ class VehicleSurveillancePage(QWidget):
                 pixmap.scaled(
                     self.video.size(),
                     Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.FastTransformation,
+                    Qt.TransformationMode.SmoothTransformation,
                 )
             )
         except Exception:
