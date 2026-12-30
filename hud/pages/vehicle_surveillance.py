@@ -626,6 +626,10 @@ class VehicleInferenceWorker(QThread):
                     det["plate"] = track["plate"]
                 if det.get("plate_bbox") is None:
                     det["plate_bbox"] = track.get("plate_bbox")
+                det["registered"] = (
+                    self.store.is_registered(det.get("plate", ""))
+                    if det.get("plate") else False
+                )
 
             for det in detections:
                 if det["type"] not in VEHICLE_CLASSES:
