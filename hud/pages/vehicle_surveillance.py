@@ -500,7 +500,8 @@ class VehicleInferenceWorker(QThread):
                 det["trail"] = history
                 det["registered"] = (
                     self.store.is_registered(det.get("plate", ""))
-                    if det.get("plate") else False
+                    if det.get("plate")
+                    else False
                 )
                 tracks[best_id] = {
                     "bbox": det["bbox"],
@@ -628,7 +629,8 @@ class VehicleInferenceWorker(QThread):
                     det["plate_bbox"] = track.get("plate_bbox")
                 det["registered"] = (
                     self.store.is_registered(det.get("plate", ""))
-                    if det.get("plate") else False
+                    if det.get("plate")
+                    else False
                 )
 
             for det in detections:
@@ -1066,9 +1068,12 @@ class VehicleSurveillancePage(QWidget):
                 person = det["type"] == "person"
                 verified = bool(det.get("registered"))
                 color = (
-                    QColor(89, 255, 177) if verified
-                    else QColor(72, 235, 255) if det.get("plate")
-                    else QColor(255, 190, 76) if not person
+                    QColor(89, 255, 177)
+                    if verified
+                    else QColor(72, 235, 255)
+                    if det.get("plate")
+                    else QColor(255, 190, 76)
+                    if not person
                     else QColor(92, 190, 255)
                 )
                 track_id = int(det.get("track") or 0)
@@ -1080,37 +1085,53 @@ class VehicleSurveillancePage(QWidget):
                 if len(trail) > 1:
                     for idx in range(1, len(trail)):
                         alpha = int(28 + 135 * idx / max(1, len(trail) - 1))
-                        painter.setPen(QPen(
-                            QColor(color.red(), color.green(), color.blue(), alpha),
-                            1.0 + 1.2 * idx / len(trail),
-                        ))
+                        painter.setPen(
+                            QPen(
+                                QColor(color.red(), color.green(), color.blue(), alpha),
+                                1.0 + 1.2 * idx / len(trail),
+                            )
+                        )
                         painter.drawLine(
-                            int(trail[idx - 1][0]), int(trail[idx - 1][1]),
-                            int(trail[idx][0]), int(trail[idx][1]),
+                            int(trail[idx - 1][0]),
+                            int(trail[idx - 1][1]),
+                            int(trail[idx][0]),
+                            int(trail[idx][1]),
                         )
 
                 # Four separated corner brackets with a subtle double-pass glow.
                 corner = max(13, min(31, int(min(box_w, box_h) * 0.20)))
-                painter.setPen(QPen(
-                    QColor(color.red(), color.green(), color.blue(), 48), 6.0,
-                    Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap
-                ))
+                painter.setPen(
+                    QPen(
+                        QColor(color.red(), color.green(), color.blue(), 48),
+                        6.0,
+                        Qt.PenStyle.SolidLine,
+                        Qt.PenCapStyle.RoundCap,
+                    )
+                )
                 for ax, ay, sx, sy in (
-                    (x1, y1, 1, 1), (x2, y1, -1, 1),
-                    (x1, y2, 1, -1), (x2, y2, -1, -1),
+                    (x1, y1, 1, 1),
+                    (x2, y1, -1, 1),
+                    (x1, y2, 1, -1),
+                    (x2, y2, -1, -1),
                 ):
                     painter.drawLine(ax, ay, ax + sx * corner, ay)
                     painter.drawLine(ax, ay, ax, ay + sy * corner)
-                painter.setPen(QPen(color, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap))
+                painter.setPen(
+                    QPen(color, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap)
+                )
                 for ax, ay, sx, sy in (
-                    (x1, y1, 1, 1), (x2, y1, -1, 1),
-                    (x1, y2, 1, -1), (x2, y2, -1, -1),
+                    (x1, y1, 1, 1),
+                    (x2, y1, -1, 1),
+                    (x1, y2, 1, -1),
+                    (x2, y2, -1, -1),
                 ):
                     painter.drawLine(ax, ay, ax + sx * corner, ay)
                     painter.drawLine(ax, ay, ax, ay + sy * corner)
 
                 # Fine registration ticks and a center reticle make the target legible.
-                painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 155), 1))
+                painter.setPen(
+                    QPen(QColor(color.red(), color.green(), color.blue(), 155), 1)
+                )
                 tick = max(5, min(12, int(min(box_w, box_h) * 0.07)))
                 painter.drawLine(cx - tick, cy, cx + tick, cy)
                 painter.drawLine(cx, cy - tick, cx, cy + tick)
@@ -1121,11 +1142,16 @@ class VehicleSurveillancePage(QWidget):
                 # Compact tactical identity strip above the target.
                 plate = det.get("plate") or ""
                 identity = plate if plate else f"UNVERIFIED  /  T{track_id:03d}"
-                state = "REGISTERED" if verified else "PLATE LOCK" if plate else "TRACKING"
+                state = (
+                    "REGISTERED" if verified else "PLATE LOCK" if plate else "TRACKING"
+                )
                 font = QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold)
                 painter.setFont(font)
                 fm = painter.fontMetrics()
-                tag_w = max(fm.horizontalAdvance(identity), fm.horizontalAdvance(state)) + 18
+                tag_w = (
+                    max(fm.horizontalAdvance(identity), fm.horizontalAdvance(state))
+                    + 18
+                )
                 tag_w = min(tag_w, max(100, width - 8))
                 tag_x = max(4, min(x1, width - tag_w - 4))
                 tag_y = max(4, y1 - 37)
@@ -1133,7 +1159,9 @@ class VehicleSurveillancePage(QWidget):
                 painter.setPen(QPen(color, 1.2))
                 painter.drawLine(tag_x, tag_y, tag_x + 17, tag_y)
                 painter.drawLine(tag_x, tag_y, tag_x, tag_y + 10)
-                painter.drawLine(tag_x + tag_w - 17, tag_y + 31, tag_x + tag_w, tag_y + 31)
+                painter.drawLine(
+                    tag_x + tag_w - 17, tag_y + 31, tag_x + tag_w, tag_y + 31
+                )
                 painter.drawLine(tag_x + tag_w, tag_y + 21, tag_x + tag_w, tag_y + 31)
                 painter.setPen(color)
                 painter.drawText(tag_x + 8, tag_y + 13, identity)
@@ -1143,7 +1171,9 @@ class VehicleSurveillancePage(QWidget):
 
                 # Short lower data rail follows the target width.
                 rail_y = min(height - 4, y2 + 15)
-                painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 170), 1))
+                painter.setPen(
+                    QPen(QColor(color.red(), color.green(), color.blue(), 170), 1)
+                )
                 painter.drawLine(x1, rail_y, min(x2, x1 + 34), rail_y)
                 painter.drawLine(max(x1, x2 - 34), rail_y, x2, rail_y)
                 painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
@@ -1164,8 +1194,10 @@ class VehicleSurveillancePage(QWidget):
                         painter.setPen(QPen(amber, 1.5))
                         pc = max(4, min(9, int(min(px2 - px1, py2 - py1) * 0.22)))
                         for ax, ay, sx, sy in (
-                            (px1, py1, 1, 1), (px2, py1, -1, 1),
-                            (px1, py2, 1, -1), (px2, py2, -1, -1),
+                            (px1, py1, 1, 1),
+                            (px2, py1, -1, 1),
+                            (px1, py2, 1, -1),
+                            (px2, py2, -1, -1),
                         ):
                             painter.drawLine(ax, ay, ax + sx * pc, ay)
                             painter.drawLine(ax, ay, ax, ay + sy * pc)
