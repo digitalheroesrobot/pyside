@@ -110,6 +110,7 @@ class ReconstructionWorker(QThread):
         self.previous_gray = None
         self.camera_path = [0.0, 0.0, 0.0]
         self.vehicle_history = defaultdict(lambda: deque(maxlen=90))
+        self.position_filter = {}
         self.frame_index = 0
         self.last_inference_time = 0.0
 
@@ -190,7 +191,7 @@ class ReconstructionWorker(QThread):
             )
             transforms = torch.hub.load("intel-isl/MiDaS", "transforms")
             depth_transform = transforms.small_transform
-            vehicle_model = YOLO("yolov8n.pt")
+            vehicle_model = YOLO("yolov8n-seg.pt")
             self.device_ready.emit("CUDA" if cuda else "CPU")
             self.status.emit("DEPTH + VEHICLE MODELS READY")
         except Exception as exc:
@@ -248,7 +249,7 @@ class ReconstructionWorker(QThread):
                     )
                 small_rgb = cv2.resize(rgb, (128, 72), interpolation=cv2.INTER_AREA)
 
-                pose = self._estimate_camera_motion(gray, cv2, np, focal_px)
+                pose = {"x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0}
                 results = vehicle_model.track(
                     frame,
                     persist=True,
@@ -261,79 +262,48 @@ class ReconstructionWorker(QThread):
                 )
                 vehicles = []
                 result = results[0] if results else None
-                if result is not None and result.boxes is not None:
+                if result is not None and result.boxes is not None and result.masks is not None:
                     boxes = result.boxes
                     xyxy = boxes.xyxy.detach().cpu().numpy()
                     confs = boxes.conf.detach().cpu().numpy()
-                    ids = (
-                        boxes.id.detach().cpu().numpy().astype(int)
-                        if boxes.id is not None
-                        else np.arange(len(xyxy))
-                    )
+                    ids = boxes.id.detach().cpu().numpy().astype(int) if boxes.id is not None else np.arange(len(xyxy))
                     classes = boxes.cls.detach().cpu().numpy().astype(int)
+                    masks = result.masks.data.detach().float().cpu().numpy()
                     names = result.names
-                    for box, confidence, track_id, class_id in zip(
-                        xyxy, confs, ids, classes
-                    ):
-                        x1, y1, x2, y2 = [int(v) for v in box]
-                        sx1 = max(0, min(255, int(x1 * 256 / w)))
-                        sx2 = max(sx1 + 1, min(256, int(x2 * 256 / w)))
-                        sy1 = max(0, min(143, int(y1 * 144 / h)))
-                        sy2 = max(sy1 + 1, min(144, int(y2 * 144 / h)))
-                        patch = depth[sy1:sy2, sx1:sx2]
-                        if patch.size == 0:
+                    for index, (box, confidence, track_id, class_id) in enumerate(zip(xyxy, confs, ids, classes)):
+                        if index >= len(masks):
                             continue
-                        # Use the central region to reduce background contamination.
-                        cy1, cy2 = (
-                            int(patch.shape[0] * 0.25),
-                            max(1, int(patch.shape[0] * 0.80)),
-                        )
-                        cx1, cx2 = (
-                            int(patch.shape[1] * 0.20),
-                            max(1, int(patch.shape[1] * 0.80)),
-                        )
-                        distance = float(np.median(patch[cy1:cy2, cx1:cx2]))
-                        cx, cy = (x1 + x2) * 0.5, (y1 + y2) * 0.5
-                        fx = focal_px
-                        z = distance
-                        x = (cx - w * 0.5) * z / max(1.0, fx)
-                        y = -(cy - h * 0.5) * z / max(1.0, fx)
-                        label = names.get(int(class_id), "vehicle")
-                        # Approximate vehicle cuboid from nominal dimensions and estimated depth.
-                        nominal = {
-                            "car": (1.8, 1.5, 4.2),
-                            "truck": (2.5, 3.0, 7.0),
-                            "bus": (2.5, 3.0, 10.0),
-                            "motorcycle": (0.9, 1.4, 2.1),
-                        }
-                        vw, vh, vl = nominal.get(label, (1.8, 1.5, 4.2))
-                        scale = max(0.25, min(2.5, z / 5.0))
-                        yaw = float(pose.get("yaw", 0.0))
-                        # Match the viewer's camera convention: forward depth is negative Z.
-                        world_x = float(pose["x"] + np.cos(yaw) * x + np.sin(yaw) * z)
-                        world_z = float(pose["z"] + np.sin(yaw) * x - np.cos(yaw) * z)
+                        label = names.get(int(class_id), 'vehicle')
+                        x1, y1, x2, y2 = [int(v) for v in box]
+                        mask = cv2.resize(masks[index], (128, 72), interpolation=cv2.INTER_NEAREST) > 0.5
+                        sx1, sx2 = max(0, min(127, int(x1 * 128 / w))), max(1, min(128, int(x2 * 128 / w)))
+                        sy1, sy2 = max(0, min(71, int(y1 * 72 / h))), max(1, min(72, int(y2 * 72 / h)))
+                        roi = np.zeros_like(mask, dtype=bool)
+                        roi[sy1:sy2, sx1:sx2] = True
+                        mask &= roi
+                        yy, xx = np.where(mask)
+                        if len(xx) < 12:
+                            continue
+                        if len(xx) > 650:
+                            take = np.linspace(0, len(xx) - 1, 650).astype(int)
+                            xx, yy = xx[take], yy[take]
+                        d = depth[yy, xx]
+                        fx = max(1.0, focal_px * 128.0 / max(1, w))
+                        px = (xx - 63.5) * d / fx
+                        py = float(self.calibration['camera_height']) - (yy - 35.5) * d / fx
+                        pz = -d
+                        rgb_values = small_rgb[yy, xx].astype(np.float32) / 255.0
+                        shape_points = np.column_stack((px, py, pz, rgb_values)).reshape(-1).tolist()
+                        lower = yy >= np.percentile(yy, 70)
+                        if not np.any(lower):
+                            lower = np.ones_like(yy, dtype=bool)
+                        raw_position = np.array([float(np.median(px[lower])), 0.0, float(np.median(pz[lower]))])
+                        previous = self.position_filter.get(int(track_id))
+                        filtered = raw_position if previous is None else previous * 0.72 + raw_position * 0.28
+                        self.position_filter[int(track_id)] = filtered
                         history = self.vehicle_history[int(track_id)]
-                        world_y = float(
-                            self.calibration["camera_height"] + y + pose["y"]
-                        )
-                        heading = 0.0
-                        if history:
-                            dx = world_x - history[-1][0]
-                            dz = world_z - history[-1][2]
-                            if abs(dx) + abs(dz) > 1e-4:
-                                heading = float(np.arctan2(dx, dz))
-                        history.append([world_x, world_y, world_z])
-                        vehicles.append(
-                            {
-                                "id": int(track_id),
-                                "type": label,
-                                "confidence": float(confidence),
-                                "position": [world_x, world_y, world_z],
-                                "yaw": heading,
-                                "dimensions": [vw * scale, vh * scale, vl * scale],
-                                "trail": list(history),
-                            }
-                        )
+                        history.append(filtered.tolist())
+                        vehicles.append({'id': int(track_id), 'type': label, 'confidence': float(confidence), 'position': filtered.tolist(), 'points': shape_points, 'trail': list(history)})
 
                 elapsed = time.perf_counter() - started
                 payload = {
@@ -341,7 +311,7 @@ class ReconstructionWorker(QThread):
                     "rgb": small_rgb.reshape(-1).tolist(),
                     "width": 128,
                     "height": 72,
-                    "fx": focal_px * 256.0 / max(1, w),
+                    "fx": focal_px * 128.0 / max(1, w),
                     "sourceWidth": w,
                     "vehicles": vehicles,
                     "cameraPose": pose,
