@@ -215,8 +215,16 @@ class ReconstructionWorker(QThread):
                     ).squeeze()
                 relative = prediction.detach().float().cpu().numpy()
                 relative = cv2.normalize(relative, None, 0.0, 1.0, cv2.NORM_MINMAX)
-                # Relative inverse depth is normalized; scale is not metric without a reference.
+                # MiDaS depth is relative. When calibrated, the operator places a
+                # known-distance reference at the image center and enters that distance.
                 depth = 0.7 + (1.0 - relative) * 7.0
+                if self.calibration.get("calibrated"):
+                    center = depth[
+                        int(depth.shape[0] * 0.40):int(depth.shape[0] * 0.60),
+                        int(depth.shape[1] * 0.40):int(depth.shape[1] * 0.60),
+                    ]
+                    reference_depth = float(np.median(center)) if center.size else float(np.median(depth))
+                    depth *= float(self.calibration["reference_distance"]) / max(0.05, reference_depth)
                 small_rgb = cv2.resize(rgb, (256, 144), interpolation=cv2.INTER_AREA)
 
                 pose = self._estimate_camera_motion(gray, cv2, np, focal_px)
@@ -283,13 +291,13 @@ class ReconstructionWorker(QThread):
                         world_x = float(pose["x"] + np.cos(yaw) * x - np.sin(yaw) * z)
                         world_z = float(pose["z"] + np.sin(yaw) * x + np.cos(yaw) * z)
                         history = self.vehicle_history[int(track_id)]
-                        history.append([world_x, float(y + pose["y"]), world_z])
+                        world_y = float(self.calibration["camera_height"] + y + pose["y"])\n                        history.append([world_x, world_y, world_z])
                         vehicles.append(
                             {
                                 "id": int(track_id),
                                 "type": label,
                                 "confidence": float(confidence),
-                                "position": [world_x, float(y + pose["y"]), world_z],
+                                "position": [world_x, world_y, world_z],
                                 "dimensions": [vw * scale, vh * scale, vl * scale],
                                 "trail": list(history),
                             }
