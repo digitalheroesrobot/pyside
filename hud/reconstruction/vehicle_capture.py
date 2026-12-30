@@ -72,7 +72,20 @@ class VehicleCaptureManager:
 
         folder = self.root / f"track_{track_id:06d}"
         folder.mkdir(parents=True, exist_ok=True)
-        records = self.frame_records.setdefault(track_id, [])
+        if track_id not in self.frame_records:
+            existing_manifest = folder / "manifest.json"
+            existing_records = []
+            if existing_manifest.is_file():
+                try:
+                    saved = json.loads(existing_manifest.read_text(encoding="utf-8"))
+                    existing_records = [
+                        item for item in saved.get("frames", [])
+                        if (folder / item.get("image", "")).is_file()
+                    ]
+                except (OSError, ValueError, TypeError):
+                    existing_records = []
+            self.frame_records[track_id] = existing_records
+        records = self.frame_records[track_id]
         score = sharpness * min(1.0, area / max(1.0, crop_area * 0.25))
         if len(records) >= self.max_frames and score <= min(
             item["score"] for item in records
