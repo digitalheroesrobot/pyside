@@ -9,6 +9,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl
 from PySide6.QtGui import QImage, QPixmap
+from hud.reconstruction.vehicle_capture import VehicleCaptureManager
+
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
@@ -139,6 +141,7 @@ class ReconstructionWorker(QThread):
         self.track_last_seen = {}
         self.frame_index = 0
         self.last_inference_time = 0.0
+        self.capture_manager = VehicleCaptureManager(VIDEO3D_ASSET_DIR / "reconstructed")
 
     def stop(self):
         self.running = False
@@ -343,6 +346,12 @@ class ReconstructionWorker(QThread):
                             np.ones((3, 3), dtype=np.uint8),
                             iterations=1,
                         ).astype(bool)
+                        # Preserve original-resolution, alpha-masked observations for
+                        # the offline vehicle-mesh reconstruction stage.
+                        capture_count = self.capture_manager.capture(
+                            frame, masks[index] > 0.5, box, int(track_id),
+                            label, float(confidence), self.frame_index
+                        )
                         yy, xx = np.where(mask)
                         if len(xx) < 12:
                             continue
@@ -474,6 +483,8 @@ class ReconstructionWorker(QThread):
                                 "surfaceIndices": surface_indices,
                                 "outline": outline_points,
                                 "trail": list(history),
+                                "captureFrames": int(capture_count),
+                                "reconstructionStatus": "CAPTURE_READY" if capture_count >= 3 else "COLLECTING",
                             }
                         )
 
@@ -487,6 +498,7 @@ class ReconstructionWorker(QThread):
                     self.track_last_seen.pop(stale_id, None)
                     self.position_filter.pop(stale_id, None)
                     self.vehicle_history.pop(stale_id, None)
+                    self.capture_manager.last_capture.pop(stale_id, None)
 
                 elapsed = time.perf_counter() - started
                 payload = {
@@ -542,7 +554,7 @@ class VideoTo3DPage(QWidget):
             "color:#eafaff;font-size:16px;font-weight:900;letter-spacing:1.5px;"
         )
         subtitle = QLabel(
-            "3D VEHICLE DETECTION  •  TEMPORAL MAPPING  •  MONOCULAR VISUAL ODOMETRY"
+            "FIXED CCTV  •  VEHICLE TRACKING  •  MULTI-FRAME 3D ASSET CAPTURE"
         )
         subtitle.setObjectName("Eyebrow")
         title_box.addWidget(title)
@@ -738,7 +750,7 @@ class VideoTo3DPage(QWidget):
         self.reconstruction_worker.start()
         self.start_button.setEnabled(False)
         self.stop_button.setEnabled(True)
-        self.status.setText("STARTING DEPTH / DETECTION / VISUAL ODOMETRY")
+        self.status.setText("STARTING VEHICLE DETECTION / TRACKING / MULTI-FRAME CAPTURE")
 
     def stop_pipeline(self):
         for worker in (self.capture_worker, self.reconstruction_worker):
