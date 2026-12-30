@@ -6,6 +6,7 @@ import re
 import sqlite3
 import time
 import threading
+from urllib.parse import urlsplit
 
 from PySide6.QtCore import Qt, QThread, Signal, QTimer
 from PySide6.QtGui import QImage, QPixmap
@@ -187,15 +188,37 @@ class VehicleCaptureWorker(QThread):
                 "OpenCV is required. Install requirements-vehicle-vision.txt."
             )
             return
-        capture = cv2.VideoCapture(self.source)
+        is_stream = str(self.source).lower().startswith(("rtsp://", "rtsps://", "http://", "https://"))
+        self.status.emit("CONNECTING TO IP CAMERA..." if is_stream else "OPENING VIDEO FILE...")
+        capture = None
+
+        def open_capture():
+            # Prefer FFmpeg for network streams; retain a compatibility fallback.
+            if is_stream:
+                try:
+                    cap = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG)
+                except Exception:
+                    cap = cv2.VideoCapture(self.source)
+                try:
+                    if hasattr(cv2, "CAP_PROP_OPEN_TIMEOUT_MSEC"):
+                        cap.set(cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 8000)
+                    if hasattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC"):
+                        cap.set(cv2.CAP_PROP_READ_TIMEOUT_MSEC, 5000)
+                except Exception:
+                    pass
+                return cap
+            return cv2.VideoCapture(self.source)
+
+        capture = open_capture()
         if not capture.isOpened():
+            capture.release()
             with self.buffer.lock:
                 self.buffer.ended = True
-            self.failed.emit(f"Could not open video source: {self.source}")
+            self.failed.emit("Could not connect to the selected video source. Check the URL, network, credentials and camera stream path.")
             return
         fps = capture.get(cv2.CAP_PROP_FPS)
         frame_interval = 1.0 / min(60.0, max(10.0, fps if fps and fps > 1 else 25.0))
-        self.status.emit("VIDEO READY / WAITING FOR VEHICLE MODEL")
+        self.status.emit(("IP CAMERA CONNECTED / WAITING FOR AI" if is_stream else "VIDEO READY / WAITING FOR VEHICLE MODEL"))
         while self._running:
             with self.buffer.lock:
                 ai_ready = self.buffer.ai_ready
@@ -212,6 +235,28 @@ class VehicleCaptureWorker(QThread):
                     continue
                 ok, frame = capture.read()
                 if not ok:
+                    if is_stream and self._running:
+                        capture.release()
+                        self.status.emit("IP CAMERA INTERRUPTED / RECONNECTING...")
+                        reconnected = False
+                        for attempt in range(1, 6):
+                            if not self._running:
+                                break
+                            self.msleep(min(1000 * attempt, 3000))
+                            candidate = open_capture()
+                            if candidate.isOpened():
+                                capture = candidate
+                                reconnected = True
+                                self.status.emit("IP CAMERA RECONNECTED")
+                                break
+                            candidate.release()
+                        if reconnected:
+                            next_frame_at = time.perf_counter()
+                            continue
+                        with self.buffer.lock:
+                            self.buffer.ended = True
+                        self.failed.emit("IP camera stream was lost. Reconnection failed after 5 attempts.")
+                        break
                     with self.buffer.lock:
                         self.buffer.ended = True
                     self.status.emit("VIDEO COMPLETE")
@@ -575,7 +620,7 @@ class VehicleSurveillancePage(QWidget):
         self.source_label = QLabel("NO VIDEO SELECTED")
         self.source_label.setObjectName("Muted")
         row.addWidget(self.source_label, 1)
-        self.open_button = QPushButton("OPEN ENTRY VIDEO")
+        self.open_button = QPushButton("OPEN VIDEO FILE")
         self.open_button.setObjectName("Primary")
         self.open_button.clicked.connect(self.open_video)
         row.addWidget(self.open_button)
@@ -588,6 +633,20 @@ class VehicleSurveillancePage(QWidget):
         self.pause_button.setEnabled(False)
         row.addWidget(self.pause_button)
         root.addWidget(ribbon)
+
+        camera_row = self._panel()
+        camera_layout = QHBoxLayout(camera_row)
+        camera_layout.setContentsMargins(10, 7, 10, 7)
+        camera_layout.addWidget(self._kicker("IP CAMERA URL"))
+        self.camera_url_input = QLineEdit()
+        self.camera_url_input.setPlaceholderText("rtsp://user:password@camera-ip:554/stream  |  http(s)://...")
+        self.camera_url_input.setClearButtonEnabled(True)
+        camera_layout.addWidget(self.camera_url_input, 1)
+        self.connect_camera_button = QPushButton("CONNECT IP CAMERA")
+        self.connect_camera_button.setObjectName("Primary")
+        self.connect_camera_button.clicked.connect(self.connect_ip_camera)
+        camera_layout.addWidget(self.connect_camera_button)
+        root.addWidget(camera_row)
 
         stats = QHBoxLayout()
         self.vehicle_count = self._metric("VEHICLES LOGGED", "00")
@@ -765,6 +824,34 @@ class VehicleSurveillancePage(QWidget):
                 self.video.setText("UNABLE TO DISPLAY VIDEO PREVIEW")
                 QMessageBox.warning(self, "Video input", str(exc))
 
+    def connect_ip_camera(self):
+        url = self.camera_url_input.text().strip()
+        parsed = urlsplit(url)
+        if parsed.scheme.lower() not in {"rtsp", "rtsps", "http", "https"} or not parsed.hostname:
+            QMessageBox.information(
+                self,
+                "IP camera source",
+                "Enter a valid RTSP, RTSPS, HTTP or HTTPS camera stream URL.",
+            )
+            return
+        if self.capture_worker and self.capture_worker.isRunning():
+            QMessageBox.information(
+                self,
+                "IP camera source",
+                "Wait for the current source to stop before connecting another camera.",
+            )
+            return
+        self.source = url
+        # Never display embedded camera credentials or URL query tokens in the HUD.
+        host = parsed.hostname or "CAMERA"
+        port = f":{parsed.port}" if parsed.port else ""
+        self.source_label.setText(f"{parsed.scheme.upper()} CAMERA  /  {host}{port}")
+        self.system_status.setText("IP CAMERA SOURCE SELECTED")
+        self.video_state.setText("CONNECTING TO IP CAMERA STREAM...")
+        self.video.setText("ESTABLISHING LIVE CAMERA CONNECTION...")
+        self.play_button.setEnabled(True)
+        self.start_video()
+
     def start_video(self):
         if not self.source:
             return
@@ -787,7 +874,7 @@ class VehicleSurveillancePage(QWidget):
         self.open_button.setEnabled(False)
         self.play_button.setEnabled(False)
         self.pause_button.setEnabled(True)
-        self.system_status.setText("VIDEO + AI STARTING")
+        self.system_status.setText("IP CAMERA + AI STARTING" if str(self.source).lower().startswith(("rtsp://", "rtsps://", "http://", "https://")) else "VIDEO + AI STARTING")
         self.render_timer.start()
         self.capture_worker.start()
         self.inference_worker.start()
@@ -942,7 +1029,7 @@ class VehicleSurveillancePage(QWidget):
         self.open_button.setEnabled(True)
         self.play_button.setEnabled(bool(self.source))
         self.pause_button.setEnabled(False)
-        self.system_status.setText("VIDEO COMPLETE / READY")
+        self.system_status.setText("SOURCE STOPPED / READY")
 
     def register_vehicle(self):
         try:
