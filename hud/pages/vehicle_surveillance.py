@@ -491,12 +491,24 @@ class VehicleInferenceWorker(QThread):
                 used.add(best_id)
                 det["track"] = best_id
                 previous_track = tracks.get(best_id, {})
+                x1, y1, x2, y2 = det["bbox"]
+                center = ((x1 + x2) // 2, (y1 + y2) // 2)
+                history = list(previous_track.get("history", []))
+                if not history or history[-1] != center:
+                    history.append(center)
+                history = history[-18:]
+                det["trail"] = history
+                det["registered"] = (
+                    self.store.is_registered(det.get("plate", ""))
+                    if det.get("plate") else False
+                )
                 tracks[best_id] = {
                     "bbox": det["bbox"],
                     "type": det["type"],
                     "last": sequence,
                     "plate": previous_track.get("plate", ""),
                     "plate_bbox": previous_track.get("plate_bbox"),
+                    "history": history,
                 }
 
             # Restore the last known plate from each active track before deciding
@@ -1041,75 +1053,118 @@ class VehicleSurveillancePage(QWidget):
             pixmap = QPixmap.fromImage(image)
             painter = QPainter(pixmap)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            for det in self.latest_detections:
-                x1, y1, x2, y2 = det["bbox"]
-                person = det["type"] == "person"
-                color = QColor(70, 225, 245) if person else QColor(70, 255, 175)
-                pen = QPen(color, 1.5)
-                painter.setPen(pen)
-                # Minimal HUD frame: four luminous corner brackets, not a heavy rectangle.
-                corner = max(12, min(26, int(min(x2 - x1, y2 - y1) * 0.18)))
-                painter.drawLine(x1, y1, x1 + corner, y1)
-                painter.drawLine(x1, y1, x1, y1 + corner)
-                painter.drawLine(x2, y1, x2 - corner, y1)
-                painter.drawLine(x2, y1, x2, y1 + corner)
-                painter.drawLine(x1, y2, x1 + corner, y2)
-                painter.drawLine(x1, y2, x1, y2 - corner)
-                painter.drawLine(x2, y2, x2 - corner, y2)
-                painter.drawLine(x2, y2, x2, y2 - corner)
-                painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
-                tag = f"{det['type'].upper()}  /  T{det['track']:03d}"
-                if det.get("plate"):
-                    tag += f"  /  {det['plate']}"
-                tag_width = painter.fontMetrics().horizontalAdvance(tag) + 14
-                tag_y = max(20, y1 - 7)
-                painter.fillRect(x1, tag_y - 20, tag_width, 18, QColor(3, 18, 27, 220))
-                painter.drawText(x1 + 7, tag_y - 7, tag)
-                painter.setPen(QPen(QColor(160, 255, 235, 150), 1))
-                painter.drawLine(
-                    (x1 + x2) // 2 - 4,
-                    (y1 + y2) // 2,
-                    (x1 + x2) // 2 + 4,
-                    (y1 + y2) // 2,
-                )
-                painter.drawLine(
-                    (x1 + x2) // 2,
-                    (y1 + y2) // 2 - 4,
-                    (x1 + x2) // 2,
-                    (y1 + y2) // 2 + 4,
-                )
 
-                # A second, compact HUD frame follows the actual plate region.
+            for det in self.latest_detections:
+                x1, y1, x2, y2 = [int(v) for v in det["bbox"]]
+                box_w, box_h = max(1, x2 - x1), max(1, y2 - y1)
+                if box_w < 2 or box_h < 2:
+                    continue
+                person = det["type"] == "person"
+                verified = bool(det.get("registered"))
+                color = (
+                    QColor(89, 255, 177) if verified
+                    else QColor(72, 235, 255) if det.get("plate")
+                    else QColor(255, 190, 76) if not person
+                    else QColor(92, 190, 255)
+                )
+                track_id = int(det.get("track") or 0)
+                cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+                confidence = int(float(det.get("confidence", 0.0)) * 100)
+
+                # Motion history: a fading, segmented path behind the live target.
+                trail = det.get("trail", [])
+                if len(trail) > 1:
+                    for idx in range(1, len(trail)):
+                        alpha = int(28 + 135 * idx / max(1, len(trail) - 1))
+                        painter.setPen(QPen(
+                            QColor(color.red(), color.green(), color.blue(), alpha),
+                            1.0 + 1.2 * idx / len(trail),
+                        ))
+                        painter.drawLine(
+                            int(trail[idx - 1][0]), int(trail[idx - 1][1]),
+                            int(trail[idx][0]), int(trail[idx][1]),
+                        )
+
+                # Four separated corner brackets with a subtle double-pass glow.
+                corner = max(13, min(31, int(min(box_w, box_h) * 0.20)))
+                painter.setPen(QPen(
+                    QColor(color.red(), color.green(), color.blue(), 48), 6.0,
+                    Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap
+                ))
+                for ax, ay, sx, sy in (
+                    (x1, y1, 1, 1), (x2, y1, -1, 1),
+                    (x1, y2, 1, -1), (x2, y2, -1, -1),
+                ):
+                    painter.drawLine(ax, ay, ax + sx * corner, ay)
+                    painter.drawLine(ax, ay, ax, ay + sy * corner)
+                painter.setPen(QPen(color, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.SquareCap))
+                for ax, ay, sx, sy in (
+                    (x1, y1, 1, 1), (x2, y1, -1, 1),
+                    (x1, y2, 1, -1), (x2, y2, -1, -1),
+                ):
+                    painter.drawLine(ax, ay, ax + sx * corner, ay)
+                    painter.drawLine(ax, ay, ax, ay + sy * corner)
+
+                # Fine registration ticks and a center reticle make the target legible.
+                painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 155), 1))
+                tick = max(5, min(12, int(min(box_w, box_h) * 0.07)))
+                painter.drawLine(cx - tick, cy, cx + tick, cy)
+                painter.drawLine(cx, cy - tick, cx, cy + tick)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawEllipse(cx - 3, cy - 3, 6, 6)
+                painter.drawLine(cx, max(0, y1 - 13), cx, y1 - 5)
+
+                # Compact tactical identity strip above the target.
+                plate = det.get("plate") or ""
+                identity = plate if plate else f"UNVERIFIED  /  T{track_id:03d}"
+                state = "REGISTERED" if verified else "PLATE LOCK" if plate else "TRACKING"
+                font = QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold)
+                painter.setFont(font)
+                fm = painter.fontMetrics()
+                tag_w = max(fm.horizontalAdvance(identity), fm.horizontalAdvance(state)) + 18
+                tag_w = min(tag_w, max(100, width - 8))
+                tag_x = max(4, min(x1, width - tag_w - 4))
+                tag_y = max(4, y1 - 37)
+                painter.fillRect(tag_x, tag_y, tag_w, 31, QColor(2, 13, 21, 222))
+                painter.setPen(QPen(color, 1.2))
+                painter.drawLine(tag_x, tag_y, tag_x + 17, tag_y)
+                painter.drawLine(tag_x, tag_y, tag_x, tag_y + 10)
+                painter.drawLine(tag_x + tag_w - 17, tag_y + 31, tag_x + tag_w, tag_y + 31)
+                painter.drawLine(tag_x + tag_w, tag_y + 21, tag_x + tag_w, tag_y + 31)
+                painter.setPen(color)
+                painter.drawText(tag_x + 8, tag_y + 13, identity)
+                painter.setPen(QColor(177, 211, 221))
+                painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
+                painter.drawText(tag_x + 8, tag_y + 25, f"{state}  /  {confidence}%")
+
+                # Short lower data rail follows the target width.
+                rail_y = min(height - 4, y2 + 15)
+                painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 170), 1))
+                painter.drawLine(x1, rail_y, min(x2, x1 + 34), rail_y)
+                painter.drawLine(max(x1, x2 - 34), rail_y, x2, rail_y)
+                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+                painter.setPen(QColor(190, 224, 232))
+                detail = f"{det['type'].upper()}  {box_w}x{box_h}"
+                detail_w = painter.fontMetrics().horizontalAdvance(detail)
+                if detail_w + 12 < box_w:
+                    painter.drawText(cx - detail_w // 2, rail_y - 3, detail)
+
+                # Plate lock receives its own amber micro-reticle.
                 plate_box = det.get("plate_bbox")
                 if plate_box:
-                    px1, py1, px2, py2 = plate_box
+                    px1, py1, px2, py2 = [int(v) for v in plate_box]
                     if px2 > px1 and py2 > py1:
-                        plate_color = QColor(255, 196, 74)
-                        painter.setPen(QPen(plate_color, 1.8))
-                        pc = max(4, min(10, int(min(px2 - px1, py2 - py1) * 0.25)))
-                        painter.drawLine(px1, py1, px1 + pc, py1)
-                        painter.drawLine(px1, py1, px1, py1 + pc)
-                        painter.drawLine(px2, py1, px2 - pc, py1)
-                        painter.drawLine(px2, py1, px2, py1 + pc)
-                        painter.drawLine(px1, py2, px1 + pc, py2)
-                        painter.drawLine(px1, py2, px1, py2 - pc)
-                        painter.drawLine(px2, py2, px2 - pc, py2)
-                        painter.drawLine(px2, py2, px2, py2 - pc)
-                        plate_tag = det.get("plate") or "PLATE DETECTED"
-                        painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
-                        plate_tag_width = (
-                            painter.fontMetrics().horizontalAdvance(plate_tag) + 12
-                        )
-                        plate_tag_y = min(height - 3, py2 + 17)
-                        painter.fillRect(
-                            px1,
-                            plate_tag_y - 14,
-                            plate_tag_width,
-                            14,
-                            QColor(24, 19, 7, 225),
-                        )
-                        painter.setPen(plate_color)
-                        painter.drawText(px1 + 6, plate_tag_y - 3, plate_tag)
+                        amber = QColor(255, 194, 78)
+                        painter.setPen(QPen(QColor(255, 194, 78, 55), 5))
+                        painter.drawRect(px1, py1, px2 - px1, py2 - py1)
+                        painter.setPen(QPen(amber, 1.5))
+                        pc = max(4, min(9, int(min(px2 - px1, py2 - py1) * 0.22)))
+                        for ax, ay, sx, sy in (
+                            (px1, py1, 1, 1), (px2, py1, -1, 1),
+                            (px1, py2, 1, -1), (px2, py2, -1, -1),
+                        ):
+                            painter.drawLine(ax, ay, ax + sx * pc, ay)
+                            painter.drawLine(ax, ay, ax, ay + sy * pc)
             painter.end()
             self.video.setPixmap(
                 pixmap.scaled(
