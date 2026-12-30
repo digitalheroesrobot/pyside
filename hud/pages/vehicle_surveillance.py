@@ -486,6 +486,15 @@ class VehicleInferenceWorker(QThread):
                     "plate_bbox": previous_track.get("plate_bbox"),
                 }
 
+            # Restore the last known plate from each active track before deciding
+            # whether another plate scan is needed.
+            for det in detections:
+                track = tracks.get(det["track"], {})
+                if track.get("plate"):
+                    det["plate"] = track["plate"]
+                if track.get("plate_bbox") is not None:
+                    det["plate_bbox"] = track["plate_bbox"]
+
             # Scan each unrecognized vehicle periodically, not all vehicles on a
             # fixed global frame counter. Batch plate detection to reduce model calls.
             scan_now = time.perf_counter()
