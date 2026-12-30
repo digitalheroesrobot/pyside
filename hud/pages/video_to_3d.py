@@ -329,7 +329,9 @@ class ReconstructionWorker(QThread):
                                 )
                                 opz = -od
                                 outline_points = (
-                                    np.column_stack((opx, opy, opz)).reshape(-1).tolist()
+                                    np.column_stack((opx, opy, opz))
+                                    .reshape(-1)
+                                    .tolist()
                                 )
 
                         if len(xx) > 650:
