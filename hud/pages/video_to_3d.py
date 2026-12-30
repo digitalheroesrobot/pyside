@@ -309,8 +309,9 @@ class ReconstructionWorker(QThread):
                         vw, vh, vl = nominal.get(label, (1.8, 1.5, 4.2))
                         scale = max(0.25, min(2.5, z / 5.0))
                         yaw = float(pose.get("yaw", 0.0))
-                        world_x = float(pose["x"] + np.cos(yaw) * x - np.sin(yaw) * z)
-                        world_z = float(pose["z"] + np.sin(yaw) * x + np.cos(yaw) * z)
+                        # Match the viewer's camera convention: forward depth is negative Z.
+                        world_x = float(pose["x"] + np.cos(yaw) * x + np.sin(yaw) * z)
+                        world_z = float(pose["z"] + np.sin(yaw) * x - np.cos(yaw) * z)
                         history = self.vehicle_history[int(track_id)]
                         world_y = float(
                             self.calibration["camera_height"] + y + pose["y"]
