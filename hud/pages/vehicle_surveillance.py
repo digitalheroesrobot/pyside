@@ -147,6 +147,7 @@ class LatestFrameBuffer:
         self.sequence = 0
         self.paused = False
         self.ended = False
+        self.ai_ready = False
 
     def publish(self, frame):
         with self.lock:
@@ -188,7 +189,13 @@ class VehicleCaptureWorker(QThread):
             return
         fps = capture.get(cv2.CAP_PROP_FPS)
         frame_interval = 1.0 / min(60.0, max(10.0, fps if fps and fps > 1 else 25.0))
-        self.status.emit("VIDEO DECODER ONLINE")
+        self.status.emit("VIDEO READY / WAITING FOR VEHICLE MODEL")
+        while self._running:
+            with self.buffer.lock:
+                ai_ready = self.buffer.ai_ready
+            if ai_ready:
+                break
+            self.msleep(30)
         next_frame_at = time.perf_counter()
         try:
             while self._running:
@@ -241,6 +248,8 @@ class VehicleInferenceWorker(QThread):
             import cv2
             from ultralytics import YOLO
         except ImportError as exc:
+            with self.buffer.lock:
+                self.buffer.ai_ready = True
             self.failed.emit(
                 "Vehicle AI dependencies are missing. Install with: "
                 "python3 -m pip install -r requirements-vehicle-vision.txt "
@@ -260,8 +269,15 @@ class VehicleInferenceWorker(QThread):
         try:
             model = YOLO("yolov8n.pt")
         except Exception as exc:
+            with self.buffer.lock:
+                self.buffer.ai_ready = True
             self.failed.emit(f"Vehicle detector initialization failed: {exc}")
             return
+
+        # Start video as soon as the main detector is ready; optional OCR models
+        # continue loading without delaying playback.
+        with self.buffer.lock:
+            self.buffer.ai_ready = True
 
         plate_model = None
         reader = None
