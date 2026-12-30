@@ -40,7 +40,27 @@ function addVehicle(v){
  const positions=new Float32Array(count*3),colors=new Float32Array(count*3);
  for(let i=0;i<count;i++){const k=i*6,j=i*3;positions[j]=values[k];positions[j+1]=values[k+1];positions[j+2]=values[k+2];colors[j]=values[k+3];colors[j+1]=values[k+4];colors[j+2]=values[k+5]}
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
- const cloud=new THREE.Points(geometry,new THREE.PointsMaterial({size:.045,vertexColors:true,sizeAttenuation:true}));vehicleGroup.add(cloud);
+ const cloud=new THREE.Points(geometry,new THREE.PointsMaterial({size:.055,vertexColors:true,sizeAttenuation:true}));vehicleGroup.add(cloud);
+
+ // Draw the actual segmented vehicle boundary projected into the 3D depth scene.
+ const outline=v.outline||[];
+ if(outline.length>=9){
+  const outlinePositions=new Float32Array(outline);
+  const outlineGeometry=new THREE.BufferGeometry();
+  outlineGeometry.setAttribute('position',new THREE.BufferAttribute(outlinePositions,3));
+  const outlineLine=new THREE.LineLoop(
+   outlineGeometry,
+   new THREE.LineBasicMaterial({color:0x69fff0,transparent:true,opacity:.98,depthTest:false})
+  );
+  outlineLine.renderOrder=20;
+  vehicleGroup.add(outlineLine);
+  const edgeDots=new THREE.Points(
+   outlineGeometry,
+   new THREE.PointsMaterial({color:0xdfffff,size:.075,sizeAttenuation:true,depthTest:false})
+  );
+  edgeDots.renderOrder=21;
+  vehicleGroup.add(edgeDots);
+ }
  const labelCanvas=document.createElement('canvas');labelCanvas.width=256;labelCanvas.height=64;
  const ctx=labelCanvas.getContext('2d');ctx.fillStyle='rgba(3,13,20,.9)';ctx.fillRect(0,0,256,64);ctx.fillStyle='#8ff8ed';ctx.font='bold 25px monospace';ctx.fillText('TRACK '+String(v.id).padStart(3,'0'),10,29);ctx.fillStyle='#c5d9df';ctx.font='17px monospace';ctx.fillText(v.type.toUpperCase()+'  '+Math.round(v.confidence*100)+'%',10,52);
  const tex=new THREE.CanvasTexture(labelCanvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sprite.scale.set(1.8,.45,1);sprite.position.set(v.position[0],v.position[1]+1.1,v.position[2]);vehicleGroup.add(sprite);
