@@ -1170,7 +1170,8 @@ class VehicleSurveillancePage(QWidget):
             visible_detections = self.latest_detections
             if self.selected_track_id is not None:
                 visible_detections = [
-                    det for det in self.latest_detections
+                    det
+                    for det in self.latest_detections
                     if det.get("track") == self.selected_track_id
                 ]
                 self.selected_track_last_seen = bool(visible_detections)
@@ -1319,10 +1320,13 @@ class VehicleSurveillancePage(QWidget):
 
                 painter.setFont(meta_font)
                 is_selected = self.selected_track_id == track_id
-                painter.setPen(QColor(255, 105, 105) if is_selected else QColor(166, 204, 218))
+                painter.setPen(
+                    QColor(255, 105, 105) if is_selected else QColor(166, 204, 218)
+                )
                 target_caption = (
                     f"SELECTED TARGET  /  T{track_id:03d}"
-                    if is_selected else f"TARGET  /  T{track_id:03d}"
+                    if is_selected
+                    else f"TARGET  /  T{track_id:03d}"
                 )
                 painter.drawText(
                     tag_x + int(12 * hud_scale),
