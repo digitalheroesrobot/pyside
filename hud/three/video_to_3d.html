@@ -16,17 +16,21 @@ button:hover{border-color:#58e5da;color:#7af4e9}
 <div id="hud"><div class="k">AEROS / 3D RECONSTRUCTION</div><div id="title">TEMPORAL VEHICLE SCENE</div><div id="meta">WAITING FOR DEPTH + DETECTION<br>POSE: RELATIVE / SCALE AMBIGUOUS</div></div>
 <div id="empty">START RECONSTRUCTION TO BUILD THE 3D WORLD</div>
 <div id="tools"><button id="front">CAMERA</button><button id="top">TOP</button><button id="reset">RESET</button><button id="clear">CLEAR MAP</button></div>
-<div id="legend">CYAN: DEPTH POINT CLOUD<br>RGB: SEGMENTED VEHICLE SURFACES<br>AMBER: TRACK TRAILS<br>GREEN: CAMERA TRAJECTORY<br>DRAG: ORBIT · WHEEL: ZOOM</div></div>
+<div id="legend">CYAN: DEPTH POINT CLOUD<br>RGB: OBSERVED SEGMENTATION<br>GLB: AI-COMPLETED VEHICLE MODEL<br>AMBER: TRACK TRAILS<br>GREEN: CAMERA TRAJECTORY<br>DRAG: ORBIT · WHEEL: ZOOM</div></div>
 <script type="module">
 import * as THREE from './three.module.min.js';
+import { GLTFLoader } from './loaders/GLTFLoader.js';
 const stage=document.getElementById('stage'),scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(55,1,.01,500);
 const renderer=new THREE.WebGLRenderer({antialias:false,alpha:true,powerPreference:'low-power'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.0));stage.insertBefore(renderer.domElement,stage.firstChild);
 scene.add(new THREE.HemisphereLight(0xc9efff,0x17242a,2.0));
+const keyLight=new THREE.DirectionalLight(0xffffff,2.8);keyLight.position.set(4,8,5);scene.add(keyLight);
+const fillLight=new THREE.DirectionalLight(0x8bd9e8,1.1);fillLight.position.set(-5,3,-4);scene.add(fillLight);
 const grid=new THREE.GridHelper(30,60,0x47717b,0x25414d);grid.position.y=-2;grid.material.transparent=true;grid.material.opacity=.35;scene.add(grid);
 const axes=new THREE.AxesHelper(1.2);axes.position.set(-3,-1.98,-1);scene.add(axes);
 let clouds=[],vehicleGroup=new THREE.Group(),trailGroup=new THREE.Group(),cameraPathLine=null;
+const gltfLoader=new GLTFLoader(),vehicleModels=new Map(),modelLoadAttempts=new Map();
 scene.add(vehicleGroup,trailGroup);
 let theta=0,phi=1.18,radius=10,target=new THREE.Vector3(0,0,-4),drag=null;
 let cameraPath=[],vehicleTrails=new Map(),frameCounter=0;
@@ -47,6 +51,72 @@ function disposeGroup(g){
    }
   }
  }
+}
+function vehicleModelUrl(id){
+ const key=String(id).padStart(6,'0');
+ return new URL('../../assets/models/video_to_3d/reconstructed/track_'+key+'/track_'+key+'.glb',window.location.href).href;
+}
+function ensureVehicleModel(v){
+ const id=Number(v.id);
+ if(vehicleModels.has(id))return;
+ const now=Date.now(),last=modelLoadAttempts.get(id)||0;
+ if(now-last<10000)return;
+ modelLoadAttempts.set(id,now);
+ gltfLoader.load(vehicleModelUrl(id),gltf=>{
+  const root=gltf.scene;
+  root.name='AEROS_VEHICLE_'+id;
+  root.visible=false;
+  root.userData.trackId=id;
+  scene.add(root);
+  vehicleModels.set(id,root);
+ },undefined,()=>{});
+}
+function updateVehicleModel(v){
+ ensureVehicleModel(v);
+ const root=vehicleModels.get(Number(v.id));
+ if(!root)return;
+ root.visible=true;
+ const sourceBox=new THREE.Box3().setFromObject(root);
+ const sourceSize=sourceBox.getSize(new THREE.Vector3());
+ const sourceCenter=sourceBox.getCenter(new THREE.Vector3());
+ const values=v.points||[];
+ let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+ for(let i=0;i+5<values.length;i+=6){
+  const x=values[i],y=values[i+1],z=values[i+2];
+  minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+  minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+  minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
+ }
+ const observed=Math.max(maxX-minX,maxY-minY,maxZ-minZ);
+ const modelExtent=Math.max(sourceSize.x,sourceSize.y,sourceSize.z,0.001);
+ const scale=Math.max(0.08,Math.min(4.0,(Number.isFinite(observed)&&observed>0.05?observed:1.8)/modelExtent));
+ root.scale.setScalar(scale);
+ const p=v.position||[0,0,0];
+ root.position.set(p[0]-sourceCenter.x*scale,-sourceBox.min.y*scale,p[2]-sourceCenter.z*scale);
+ const trail=v.trail||[];
+ if(trail.length>1){
+  const a=trail[trail.length-2],b=trail[trail.length-1];
+  const dx=b[0]-a[0],dz=b[2]-a[2];
+  if(Math.hypot(dx,dz)>0.015)root.rotation.y=Math.atan2(dx,dz);
+ }
+}
+function disposeVehicleModels(){
+ for(const root of vehicleModels.values()){
+  scene.remove(root);
+  root.traverse(object=>{
+   if(object.geometry)object.geometry.dispose();
+   if(object.material){
+    const materials=Array.isArray(object.material)?object.material:[object.material];
+    for(const material of materials){
+     for(const key of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap','alphaMap']){
+      if(material[key])material[key].dispose();
+     }
+     material.dispose();
+    }
+   }
+  });
+ }
+ vehicleModels.clear();modelLoadAttempts.clear();
 }
 function addVehicle(v){
  const values=v.points||[],count=Math.floor(values.length/6);
@@ -103,7 +173,7 @@ function addVehicle(v){
   vehicleGroup.add(edgeDots);
  }
  const labelCanvas=document.createElement('canvas');labelCanvas.width=256;labelCanvas.height=64;
- const ctx=labelCanvas.getContext('2d');ctx.fillStyle='rgba(3,13,20,.9)';ctx.fillRect(0,0,256,64);ctx.fillStyle='#8ff8ed';ctx.font='bold 25px monospace';ctx.fillText('TRACK '+String(v.id).padStart(3,'0'),10,29);ctx.fillStyle='#c5d9df';ctx.font='17px monospace';ctx.fillText(v.type.toUpperCase()+'  '+Math.round(v.confidence*100)+'%',10,52);
+ const ctx=labelCanvas.getContext('2d');ctx.fillStyle='rgba(3,13,20,.9)';ctx.fillRect(0,0,256,64);ctx.fillStyle='#8ff8ed';ctx.font='bold 25px monospace';ctx.fillText('TRACK '+String(v.id).padStart(3,'0'),10,29);ctx.fillStyle='#c5d9df';ctx.font='17px monospace';ctx.fillText(v.type.toUpperCase()+'  '+Math.round(v.confidence*100)+'%  CAP '+(v.captureFrames||0)+'/8',10,52);
  const tex=new THREE.CanvasTexture(labelCanvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sprite.scale.set(1.8,.45,1);sprite.position.set(v.position[0],v.position[1]+1.1,v.position[2]);vehicleGroup.add(sprite);
  const points=(v.trail||[]).map(p=>new THREE.Vector3(p[0],p[1]+.04,p[2]));if(points.length>1){const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0xffc46a}));trailGroup.add(line)}
 }
@@ -132,6 +202,7 @@ function updateReconstruction(data){
  disposeGroup(vehicleGroup);disposeGroup(trailGroup);
  for(const v of (data.vehicles||[])){
   addVehicle(v);
+  updateVehicleModel(v);
   vehicleTrails.set(v.id,v.trail||[]);
  }
  frameCounter++;
@@ -142,7 +213,7 @@ function updateReconstruction(data){
   '<br>DEPTH: MONOCULAR / '+(data.calibrated?'CALIBRATION APPLIED':'UNSCALED');
 }
 window.updateReconstruction=updateReconstruction;
-function clearMap(){cameraPath=[];vehicleTrails.clear();for(const c of clouds){scene.remove(c);c.geometry.dispose();c.material.dispose()}clouds=[];if(cameraPathLine){scene.remove(cameraPathLine);cameraPathLine.geometry.dispose();cameraPathLine.material.dispose();cameraPathLine=null}disposeGroup(vehicleGroup);disposeGroup(trailGroup)}
+function clearMap(){cameraPath=[];vehicleTrails.clear();disposeVehicleModels();for(const c of clouds){scene.remove(c);c.geometry.dispose();c.material.dispose()}clouds=[];if(cameraPathLine){scene.remove(cameraPathLine);cameraPathLine.geometry.dispose();cameraPathLine.material.dispose();cameraPathLine=null}disposeGroup(vehicleGroup);disposeGroup(trailGroup)}
 renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)});
 renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;theta-=(e.clientX-drag.x)*.006;phi=Math.max(.08,Math.min(Math.PI-.08,phi+(e.clientY-drag.y)*.006));drag={x:e.clientX,y:e.clientY};cameraUpdate()});
 renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);
