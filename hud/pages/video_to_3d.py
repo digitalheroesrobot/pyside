@@ -291,7 +291,8 @@ class ReconstructionWorker(QThread):
                         world_x = float(pose["x"] + np.cos(yaw) * x - np.sin(yaw) * z)
                         world_z = float(pose["z"] + np.sin(yaw) * x + np.cos(yaw) * z)
                         history = self.vehicle_history[int(track_id)]
-                        world_y = float(self.calibration["camera_height"] + y + pose["y"])\n                        history.append([world_x, world_y, world_z])
+                        world_y = float(self.calibration["camera_height"] + y + pose["y"])
+                        history.append([world_x, world_y, world_z])
                         vehicles.append(
                             {
                                 "id": int(track_id),
