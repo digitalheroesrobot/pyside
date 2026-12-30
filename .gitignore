@@ -13,3 +13,5 @@ models/face/*.onnx
 # Locally generated vehicle captures, GLB assets and Stable Fast 3D checkout
 /assets/models/video_to_3d/reconstructed/
 /assets/cache/stable-fast-3d/
+/assets/cache/stable-fast-3d-venv/
+
