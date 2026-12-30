@@ -1139,35 +1139,76 @@ class VehicleSurveillancePage(QWidget):
                 painter.drawEllipse(cx - 3, cy - 3, 6, 6)
                 painter.drawLine(cx, max(0, y1 - 13), cx, y1 - 5)
 
-                # Compact tactical identity strip above the target.
+                # Tactical target card: strong identity hierarchy and a true
+                # horizontal confidence meter, not just a percentage label.
                 plate = det.get("plate") or ""
-                identity = plate if plate else f"UNVERIFIED  /  T{track_id:03d}"
+                identity = plate if plate else f"TRACK {track_id:03d}"
                 state = (
-                    "REGISTERED" if verified else "PLATE LOCK" if plate else "TRACKING"
+                    "REGISTERED VEHICLE"
+                    if verified
+                    else "PLATE IDENTIFIED"
+                    if plate
+                    else "VEHICLE TRACKING"
                 )
-                font = QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold)
-                painter.setFont(font)
+                title_font = QFont("DejaVu Sans Mono", 10, QFont.Weight.Bold)
+                meta_font = QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold)
+                painter.setFont(title_font)
                 fm = painter.fontMetrics()
-                tag_w = (
-                    max(fm.horizontalAdvance(identity), fm.horizontalAdvance(state))
-                    + 18
+                tag_w = max(
+                    148,
+                    fm.horizontalAdvance(identity) + 22,
+                    QFont("DejaVu Sans Mono", 7).toString() and 148,
                 )
-                tag_w = min(tag_w, max(100, width - 8))
+                tag_w = min(tag_w, max(148, min(260, width - 8)))
+                tag_h = 53
                 tag_x = max(4, min(x1, width - tag_w - 4))
-                tag_y = max(4, y1 - 37)
-                painter.fillRect(tag_x, tag_y, tag_w, 31, QColor(2, 13, 21, 222))
-                painter.setPen(QPen(color, 1.2))
-                painter.drawLine(tag_x, tag_y, tag_x + 17, tag_y)
-                painter.drawLine(tag_x, tag_y, tag_x, tag_y + 10)
-                painter.drawLine(
-                    tag_x + tag_w - 17, tag_y + 31, tag_x + tag_w, tag_y + 31
-                )
-                painter.drawLine(tag_x + tag_w, tag_y + 21, tag_x + tag_w, tag_y + 31)
+                tag_y = y1 - tag_h - 8
+                if tag_y < 4:
+                    tag_y = min(height - tag_h - 4, y2 + 8)
+                tag_y = max(4, tag_y)
+                panel_bg = QColor(2, 12, 20, 232)
+                painter.fillRect(tag_x, tag_y, tag_w, tag_h, panel_bg)
+                painter.setPen(QPen(QColor(color.red(), color.green(), color.blue(), 65), 1))
+                painter.drawRect(tag_x, tag_y, tag_w, tag_h)
+                painter.setPen(QPen(color, 2.2))
+                painter.drawLine(tag_x, tag_y, tag_x + 24, tag_y)
+                painter.drawLine(tag_x, tag_y, tag_x, tag_y + 15)
+                painter.drawLine(tag_x + tag_w - 24, tag_y + tag_h, tag_x + tag_w, tag_y + tag_h)
+                painter.drawLine(tag_x + tag_w, tag_y + tag_h - 15, tag_x + tag_w, tag_y + tag_h)
+
+                painter.setFont(meta_font)
+                painter.setPen(QColor(111, 158, 174))
+                painter.drawText(tag_x + 9, tag_y + 12, f"TARGET  /  T{track_id:03d}")
+                painter.setFont(title_font)
                 painter.setPen(color)
-                painter.drawText(tag_x + 8, tag_y + 13, identity)
-                painter.setPen(QColor(177, 211, 221))
-                painter.setFont(QFont("DejaVu Sans Mono", 6, QFont.Weight.Bold))
-                painter.drawText(tag_x + 8, tag_y + 25, f"{state}  /  {confidence}%")
+                painter.drawText(tag_x + 9, tag_y + 28, identity[:22])
+                painter.setFont(meta_font)
+                painter.setPen(QColor(190, 216, 225))
+                painter.drawText(tag_x + 9, tag_y + 41, state)
+
+                # Confidence bar: filled proportion represents detector confidence.
+                meter_x = tag_x + 9
+                meter_y = tag_y + 46
+                meter_w = max(32, tag_w - 48)
+                meter_h = 4
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(39, 61, 72))
+                painter.drawRoundedRect(meter_x, meter_y, meter_w, meter_h, 2, 2)
+                fill_w = int(meter_w * max(0, min(100, confidence)) / 100.0)
+                if fill_w > 0:
+                    meter_color = (
+                        QColor(89, 255, 177)
+                        if confidence >= 85
+                        else QColor(72, 235, 255)
+                        if confidence >= 65
+                        else QColor(255, 190, 76)
+                    )
+                    painter.setBrush(meter_color)
+                    painter.drawRoundedRect(meter_x, meter_y, fill_w, meter_h, 2, 2)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setFont(QFont("DejaVu Sans Mono", 7, QFont.Weight.Bold))
+                painter.setPen(QColor(225, 244, 248))
+                painter.drawText(tag_x + tag_w - 35, tag_y + 51, f"{confidence:02d}%")
 
                 # Short lower data rail follows the target width.
                 rail_y = min(height - 4, y2 + 15)
