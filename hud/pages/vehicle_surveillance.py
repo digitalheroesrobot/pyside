@@ -315,11 +315,16 @@ class VehicleVideoWorker(QThread):
                 elif plate and not prior.get("plate"):
                     prior["plate"] = plate
                     registered = self.store.update_track_plate(track_id, plate)
-                    self.event.emit({
-                        "timestamp": prior["time"], "plate": plate,
-                        "type": det["type"].upper(), "confidence": det["confidence"],
-                        "registered": registered, "track": track_id,
-                    })
+                    self.event.emit(
+                        {
+                            "timestamp": prior["time"],
+                            "plate": plate,
+                            "type": det["type"].upper(),
+                            "confidence": det["confidence"],
+                            "registered": registered,
+                            "track": track_id,
+                        }
+                    )
 
             # Expire tracks that have left the frame.
             tracks = {k: v for k, v in tracks.items() if frame_index - v["last"] < 18}
