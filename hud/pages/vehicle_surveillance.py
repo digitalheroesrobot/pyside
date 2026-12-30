@@ -301,6 +301,16 @@ class VehicleCaptureWorker(QThread):
             capture.release()
 
 
+class _null_context:
+    """No-op context manager for the defensive no-PyTorch fallback."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return False
+
+
 class VehicleInferenceWorker(QThread):
     """Consume only the newest decoded frame; inference can never stall playback."""
 
@@ -339,10 +349,18 @@ class VehicleInferenceWorker(QThread):
             import torch
 
             torch.set_num_threads(2)
+            use_cuda = bool(torch.cuda.is_available())
+            device = 0 if use_cuda else "cpu"
+            if use_cuda:
+                torch.backends.cudnn.benchmark = True
         except Exception:
-            pass
+            torch = None
+            use_cuda = False
+            device = "cpu"
 
-        self.status.emit("LOADING AI MODELS IN BACKGROUND...")
+        self.status.emit(
+            "LOADING AI MODELS / CUDA" if use_cuda else "LOADING AI MODELS / CPU"
+        )
         try:
             model = YOLO("yolov8n.pt")
         except Exception as exc:
@@ -372,14 +390,17 @@ class VehicleInferenceWorker(QThread):
         try:
             import easyocr
 
-            reader = easyocr.Reader(["en"], gpu=False, verbose=False)
-            self.status.emit("AI ONLINE / LIVE VIDEO DECOUPLED")
+            reader = easyocr.Reader(["en"], gpu=use_cuda, verbose=False)
+            self.status.emit(
+                "AI ONLINE / CUDA ACCELERATION" if use_cuda else "AI ONLINE / CPU MODE"
+            )
         except Exception as exc:
             self.status.emit(f"AI ONLINE / OCR UNAVAILABLE: {exc}")
 
         tracks = {}
         next_track = 1
         last_event = {}
+        last_plate_scan = {}
         last_sequence = 0
         inference_count = 0
         last_inference_at = time.perf_counter()
@@ -393,18 +414,21 @@ class VehicleInferenceWorker(QThread):
                 continue
             last_sequence = sequence
             inference_count += 1
-            # Process at most every second decoded frame. Playback is unaffected.
-            if inference_count % 2:
-                continue
+            # The single-frame mailbox already drops stale frames. Process every
+            # newest available frame instead of discarding another 50% here.
             height, width = frame.shape[:2]
             try:
-                result = model.predict(
-                    frame,
-                    imgsz=416,
-                    conf=0.35,
-                    verbose=False,
-                    device=0 if __import__("torch").cuda.is_available() else "cpu",
-                )[0]
+                with torch.inference_mode() if torch is not None else _null_context():
+                    result = model.predict(
+                        frame,
+                        imgsz=416,
+                        conf=0.35,
+                        classes=[0, 2, 3, 5, 7],
+                        max_det=60,
+                        half=use_cuda,
+                        verbose=False,
+                        device=device,
+                    )[0]
             except Exception as exc:
                 self.failed.emit(f"Object detection failed: {exc}")
                 break
@@ -462,30 +486,48 @@ class VehicleInferenceWorker(QThread):
                     "plate_bbox": previous_track.get("plate_bbox"),
                 }
 
-            # Plate detection/OCR runs only in this worker and cannot block the decoder or HUD.
-            if reader is not None and inference_count % 12 == 0:
+            # Scan each unrecognized vehicle periodically, not all vehicles on a
+            # fixed global frame counter. Batch plate detection to reduce model calls.
+            scan_now = time.perf_counter()
+            plate_jobs = []
+            if reader is not None:
                 for det in detections:
-                    if det["type"] not in VEHICLE_CLASSES:
+                    if det["type"] not in VEHICLE_CLASSES or det.get("plate"):
                         continue
+                    track_id = det["track"]
+                    if scan_now - last_plate_scan.get(track_id, 0.0) < 0.9:
+                        continue
+                    last_plate_scan[track_id] = scan_now
                     x1, y1, x2, y2 = det["bbox"]
                     crop = frame[
                         max(0, y1) : min(height, y2), max(0, x1) : min(width, x2)
                     ]
-                    if crop.size == 0:
-                        continue
+                    if crop.size:
+                        plate_jobs.append((det, crop, x1, y1))
+
+            if plate_jobs:
+                plate_results = [None] * len(plate_jobs)
+                if plate_model is not None:
+                    try:
+                        with torch.inference_mode() if torch is not None else _null_context():
+                            plate_results = plate_model.predict(
+                                [job[1] for job in plate_jobs],
+                                imgsz=320,
+                                conf=0.25,
+                                batch=min(8, len(plate_jobs)),
+                                max_det=8,
+                                half=use_cuda,
+                                verbose=False,
+                                device=device,
+                            )
+                    except Exception:
+                        plate_results = [None] * len(plate_jobs)
+
+                for (det, crop, x1, y1), pr in zip(plate_jobs, plate_results):
                     try:
                         plate_crop = crop
                         plate_box_coords = None
-                        if plate_model is not None:
-                            pr = plate_model.predict(
-                                crop,
-                                imgsz=416,
-                                conf=0.25,
-                                verbose=False,
-                                device=0
-                                if __import__("torch").cuda.is_available()
-                                else "cpu",
-                            )[0]
+                        if pr is not None:
                             if len(pr.boxes) == 0:
                                 continue
                             pb = max(pr.boxes, key=lambda box: float(box.conf[0]))
@@ -508,12 +550,15 @@ class VehicleInferenceWorker(QThread):
                             plate_crop = cv2.resize(
                                 plate_crop,
                                 (320, max(32, int(ph * factor))),
-                                interpolation=cv2.INTER_CUBIC,
+                                interpolation=cv2.INTER_LINEAR,
                             )
                         candidates = reader.readtext(
                             plate_crop,
                             detail=1,
                             paragraph=False,
+                            decoder="greedy",
+                            batch_size=1,
+                            workers=0,
                             allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
                         )
                         ranked = [
@@ -547,9 +592,15 @@ class VehicleInferenceWorker(QThread):
                 track_id, plate = det["track"], det["plate"]
                 prior = last_event.get(track_id)
                 if prior is None:
+                    x1, y1, x2, y2 = det["bbox"]
+                    vehicle_snapshot = frame[
+                        max(0, y1) : min(height, y2),
+                        max(0, x1) : min(width, x2),
+                    ]
                     ok_jpg, encoded = cv2.imencode(
-                        ".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 65]
-                    )
+                        ".jpg", vehicle_snapshot,
+                        [cv2.IMWRITE_JPEG_QUALITY, 60],
+                    ) if vehicle_snapshot.size else (False, None)
                     snapshot = encoded.tobytes() if ok_jpg else None
                     timestamp, registered = self.store.passage(
                         plate, det["type"], det["confidence"], snapshot, track_id
@@ -580,6 +631,10 @@ class VehicleInferenceWorker(QThread):
                     )
 
             tracks = {k: v for k, v in tracks.items() if sequence - v["last"] < 36}
+            active_track_ids = set(tracks)
+            last_plate_scan = {
+                k: v for k, v in last_plate_scan.items() if k in active_track_ids
+            }
             now = time.perf_counter()
             fps = 1.0 / max(0.001, now - last_inference_at)
             last_inference_at = now
