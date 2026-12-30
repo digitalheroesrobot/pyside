@@ -518,7 +518,9 @@ class ReconstructionWorker(QThread):
                     "fx": focal_px * 128.0 / max(1, w),
                     "sourceWidth": w,
                     "vehicles": vehicles,
-                    "captureFrames": sum(int(vehicle.get("captureFrames", 0)) for vehicle in vehicles),
+                    "captureFrames": sum(
+                        int(vehicle.get("captureFrames", 0)) for vehicle in vehicles
+                    ),
                     "captureSets": len(self.capture_manager.frame_records),
                     "cameraPose": pose,
                     "frame": self.frame_index,
