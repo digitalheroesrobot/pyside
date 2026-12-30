@@ -252,7 +252,7 @@ class VehicleVideoWorker(QThread):
             else:
                 result = None
 
-            for item in (result.boxes if result is not None else []):
+            for item in result.boxes if result is not None else []:
                 cls_id = int(item.cls[0])
                 label = CLASS_NAMES.get(cls_id)
                 if label not in VEHICLE_CLASSES and label != "person":
@@ -337,11 +337,14 @@ class VehicleVideoWorker(QThread):
                         if pw < 320:
                             factor = 320 / max(1, pw)
                             plate_crop = cv2.resize(
-                                plate_crop, (320, max(32, int(ph * factor))),
+                                plate_crop,
+                                (320, max(32, int(ph * factor))),
                                 interpolation=cv2.INTER_CUBIC,
                             )
                         candidates = reader.readtext(
-                            plate_crop, detail=1, paragraph=False,
+                            plate_crop,
+                            detail=1,
+                            paragraph=False,
                             allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
                         )
                         ranked = []
@@ -367,7 +370,9 @@ class VehicleVideoWorker(QThread):
                         continue
                     try:
                         candidates = reader.readtext(
-                            crop, detail=1, paragraph=False,
+                            crop,
+                            detail=1,
+                            paragraph=False,
                             allowlist="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
                         )
                         ranked = [
