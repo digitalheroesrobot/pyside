@@ -1,0 +1,4 @@
+# Optional AI stack for the Vehicle Surveillance page.
+# Install after the base PySide/OpenCV environment is active.
+ultralytics>=8.3,<9
+easyocr>=1.7,<2
