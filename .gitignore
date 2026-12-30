@@ -4,3 +4,8 @@ __pycache__/
 hud/models/terrain/*
 # Downloaded face detection and recognition model weights
 models/face/*.onnx
+
+# Downloaded AEROS Video-to-3D model weights and local inference caches
+/assets/models/video_to_3d/*.pt
+/assets/models/video_to_3d/*.download
+/assets/cache/torch_hub/
