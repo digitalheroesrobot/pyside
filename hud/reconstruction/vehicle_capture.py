@@ -79,7 +79,8 @@ class VehicleCaptureManager:
                 try:
                     saved = json.loads(existing_manifest.read_text(encoding="utf-8"))
                     existing_records = [
-                        item for item in saved.get("frames", [])
+                        item
+                        for item in saved.get("frames", [])
                         if (folder / item.get("image", "")).is_file()
                     ]
                 except (OSError, ValueError, TypeError):
