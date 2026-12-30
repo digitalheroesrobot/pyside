@@ -52,6 +52,9 @@ class VehicleEventStore:
                     registered INTEGER NOT NULL DEFAULT 0, snapshot BLOB
                 )
             """)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(passages)")}
+            if "track_id" not in columns:
+                db.execute("ALTER TABLE passages ADD COLUMN track_id INTEGER")
             db.execute(
                 "CREATE INDEX IF NOT EXISTS idx_passages_time ON passages(timestamp)"
             )
@@ -80,25 +83,31 @@ class VehicleEventStore:
                 is not None
             )
 
-    def passage(self, plate, vehicle_type, confidence, snapshot=None):
+    def passage(self, plate, vehicle_type, confidence, snapshot=None, track_id=None):
         now = datetime.now().astimezone().isoformat(timespec="seconds")
         registered = self.is_registered(plate)
         with sqlite3.connect(self.path) as db:
             db.execute(
                 """
-                INSERT INTO passages(timestamp,plate,vehicle_type,confidence,registered,snapshot)
-                VALUES(?,?,?,?,?,?)
+                INSERT INTO passages(timestamp,plate,vehicle_type,confidence,registered,snapshot,track_id)
+                VALUES(?,?,?,?,?,?,?)
             """,
-                (
-                    now,
-                    plate or "",
-                    vehicle_type,
-                    float(confidence),
-                    int(registered),
-                    snapshot,
-                ),
+                (now, plate or "", vehicle_type, float(confidence), int(registered), snapshot, track_id),
             )
         return now, registered
+
+    def update_track_plate(self, track_id, plate):
+        plate = normalize_plate(plate)
+        registered = self.is_registered(plate)
+        with sqlite3.connect(self.path) as db:
+            db.execute(
+                """
+                UPDATE passages SET plate=?, registered=?
+                WHERE id=(SELECT id FROM passages WHERE track_id=? ORDER BY id DESC LIMIT 1)
+                """,
+                (plate, int(registered), track_id),
+            )
+        return registered
 
     def recent(self, limit=100):
         with sqlite3.connect(self.path) as db:
