@@ -359,7 +359,12 @@ class VehicleInferenceWorker(QThread):
                     next_track += 1
                 used.add(best_id)
                 det["track"] = best_id
-                tracks[best_id] = {"bbox": det["bbox"], "type": det["type"], "last": sequence}
+                previous_track = tracks.get(best_id, {})
+                tracks[best_id] = {
+                    "bbox": det["bbox"], "type": det["type"], "last": sequence,
+                    "plate": previous_track.get("plate", ""),
+                    "plate_bbox": previous_track.get("plate_bbox"),
+                }
 
             # Plate detection/OCR runs only in this worker and cannot block the decoder or HUD.
             if reader is not None and inference_count % 12 == 0:
@@ -401,6 +406,19 @@ class VehicleInferenceWorker(QThread):
                             det["plate_bbox"] = plate_box_coords
                     except Exception:
                         continue
+
+            # Keep the last recognized plate box attached to its vehicle track
+            # between OCR passes so the plate HUD does not blink on/off.
+            for det in detections:
+                track = tracks.get(det["track"], {})
+                if det.get("plate"):
+                    track["plate"] = det["plate"]
+                if det.get("plate_bbox") is not None:
+                    track["plate_bbox"] = det["plate_bbox"]
+                if track.get("plate") and not det.get("plate"):
+                    det["plate"] = track["plate"]
+                if det.get("plate_bbox") is None:
+                    det["plate_bbox"] = track.get("plate_bbox")
 
             for det in detections:
                 if det["type"] not in VEHICLE_CLASSES:
@@ -760,6 +778,30 @@ class VehicleSurveillancePage(QWidget):
                 painter.setPen(QPen(QColor(160,255,235,150), 1))
                 painter.drawLine((x1+x2)//2-4, (y1+y2)//2, (x1+x2)//2+4, (y1+y2)//2)
                 painter.drawLine((x1+x2)//2, (y1+y2)//2-4, (x1+x2)//2, (y1+y2)//2+4)
+
+                # A second, compact HUD frame follows the actual plate region.
+                plate_box = det.get("plate_bbox")
+                if plate_box:
+                    px1, py1, px2, py2 = plate_box
+                    if px2 > px1 and py2 > py1:
+                        plate_color = QColor(255, 196, 74)
+                        painter.setPen(QPen(plate_color, 1.8))
+                        pc = max(4, min(10, int(min(px2-px1, py2-py1) * 0.25)))
+                        painter.drawLine(px1,py1,px1+pc,py1)
+                        painter.drawLine(px1,py1,px1,py1+pc)
+                        painter.drawLine(px2,py1,px2-pc,py1)
+                        painter.drawLine(px2,py1,px2,py1+pc)
+                        painter.drawLine(px1,py2,px1+pc,py2)
+                        painter.drawLine(px1,py2,px1,py2-pc)
+                        painter.drawLine(px2,py2,px2-pc,py2)
+                        painter.drawLine(px2,py2,px2,py2-pc)
+                        plate_tag = det.get("plate") or "PLATE DETECTED"
+                        painter.setFont(QFont("DejaVu Sans Mono", 8, QFont.Weight.Bold))
+                        plate_tag_width = painter.fontMetrics().horizontalAdvance(plate_tag) + 12
+                        plate_tag_y = min(height-3, py2+17)
+                        painter.fillRect(px1, plate_tag_y-14, plate_tag_width, 14, QColor(24, 19, 7, 225))
+                        painter.setPen(plate_color)
+                        painter.drawText(px1+6, plate_tag_y-3, plate_tag)
             painter.end()
             self.video.setPixmap(pixmap.scaled(
                 self.video.size(), Qt.AspectRatioMode.KeepAspectRatio,
